@@ -37,6 +37,7 @@ export const BUILDINGS = {
   courage: { name: "勇氣紀念碑", cost: { gold: 280, wood: 20, stone: 18 }, desc: "鼓舞獵人，提升戰鬥士氣。" },
   fountain: { name: "生命之泉", cost: { gold: 300, stone: 24 }, desc: "為村莊帶來生命祝福。" },
   library: { name: "知識圖書館", cost: { gold: 320, wood: 24, stone: 20 }, desc: "保存知識，提供研究與能力增益。" }
+};
 
 const initialBuildings = Object.fromEntries(Object.keys(BUILDINGS).map(id => [id, { level: id === "hall" || id === "restaurant" || id === "infirmary" || id === "inn" ? 1 : 0 }]));
 const initialHunters = [
