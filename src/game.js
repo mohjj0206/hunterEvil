@@ -44,7 +44,8 @@ export function makeHunter(name, classId, personalityName, level = 1) {
     id: `h-${Math.random().toString(36).slice(2, 9)}`, name, classId, personality: personality.name,
     level, exp: 0, hp: cls.hp + level * 4, maxHp: cls.hp + level * 4,
     hunger: 88, mood: 86, energy: 92, attack: cls.attack + level * 2, defense: cls.defense + level,
-    kills: 0, goldEarned: 0, gear: 0, x: 150 + Math.random() * 280, y: 185 + Math.random() * 190,
+    kills: 0, goldEarned: 0, gear: 0, gearLevel: 0, reincarnations: 0, traitPoints: 0, traits: [],
+    x: 150 + Math.random() * 280, y: 185 + Math.random() * 190,
     action: "idle", target: null, cooldown: 0, bounty: false, personalityData: personality
   };
 }
@@ -129,6 +130,68 @@ export function assignBounty(state, hunterId) {
   return { ok: true, message: hunter.bounty ? `已指派 ${hunter.name} 執行委託。` : `已取消 ${hunter.name} 的委託。` };
 }
 
+export const HUNTER_TRAITS = {
+  power: { name: "強力", desc: "攻擊力 +8%", apply: h => { h.attack = Math.round(h.attack * 1.08); } },
+  guard: { name: "堅韌", desc: "防禦力 +8%", apply: h => { h.defense = Math.round(h.defense * 1.08); } },
+  vitality: { name: "生命", desc: "最大體力 +10%", apply: h => { h.maxHp = Math.round(h.maxHp * 1.1); h.hp = h.maxHp; } },
+  haste: { name: "迅捷", desc: "攻擊間隔縮短（攻擊加成）", apply: h => { h.attack += 3; } },
+  fortune: { name: "幸運", desc: "狩獵金幣收益 +10%", apply: h => { h.goldBonus = (h.goldBonus || 0) + 0.1; } },
+  appetite: { name: "節制", desc: "飢餓消耗降低", apply: h => { h.hungerEfficiency = (h.hungerEfficiency || 1) * 0.9; } },
+  recovery: { name: "再生", desc: "最大體力 +6%", apply: h => { h.maxHp = Math.round(h.maxHp * 1.06); h.hp = h.maxHp; } },
+  focus: { name: "專注", desc: "攻擊力 +5%、防禦力 +3%", apply: h => { h.attack = Math.round(h.attack * 1.05); h.defense = Math.round(h.defense * 1.03); } },
+  resolve: { name: "意志", desc: "心情下降速度降低", apply: h => { h.moodResistance = (h.moodResistance || 1) * 0.85; } },
+  hunter: { name: "獵手本能", desc: "攻擊力 +4%、最大體力 +4%", apply: h => { h.attack = Math.round(h.attack * 1.04); h.maxHp = Math.round(h.maxHp * 1.04); h.hp = h.maxHp; } }
+};
+
+export function enhanceHunterGear(state, hunterId) {
+  if (!state.buildings.forge.level) return { ok: false, reason: "請先建造強化精煉所。" };
+  const hunter = state.hunters.find(h => h.id === hunterId);
+  if (!hunter) return { ok: false, reason: "找不到這位獵人。" };
+  if (hunter.gearLevel >= 10) return { ok: false, reason: "裝備已達 +10 上限。" };
+  const level = hunter.gearLevel || 0;
+  const cost = { gold: 100 + level * 75, iron: 2 + Math.floor(level / 2) };
+  if (!spendResources(state, cost)) return { ok: false, reason: "精煉需要更多金幣或鐵礦。" };
+  const chance = level < 4 ? 1 : Math.max(0.55, 0.88 - (level - 4) * 0.07);
+  if (Math.random() > chance) return { ok: true, success: false, message: `${hunter.name} 的裝備精煉失敗，裝備等級不變。` };
+  hunter.gearLevel = level + 1;
+  hunter.gear = hunter.gearLevel;
+  hunter.attack += 2;
+  hunter.defense += 1;
+  hunter.maxHp += 3;
+  hunter.hp = Math.min(hunter.maxHp, hunter.hp + 3);
+  return { ok: true, success: true, message: `${hunter.name} 的裝備成功強化至 +${hunter.gearLevel}！` };
+}
+
+export function reincarnateHunter(state, hunterId) {
+  if (!state.buildings.academy.level) return { ok: false, reason: "請先建造學院。" };
+  const hunter = state.hunters.find(h => h.id === hunterId);
+  if (!hunter) return { ok: false, reason: "找不到這位獵人。" };
+  if (hunter.level < 100) return { ok: false, reason: "獵人必須達到 100 級才能轉世。" };
+  if ((hunter.reincarnations || 0) >= 5) return { ok: false, reason: "已達轉世 5 次上限。" };
+  hunter.reincarnations = (hunter.reincarnations || 0) + 1;
+  hunter.traitPoints = (hunter.traitPoints || 0) + 1;
+  hunter.level = 1;
+  hunter.exp = 0;
+  hunter.maxHp += 10;
+  hunter.hp = hunter.maxHp;
+  hunter.attack += 4;
+  hunter.defense += 3;
+  return { ok: true, message: `${hunter.name} 完成第 ${hunter.reincarnations} 次轉世，獲得 1 點特性點數。` };
+}
+
+export function learnHunterTrait(state, hunterId, traitId) {
+  if (!state.buildings.academy.level) return { ok: false, reason: "請先建造學院。" };
+  const hunter = state.hunters.find(h => h.id === hunterId);
+  const trait = HUNTER_TRAITS[traitId];
+  if (!hunter || !trait) return { ok: false, reason: "獵人或特性不存在。" };
+  if ((hunter.traitPoints || 0) < 1) return { ok: false, reason: "沒有可用的特性點數，請先完成轉世。" };
+  if ((hunter.traits || []).includes(traitId)) return { ok: false, reason: "這位獵人已學會此特性。" };
+  hunter.traitPoints--;
+  hunter.traits = [...(hunter.traits || []), traitId];
+  trait.apply(hunter);
+  return { ok: true, message: `${hunter.name} 學會特性「${trait.name}」。` };
+}
+
 export function saveState(state, storage = globalThis.localStorage) {
   if (!storage) return false;
   storage.setItem("hunterEvil.save.v1", JSON.stringify({ ...state, lastSaved: Date.now() }));
@@ -211,7 +274,7 @@ export function simulateTick(state) {
         hunter.cooldown = 4;
         if (target.hp <= 0) {
           target.alive = false; target.respawn = 24; hunter.kills++; state.totalKills++;
-          const gold = 12 + Math.floor(Math.random() * 8);
+          const gold = Math.round((12 + Math.floor(Math.random() * 8)) * (1 + (hunter.goldBonus || 0)));
           state.gold += gold; state.wood += 1; if (Math.random() > 0.72) state.iron += 1;
           hunter.goldEarned += gold;
           const levels = gainExperience(hunter, 18);
