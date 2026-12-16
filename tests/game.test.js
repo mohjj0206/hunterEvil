@@ -211,3 +211,18 @@ test("expedition fails when the full party is defeated and records the attempt",
  assert.equal(s.expedition,null);
  assert.equal(s.expeditionHistory[0].won,false);
 });
+
+import { applyOfflineProgress, OFFLINE_PROGRESS_LIMIT_MS } from "../src/game.js";
+test("offline settlement advances simulation from the last save and records a summary",()=>{
+ const s=createInitialState();s.lastSaved=100000;s.gold=100;
+ const report=applyOfflineProgress(s,101000);
+ assert.equal(report.ticks,2);assert.equal(s.tick,2);assert.equal(s.lastSaved,101000);
+ assert.equal(s.offlineReport.killsBefore,0);
+});
+test("offline settlement is capped at eight hours and paused saves do not advance",()=>{
+ const s=createInitialState();s.lastSaved=1000;
+ const report=applyOfflineProgress(s,1000+OFFLINE_PROGRESS_LIMIT_MS+60000);
+ assert.equal(report.ticks,OFFLINE_PROGRESS_LIMIT_MS/500);
+ const paused=createInitialState();paused.paused=true;paused.lastSaved=1000;
+ assert.equal(applyOfflineProgress(paused,2000).ticks,0);assert.equal(paused.tick,0);
+});

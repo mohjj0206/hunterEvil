@@ -87,7 +87,7 @@ export function createInitialState() {
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
-    ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now()
+    ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now(), offlineReport: null
   };
 }
 
@@ -245,6 +245,24 @@ export function saveState(state, storage = globalThis.localStorage) {
   if (!storage) return false;
   storage.setItem("hunterEvil.save.v1", JSON.stringify({ ...state, lastSaved: Date.now() }));
   return true;
+}
+
+export const OFFLINE_PROGRESS_LIMIT_MS = 8 * 60 * 60 * 1000;
+export function applyOfflineProgress(state, now = Date.now()) {
+  const savedAt = Number(state.lastSaved) || now;
+  const elapsedMs = Math.max(0, Math.min(OFFLINE_PROGRESS_LIMIT_MS, now - savedAt));
+  const ticks = Math.floor(elapsedMs / 500);
+  if (!ticks || state.paused) {
+    state.lastSaved = now;
+    return { ticks: 0, elapsedMs: 0, killsBefore: state.totalKills || 0, killsAfter: state.totalKills || 0 };
+  }
+  const killsBefore = state.totalKills || 0;
+  for (let i = 0; i < ticks; i++) simulateTick(state);
+  const report = { ticks, elapsedMs: ticks * 500, killsBefore, killsAfter: state.totalKills || 0 };
+  state.lastSaved = now;
+  state.offlineReport = report;
+  addLog(state, `離線期間結算：模擬 ${Math.floor(report.elapsedMs / 60000)} 分鐘，擊敗 ${report.killsAfter - report.killsBefore} 隻魔物。`);
+  return report;
 }
 
 export function loadState(storage = globalThis.localStorage) {
