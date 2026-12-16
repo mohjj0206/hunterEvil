@@ -16,7 +16,7 @@ export function createWorldGrid(placements=DEFAULT_BUILDING_TILES){
 }
 export function getBuildingCells(id, origin){
   const [x,y]=origin, cells=[];
-  for(let dy=0;dy<BUILDING_FOOTPRINT.height;dy++)for(let dx=0;dx<BUILDING_FOOTPRINT.width;dx++)cells.push([x+dx,y+dy]);
+  for(let dy=0;dy<BUILDING_FOOTPRINT.height;dy++)for(let dx=0;dx<BUILDING_FOOTPRINT.width;dx++)cells.push([x+dx-1,y+dy-1]);
   return cells;
 }
 export function canPlaceBuilding(grid,id,origin){

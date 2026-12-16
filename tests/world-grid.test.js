@@ -19,8 +19,8 @@ test("building placement rejects river, map edge and occupied tiles",()=>{
   assert.equal(canPlaceBuilding(grid,"new",[22,4]).ok,false);
   assert.equal(canPlaceBuilding(grid,"new",[24,14]).ok,false);
   assert.equal(canPlaceBuilding(grid,"new",[5,5]).ok,false);
-  assert.equal(placeBuilding(grid,"new",[0,0]).ok,true);
-  assert.deepEqual(grid.placements.new,[0,0]);
+  assert.equal(placeBuilding(grid,"new",[1,1]).ok,true);
+  assert.deepEqual(grid.placements.new,[1,1]);
 });
 
 test("pathfinding returns a walkable route and avoids building footprints",()=>{
