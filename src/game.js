@@ -312,7 +312,8 @@ export function simulateTick(state) {
 
   for (const hunter of state.hunters) {
     hunter.cooldown = Math.max(0, hunter.cooldown - 1);
-    hunter.energy = Math.max(0, hunter.energy - 0.045);
+    const hunterSkills = getSkillModifiers(hunter);
+    hunter.energy = Math.max(0, hunter.energy - 0.045 * (1 - hunterSkills.energy));
     if (hunter.action === "hunt" || hunter.action === "attack") hunter.hunger = Math.max(0, hunter.hunger - 0.14);
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
 
@@ -353,18 +354,18 @@ export function simulateTick(state) {
           state.gold += Math.round(gold * reward);
           const lootBonus = 1 + skillMods.loot;
           if (zone.drops.includes("wood")) state.wood += Math.random() < lootBonus ? 1 : 0;
-          if (zone.drops.includes("stone") && Math.random() > 0.45) state.stone += 1;
-          if (zone.drops.includes("leather") && Math.random() > 0.35) state.leather += 1;
-          if (zone.drops.includes("essence") && Math.random() > 0.48) state.essence += 1;
-          if (zone.drops.includes("herbs") && Math.random() > 0.55) state.herbs += 1;
-          if (zone.drops.includes("iron") && Math.random() > 0.65) state.iron += 1;
+          if (zone.drops.includes("stone") && Math.random() > 0.45 / lootBonus) state.stone += 1;
+          if (zone.drops.includes("leather") && Math.random() > 0.35 / lootBonus) state.leather += 1;
+          if (zone.drops.includes("essence") && Math.random() > 0.48 / lootBonus) state.essence += 1;
+          if (zone.drops.includes("herbs") && Math.random() > 0.55 / lootBonus) state.herbs += 1;
+          if (zone.drops.includes("iron") && Math.random() > 0.65 / lootBonus) state.iron += 1;
           hunter.goldEarned += Math.round(gold * reward);
           const levels = gainExperience(hunter, 18);
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
           addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
         } else if (state.tick % 8 === 0) {
           const classGuard = hunter.classId === "paladin" ? 0.72 : hunter.classId === "darkknight" ? 0.86 : 1;
-          const incoming = Math.max(1, (5 - hunter.defense * 0.16) * classGuard);
+          const incoming = Math.max(1, (5 - hunter.defense * (1 + hunterSkills.defense) * 0.16) * classGuard);
           hunter.hp = Math.max(1, hunter.hp - incoming);
           if (hunter.classId === "darkknight") hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.7);
           hunter.mood = Math.max(0, hunter.mood - 0.4);

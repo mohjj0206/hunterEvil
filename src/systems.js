@@ -31,7 +31,7 @@ export function equipGear(state,hunterId,id) {
  if(old){for(const [k,n] of Object.entries(old.stats)){const stat=k==="maxHp"?"maxHp":k;h[stat]-=n;}state.inventory[oldId]=(state.inventory[oldId]||0)+1;}
  for(const [k,n] of Object.entries(r.stats))h[k]+=n;
  if(r.stats.maxHp)h.hp=Math.min(h.maxHp,h.hp+r.stats.maxHp);
- h.equipment[r.slot]=id;state.inventory[id]--;return {ok:true,message:`${h.name} 已裝備「${r.name}」。`};
+ h.hp=Math.min(h.hp,h.maxHp);h.equipment[r.slot]=id;state.inventory[id]--;return {ok:true,message:`${h.name} 已裝備「${r.name}」。`};
 }
 export function learnClassSkill(state,hunterId,skillId) {
  const h=state.hunters.find(x=>x.id===hunterId);if(!h)return {ok:false,reason:"找不到獵人。"};

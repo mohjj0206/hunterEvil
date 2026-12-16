@@ -13,6 +13,7 @@ export function renderPanel(state) {
   if (state.tab === "hunters") root.innerHTML = renderHunters(state);
   else if (state.tab === "town") root.innerHTML = renderTown(state);
   else if (state.tab === "zones") root.innerHTML = renderZones(state);
+  else if (state.tab === "arsenal") root.innerHTML = renderArsenal(state);
   else root.innerHTML = renderOrders(state);
 }
 
