@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick } from "../src/game.js";
+import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -229,7 +229,7 @@ test("offline settlement is capped at eight hours and paused saves do not advanc
 
 test("save operation refreshes the offline checkpoint",()=>{
  const s=createInitialState(),store={value:null,setItem(key,value){this.value=JSON.parse(value);}};
- s.lastSaved=1;assert.equal((awaitSave=>awaitSave)(true),true);
- assert.equal((await import("../src/game.js")).saveState(s,store),true);
+ s.lastSaved=1;
+ assert.equal(saveState(s,store),true);
  assert.ok(store.value.lastSaved>1);assert.equal(s.lastSaved,store.value.lastSaved);
 });
