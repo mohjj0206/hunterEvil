@@ -16,6 +16,8 @@ This is an original browser implementation inspired by the publicly described sy
 - Autonomous hunting, monster respawns, loot/resource/gold rewards, experience and levels.
 - Hunter needs route them back to the appropriate service building.
 - Construct/upgrade buildings, assign bounty hunters, train selected hunters.
+- Forge-based gear enhancement (+0 to +10) with rising material cost and success risk.
+- Academy-based reincarnation (up to five times at level 100) and ten selectable permanent traits.
 - Local browser save, responsive management UI, event log.
 - Automated tests for core progression/economy operations.
 
