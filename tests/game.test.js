@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty } from "../src/game.js";
+import { createInitialState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait } from "../src/game.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
   const state = createInitialState();
   assert.equal(state.hunters.length, 4);
+  assert.equal(state.selectedHunterId, state.hunters[0].id);
   assert.equal(state.buildings.hall.level, 1);
   assert.equal(state.buildings.infirmary.level, 1);
 });
@@ -62,4 +63,41 @@ test("bounty assignment requires a bounty office", () => {
   state.buildings.bounty.level = 1;
   assert.equal(assignBounty(state, hunter.id).ok, true);
   assert.equal(hunter.bounty, true);
+});
+
+test("gear enhancement requires the forge and improves hunter combat stats", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  state.buildings.forge.level = 1;
+  const attack = hunter.attack;
+  const result = enhanceHunterGear(state, hunter.id);
+  assert.equal(result.ok, true);
+  assert.equal(result.success, true);
+  assert.equal(hunter.gearLevel, 1);
+  assert.equal(hunter.attack, attack + 2);
+});
+
+test("reincarnation resets level and grants a trait point", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  state.buildings.academy.level = 1;
+  hunter.level = 100;
+  const result = reincarnateHunter(state, hunter.id);
+  assert.equal(result.ok, true);
+  assert.equal(hunter.level, 1);
+  assert.equal(hunter.reincarnations, 1);
+  assert.equal(hunter.traitPoints, 1);
+});
+
+test("academy consumes trait points and applies a permanent trait", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  state.buildings.academy.level = 1;
+  hunter.traitPoints = 1;
+  const attack = hunter.attack;
+  const result = learnHunterTrait(state, hunter.id, "power");
+  assert.equal(result.ok, true);
+  assert.equal(hunter.traitPoints, 0);
+  assert.deepEqual(hunter.traits, ["power"]);
+  assert.ok(hunter.attack > attack);
 });
