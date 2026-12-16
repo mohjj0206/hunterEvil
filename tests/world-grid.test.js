@@ -45,7 +45,7 @@ test("hunter can find a reachable adjacent tile beside a service building",()=>{
 test("moving a building updates occupancy and keeps the old footprint clear",()=>{
   const grid=createWorldGrid();
   const before=grid.placements.library;
-  const moved=placeBuilding(grid,"library",[2,13]);
+  const moved=placeBuilding(grid,"library",[5,13]);
   assert.equal(moved.ok,true);
   assert.notDeepEqual(grid.placements.library,before);
   assert.equal(isWalkable(grid,before[0]-1,before[1]-1),true);

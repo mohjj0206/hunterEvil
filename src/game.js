@@ -1,4 +1,4 @@
-import { createWorldGrid } from "./world-grid.js";
+import { createWorldGrid, findBuildingApproach } from "./world-grid.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
   ranger: { name: "遊俠", color: "#78a85a", attack: 11, defense: 6, hp: 100, role: "遠程輸出" },
@@ -273,8 +273,14 @@ function moveToward(entity, x, y, speed = 1.25) {
   return false;
 }
 
-function servicePosition(need) {
-  return ({ "治療": [592, 186], "用餐": [424, 102], "休息": [340, 144], "放鬆": [284, 144] })[need];
+function moveHunterToService(hunter, state, need) {
+  const building = ({ "治療":"infirmary", "用餐":"restaurant", "休息":"inn", "放鬆":"tavern" })[need];
+  if (!state.worldGrid?.placements?.[building]) return false;
+  const start = [Math.max(0, Math.min(24, Math.round(hunter.x / 40))), Math.max(0, Math.min(14, Math.round(hunter.y / 40)))];
+  const route = findBuildingApproach(state.worldGrid, building, start);
+  if (!route?.path?.length) return false;
+  const next = route.path[Math.min(1, route.path.length - 1)];
+  return moveToward(hunter, next[0] * 40, next[1] * 40, 1.45);
 }
 
 export function simulateTick(state) {
@@ -308,9 +314,8 @@ export function simulateTick(state) {
 
     const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
-      const destination = servicePosition(need);
       hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
-      const arrived = moveToward(hunter, destination[0] + (hunter.id.charCodeAt(2) % 22), destination[1] + 34);
+      const arrived = moveHunterToService(hunter, state, need);
       if (arrived) {
         if (need === "治療" && state.buildings.infirmary.level) hunter.hp = Math.min(hunter.maxHp, hunter.hp + 1.1);
         if (need === "用餐" && state.buildings.restaurant.level && state.food > 0) { hunter.hunger = Math.min(100, hunter.hunger + 1.8); if (state.tick % 24 === 0) state.food--; }
