@@ -1,113 +1,163 @@
-const COLORS = {
-  grass: ["#526b43", "#5b7549", "#4a633e"], path: "#8c7957", pathLight: "#a58c62",
-  wall: "#665c50", roof: "#8f5142", roof2: "#b17a4e", shadow: "rgba(0,0,0,.28)"
+const PALETTE = {
+  grass: ["#587348", "#627d50", "#506b43", "#6c8655"],
+  grassEdge: "#354b35", soil: "#8a7652", soilLight: "#b29a6a",
+  water: "#416f78", waterLight: "#79a6a0", shadow: "rgba(12,18,13,.42)"
 };
-const BUILDING_POSITIONS = {
-  hall: [180, 240], exchange: [370, 245], bounty: [505, 245], restaurant: [180, 95],
-  tavern: [65, 95], inn: [310, 95], infirmary: [435, 95], training: [65, 360],
-  academy: [205, 390], forge: [360, 390], weaponShop: [500, 390]
-};
-const CLASS_COLORS = { berserker: "#c65a48", ranger: "#78a85a", paladin: "#d5b66b", wizard: "#8b79c8", darkknight: "#8b718f" };
 
-function rect(ctx, x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
-function text(ctx, value, x, y, color = "#f1e7c8", size = 11, align = "center") {
-  ctx.font = `bold ${size}px "Courier New", monospace`; ctx.textAlign = align; ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillText(value, x + 1, y + 1); ctx.fillStyle = color; ctx.fillText(value, x, y);
+const BUILDING_POSITIONS = {
+  hall:[5,5], exchange:[8,5], bounty:[11,5], restaurant:[5,2], tavern:[2,3],
+  inn:[8,2], infirmary:[11,2], training:[3,9], academy:[6,10], forge:[9,9],
+  weaponShop:[12,9], armorShop:[15,9], accessoryShop:[18,9], potionShop:[21,9],
+  refinery:[15,5], processing:[18,5], alchemist:[21,5], bank:[3,12],
+  courage:[7,12], fountain:[11,12], library:[16,12]
+};
+
+const BUILDING_STYLE = {
+  hall:["#a85d48","#d9bb83"], exchange:["#75684f","#d7bd88"], bounty:["#95603e","#d8bd8c"],
+  restaurant:["#a65c45","#d8b77d"], tavern:["#754b3d","#c89c68"], inn:["#666c8c","#c9bb91"],
+  infirmary:["#73886c","#d8d1b2"], training:["#76634a","#bca276"], academy:["#5b6384","#d4c49c"],
+  forge:["#5e5852","#bc7651"], weaponShop:["#805a47","#d5b17d"], armorShop:["#65717a","#c7b99b"],
+  accessoryShop:["#79658c","#d7c69a"], potionShop:["#647d68","#c8d6ad"], refinery:["#6d6254","#c5a77a"],
+  processing:["#82694c","#d2b887"], alchemist:["#5e756b","#c6d0a0"], bank:["#8b784e","#ddc98e"],
+  courage:["#7d574b","#d7b87e"], fountain:["#668b8c","#c6ddd0"], library:["#5d6481","#d5c9a2"]
+};
+
+const LABELS = {
+  hall:"主城",exchange:"交易所",bounty:"委託所",restaurant:"餐廳",tavern:"酒館",inn:"旅館",
+  infirmary:"治療所",training:"修煉場",academy:"學院",forge:"強化所",weaponShop:"武器店",
+  armorShop:"防具店",accessoryShop:"飾品店",potionShop:"藥水店",refinery:"精煉廠",
+  processing:"加工坊",alchemist:"煉金工房",bank:"銀行",courage:"勇氣碑",fountain:"生命之泉",library:"圖書館"
+};
+
+const CLASS_COLORS = {
+  berserker:"#c65a48", ranger:"#78a85a", paladin:"#d5b66b", wizard:"#8b79c8", darkknight:"#8b718f"
+};
+
+export function projectIso(gx, gy, lift = 0) {
+  return { x: 480 + (gx - 12) * 28 - (gy - 7) * 28, y: 270 + (gx - 12) * 14 + (gy - 7) * 14 - lift };
 }
-function drawTree(ctx, x, y, scale = 1) {
-  rect(ctx, x - 4 * scale, y + 8 * scale, 8 * scale, 12 * scale, "#59432f");
-  rect(ctx, x - 13 * scale, y - 9 * scale, 26 * scale, 22 * scale, "#294832");
-  rect(ctx, x - 9 * scale, y - 15 * scale, 18 * scale, 14 * scale, "#3c6440");
-  rect(ctx, x - 4 * scale, y - 18 * scale, 8 * scale, 7 * scale, "#52794a");
+
+function polygon(ctx, points, fill, stroke) {
+  ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+  for (let i=1;i<points.length;i++) ctx.lineTo(points[i][0],points[i][1]);
+  ctx.closePath(); ctx.fillStyle=fill; ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
 }
-function drawBuilding(ctx, id, level, x, y, label) {
-  const palettes = {
-    hall: ["#a95e49", "#d6b77a"], exchange: ["#786c51", "#d5b77a"], bounty: ["#8c6042", "#d7bd85"],
-    restaurant: ["#9a5944", "#d7b67a"], tavern: ["#80513f", "#caa36b"], inn: ["#6b6d8d", "#c9b98b"],
-    infirmary: ["#7a8a70", "#d8d2b1"], training: ["#76654d", "#bca276"], academy: ["#5f6788", "#d1bd91"],
-    forge: ["#655d57", "#bd7751"], weaponShop: ["#7d5d4d", "#d5ad77"]
-  };
-  const [roof, wall] = palettes[id] || palettes.hall;
-  ctx.fillStyle = COLORS.shadow; ctx.fillRect(x - 32, y + 13, 66, 9);
-  rect(ctx, x - 29, y - 11, 58, 33, wall);
-  rect(ctx, x - 35, y - 20, 70, 14, roof);
-  rect(ctx, x - 27, y - 26, 54, 7, roof);
-  rect(ctx, x - 7, y + 2, 14, 20, "#493c34");
-  rect(ctx, x - 22, y - 2, 9, 9, "#8fc1b4");
-  rect(ctx, x + 13, y - 2, 9, 9, "#8fc1b4");
-  rect(ctx, x - 2, y - 31, 4, 9, "#d8c49a");
-  text(ctx, label, x, y + 39, level ? "#f6e9c8" : "#a9a18c", 10);
-  if (level) text(ctx, `Lv.${level}`, x, y - 35, "#f6d98a", 9);
-  else text(ctx, "未建造", x, y - 35, "#d0b6a3", 9);
+function diamond(ctx,x,y,rx,ry,fill,stroke) {
+  polygon(ctx,[[x,y-ry],[x+rx,y],[x,y+ry],[x-rx,y]],fill,stroke);
 }
-function drawHunter(ctx, hunter, selected, frame) {
-  const x = Math.round(hunter.x), y = Math.round(hunter.y);
-  const color = CLASS_COLORS[hunter.classId] || "#c6c1a8";
-  const bob = hunter.action === "hunt" || hunter.action === "attack" ? Math.sin(frame / 4 + x) * 2 : 0;
-  rect(ctx, x - 8, y + 8, 16, 5, "rgba(0,0,0,.28)");
-  rect(ctx, x - 5, y - 9 + bob, 10, 13, color);
-  rect(ctx, x - 4, y - 16 + bob, 8, 8, "#e2b88e");
-  rect(ctx, x - 5, y - 19 + bob, 10, 4, "#43372f");
-  rect(ctx, x - 8, y - 5 + bob, 4, 9, "#d4c5a1");
-  rect(ctx, x + 4, y - 5 + bob, 4, 9, "#d4c5a1");
-  if (hunter.classId === "ranger" || hunter.classId === "wizard") rect(ctx, x + 7, y - 7 + bob, 3, 13, hunter.classId === "wizard" ? "#9d86d4" : "#8d633d");
-  if (selected) {
-    ctx.strokeStyle = "#f3d47b"; ctx.lineWidth = 2; ctx.strokeRect(x - 11, y - 21 + bob, 22, 33);
-    text(ctx, hunter.name, x, y - 27 + bob, "#ffe7a1", 10);
+function px(ctx,x,y,w,h,color) {
+  ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+}
+function label(ctx,value,x,y,color="#f0e5c7",size=9) {
+  ctx.font=`bold ${size}px "Courier New", monospace`;ctx.textAlign="center";
+  ctx.fillStyle="#171b16";ctx.fillText(value,x+1,y+1);ctx.fillStyle=color;ctx.fillText(value,x,y);
+}
+function drawTile(ctx,gx,gy,kind,seed) {
+  const p=projectIso(gx,gy), variation=(seed*7+gx*11+gy*13)%4;
+  const base=kind==="water"?["#315c68","#386975","#416f78","#355f6b"][variation]:PALETTE.grass[variation];
+  diamond(ctx,p.x,p.y,14,7,base,kind==="water"?"#527f85":"#40583d");
+  if(kind==="water"){
+    if((gx+gy)%3===0){px(ctx,p.x-5,p.y-1,7,1,PALETTE.waterLight);px(ctx,p.x+3,p.y+2,4,1,"#8ab5ad");}
+  } else if((seed+gx*3+gy)%7===0){
+    px(ctx,p.x-3,p.y-1,2,2,"#9aa66a");px(ctx,p.x+3,p.y+1,2,1,"#b2a06c");
   }
-  if (hunter.hp / hunter.maxHp < .4) { rect(ctx, x - 8, y - 25, 16, 2, "#4a2927"); rect(ctx, x - 8, y - 25, 16 * hunter.hp / hunter.maxHp, 2, "#d65e52"); }
 }
-function drawMonster(ctx, monster, frame) {
-  const x = Math.round(monster.x), y = Math.round(monster.y);
-  const slime = monster.type.includes("史萊姆");
-  const bounce = Math.sin(frame / 6 + x) * 2;
-  rect(ctx, x - 13, y + 7, 26, 5, "rgba(0,0,0,.3)");
-  rect(ctx, x - 10, y - 8 + bounce, 20, 17, slime ? "#82a86a" : "#765347");
-  rect(ctx, x - 7, y - 13 + bounce, 14, 8, slime ? "#9bc27b" : "#986451");
-  rect(ctx, x - 6, y - 2 + bounce, 3, 3, "#f5e7c2"); rect(ctx, x + 3, y - 2 + bounce, 3, 3, "#f5e7c2");
-  rect(ctx, x - 6, y - 1 + bounce, 2, 2, "#3b332b"); rect(ctx, x + 4, y - 1 + bounce, 2, 2, "#3b332b");
-  rect(ctx, x - 14, y - 19, 28, 3, "#3d2928"); rect(ctx, x - 14, y - 19, 28 * monster.hp / monster.maxHp, 3, "#cf6253");
+function drawTree(ctx,x,y,scale=1) {
+  px(ctx,x-3*scale,y-1*scale,6*scale,13*scale,"#59422f");
+  diamond(ctx,x,y-12*scale,11*scale,7*scale,"#294b35","#1e392b");
+  diamond(ctx,x-2*scale,y-18*scale,9*scale,6*scale,"#3d6942");
+  diamond(ctx,x+2*scale,y-23*scale,6*scale,4*scale,"#62834b");
+  px(ctx,x-5*scale,y-20*scale,3*scale,2*scale,"#76915a");
+}
+function drawBuilding(ctx,id,level,x,y) {
+  const [roof,wall]=BUILDING_STYLE[id]||BUILDING_STYLE.hall;
+  const h=level?1:0;
+  diamond(ctx,x,y+7,24,12,"#354734","#27392c");
+  // Isometric walls: front, right and roof are separate planes.
+  polygon(ctx,[[x-17,y-13],[x,y-4],[x,y+23],[x-17,y+13]],"#79664e","#453e34");
+  polygon(ctx,[[x,y-4],[x+17,y-13],[x+17,y+13],[x,y+23]],wall,"#51483a");
+  polygon(ctx,[[x-20,y-14],[x,y-25],[x+20,y-14],[x,y-3]],roof,"#3e3932");
+  polygon(ctx,[[x-20,y-14],[x,y-25],[x,y-17],[x-14,y-8]],"#b37b55");
+  polygon(ctx,[[x,y-25],[x+20,y-14],[x+14,y-8],[x,y-17]],roof);
+  px(ctx,x-3,y+8,6,13,"#45372d");
+  px(ctx,x-13,y+1,5,5,"#8fb6a5");px(ctx,x+7,y+1,5,5,"#8fb6a5");
+  if(id==="hall"){px(ctx,x-2,y-32,4,9,"#d8c18a");px(ctx,x-1,y-35,2,3,"#f1d58e");}
+  if(id==="fountain"){diamond(ctx,x,y+2,12,6,"#6da3a2","#c3ded0");px(ctx,x-2,y-10,4,8,"#9bd1c1");}
+  if(id==="courage"){px(ctx,x-2,y-25,4,20,"#c4a56d");px(ctx,x-9,y-27,18,4,"#d5bd84");}
+  label(ctx,LABELS[id]||id,x,y+39,level?"#f1e6c8":"#9e9b86",8);
+  label(ctx,level?`Lv.${level}`:"未建",x,y-34,level?"#f4d58a":"#b9a99a",8);
+}
+function drawHunter(ctx,hunter,selected,frame) {
+  const p=projectIso(hunter.x/40,hunter.y/40);
+  const x=Math.round(p.x),y=Math.round(p.y),color=CLASS_COLORS[hunter.classId]||"#c8c1a8";
+  const bob=(hunter.action==="hunt"||hunter.action==="attack")?Math.sin(frame/4+x)*1.8:0;
+  diamond(ctx,x,y+8,8,3,"rgba(0,0,0,.38)");
+  px(ctx,x-4,y-9+bob,8,13,color);px(ctx,x-4,y-16+bob,8,7,"#e4bd94");
+  px(ctx,x-5,y-18+bob,10,3,"#40362e");
+  px(ctx,x-7,y-5+bob,3,8,"#d7c8a4");px(ctx,x+4,y-5+bob,3,8,"#d7c8a4");
+  if(hunter.classId==="ranger")px(ctx,x+6,y-8+bob,2,15,"#9a7044");
+  if(hunter.classId==="wizard"){px(ctx,x+6,y-12+bob,3,3,"#b9a0e9");px(ctx,x+7,y-9+bob,2,10,"#8d79c4");}
+  if(hunter.classId==="darkknight")px(ctx,x-6,y-18+bob,12,3,"#49354d");
+  if(selected){diamond(ctx,x,y+5,11,5,"rgba(238,202,111,.16)","#f3d47b");label(ctx,hunter.name,x,y-25+bob,"#ffe7a1",9);}
+  if(hunter.hp/hunter.maxHp<.4){px(ctx,x-7,y-23,14,2,"#482725");px(ctx,x-7,y-23,14*hunter.hp/hunter.maxHp,2,"#d65e52");}
+}
+function drawMonster(ctx,monster,frame) {
+  const p=projectIso(monster.x/40,monster.y/40),x=Math.round(p.x),y=Math.round(p.y);
+  const slime=monster.type.includes("史萊姆"),bounce=Math.sin(frame/6+x)*2;
+  diamond(ctx,x,y+7,13,5,"rgba(0,0,0,.35)");
+  if(slime){diamond(ctx,x,y-1+bounce,12,9,"#79a66b","#3f6543");diamond(ctx,x,y-5+bounce,8,6,"#9bc67c");}
+  else {px(ctx,x-9,y-9+bounce,18,17,"#745044");px(ctx,x-6,y-15+bounce,12,8,"#966451");px(ctx,x-12,y-10+bounce,5,5,"#604338");}
+  px(ctx,x-5,y-3+bounce,3,3,"#f5e7c2");px(ctx,x+3,y-3+bounce,3,3,"#f5e7c2");
+  px(ctx,x-4,y-2+bounce,2,2,"#302c27");px(ctx,x+4,y-2+bounce,2,2,"#302c27");
+  px(ctx,x-13,y-20,26,3,"#392827");px(ctx,x-13,y-20,26*monster.hp/monster.maxHp,3,"#cf6253");
+}
+function drawPath(ctx,a,b) {
+  const p=projectIso(a[0],a[1]),q=projectIso(b[0],b[1]);
+  ctx.strokeStyle="#8b7957";ctx.lineWidth=13;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+  ctx.strokeStyle="#b39b6a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p.x,p.y-2);ctx.lineTo(q.x,q.y-2);ctx.stroke();
 }
 
 export class WorldRenderer {
-  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext("2d"); this.frame = 0; this.hitRegions = []; }
-  render(state) {
-    const c = this.ctx; this.frame++;
-    c.clearRect(0, 0, 960, 540);
-    rect(c, 0, 0, 960, 540, "#334b35");
-    for (let y = 0; y < 540; y += 32) for (let x = 0; x < 960; x += 32) {
-      const n = ((x * 17 + y * 31) % 3); rect(c, x, y, 31, 31, COLORS.grass[n]);
-      if ((x + y) % 5 === 0) rect(c, x + 9, y + 12, 2, 3, "#78905a");
+  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext("2d");this.frame=0;this.hitRegions=[];}
+  render(state){
+    const c=this.ctx;this.frame++;c.clearRect(0,0,960,540);
+    const gradient=c.createLinearGradient(0,0,0,540);gradient.addColorStop(0,"#293f32");gradient.addColorStop(1,"#1d3029");
+    c.fillStyle=gradient;c.fillRect(0,0,960,540);
+    // Diamond tile field, with a river at the far eastern edge.
+    for(let gy=0;gy<15;gy++)for(let gx=0;gx<25;gx++){
+      const water=(gx>21&&gy>2&&gy<12)||(gx===22&&gy===2);
+      drawTile(c,gx,gy,water?"water":"grass",gx*17+gy*31);
     }
-    // The forest and hunting frontier.
-    rect(c, 630, 0, 330, 540, "#263e30");
-    for (let i = 0; i < 28; i++) drawTree(c, 650 + (i * 83) % 300, 35 + (i * 67) % 470, .72 + (i % 3) * .12);
-    // Dirt roads connect the settlement facilities.
-    rect(c, 0, 260, 630, 38, COLORS.path); rect(c, 0, 272, 630, 5, COLORS.pathLight);
-    rect(c, 145, 90, 22, 390, COLORS.path); rect(c, 151, 90, 4, 390, COLORS.pathLight);
-    rect(c, 0, 455, 630, 24, COLORS.path);
-    // Frontier trail and warning gate.
-    rect(c, 600, 260, 100, 34, COLORS.path); rect(c, 615, 260, 4, 34, "#b39b6a");
-    text(c, "狩獵區", 790, 36, "#d5c79e", 15);
-    text(c, "腐化森林 · 危險 Lv.1", 790, 54, "#c58f76", 10);
-    // Ruined wall around the village.
-    rect(c, 10, 15, 605, 7, "#776b58"); rect(c, 10, 15, 7, 500, "#776b58"); rect(c, 608, 15, 7, 500, "#776b58");
-    this.hitRegions = [];
-    for (const [id, [x, y]] of Object.entries(BUILDING_POSITIONS)) {
-      const level = state.buildings[id]?.level || 0;
-      drawBuilding(c, id, level, x, y, ({ hall:"主城會館", exchange:"交易所", bounty:"委託所", restaurant:"餐廳", tavern:"酒館", inn:"旅館", infirmary:"治療所", training:"修煉場", academy:"學院", forge:"強化所", weaponShop:"武器店" })[id]);
-      this.hitRegions.push({ type: "building", id, x: x - 42, y: y - 40, w: 84, h: 88 });
+    drawPath(c,[1,6],[21,6]);drawPath(c,[5,2],[5,12]);drawPath(c,[2,10],[20,10]);
+    // Forest silhouettes frame the settlement and hunting frontier.
+    for(let i=0;i<34;i++){
+      const gx=1+(i*7)%22,gy=(i*11)%15;
+      if((gx<3||gx>19||gy<2||gy>12)&&!(gx>21&&gy>2&&gy<12)){
+        const p=projectIso(gx,gy);drawTree(c,p.x,p.y-8,.7+(i%3)*.13);
+      }
     }
-    for (const monster of state.monsters) if (monster.alive) drawMonster(c, monster, this.frame);
-    for (const hunter of state.hunters) {
-      drawHunter(c, hunter, hunter.id === state.selectedHunterId, this.frame);
-      this.hitRegions.push({ type: "hunter", id: hunter.id, x: hunter.x - 13, y: hunter.y - 24, w: 26, h: 38 });
+    // Sort world objects by their projected depth so lower objects overlap naturally.
+    const objects=[];
+    for(const [id,[gx,gy]] of Object.entries(BUILDING_POSITIONS)){
+      const level=state.buildings[id]?.level||0,p=projectIso(gx,gy);
+      objects.push({depth:gx+gy,draw:()=>drawBuilding(c,id,level,p.x,p.y)});
+      this.hitRegions.push({type:"building",id,x:p.x-27,y:p.y-42,w:54,h:88});
     }
-    // Decorative lanterns and campfire.
-    for (const [x, y] of [[35, 235], [585, 235], [35, 490], [580, 490]]) {
-      rect(c, x, y, 4, 10, "#493d32"); rect(c, x - 2, y - 5, 8, 6, "#f2bb69");
+    for(const monster of state.monsters)if(monster.alive){
+      objects.push({depth:monster.x/40+monster.y/40,draw:()=>drawMonster(c,monster,this.frame)});
     }
-    rect(c, 740, 460, 20, 7, "#74543c"); rect(c, 748, 447, 5, 14, "#f0a85c"); rect(c, 743, 441, 13, 8, "#e27645");
-    text(c, "遠征營火", 750, 480, "#c8b38c", 9);
+    for(const hunter of state.hunters){
+      const p=projectIso(hunter.x/40,hunter.y/40);
+      objects.push({depth:hunter.x/40+hunter.y/40+.15,draw:()=>drawHunter(c,hunter,hunter.id===state.selectedHunterId,this.frame)});
+      this.hitRegions.push({type:"hunter",id:hunter.id,x:p.x-12,y:p.y-25,w:24,h:40});
+    }
+    this.hitRegions.sort((a,b)=>(a.y+a.h)-(b.y+b.h));
+    objects.sort((a,b)=>a.depth-b.depth);for(const object of objects)object.draw();
+    const gate=projectIso(21,6);px(c,gate.x-3,gate.y-20,6,24,"#806a4c");px(c,gate.x+8,gate.y-20,6,24,"#806a4c");
+    label(c,"狩獵區域",gate.x+15,gate.y-31,"#ead7a7",10);
+    const camp=projectIso(18,12);px(c,camp.x-9,camp.y-1,18,4,"#725039");px(c,camp.x-2,camp.y-17,4,17,"#f0a85c");px(c,camp.x-7,camp.y-20,14,7,"#e27645");
+    label(c,"遠征營火",camp.x,camp.y+19,"#d0bd98",8);
   }
-  hitTest(x, y) { return [...this.hitRegions].reverse().find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null; }
+  hitTest(x,y){return [...this.hitRegions].reverse().find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)||null;}
 }

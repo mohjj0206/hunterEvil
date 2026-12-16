@@ -6,12 +6,12 @@ This is an original browser implementation inspired by the publicly described sy
 - Rebuild a ruined survivor settlement and manage its facilities.
 - Hunters arrive with class, level/tier, and personality differences.
 - Hunters autonomously use town facilities, hunt monsters, gather materials, and return to town for their needs.
-- Town buildings include a central hall, exchange, bounty office, restaurant, tavern, inn, infirmary, training facilities, academy, equipment production/refinement and shops.
+- Town catalogue covers the central hall, exchange, bounty office, restaurant, tavern, inn, infirmary, training facilities, academy, weapon/armor/accessory/potion shops, refinery, processing shop, alchemist house, bank, monument of courage, fountain of life and library of knowledge.
 - Hunters have health, hunger, mood and energy needs; their combat ability is affected by stats and class.
 - Progression includes quests, equipment crafting/enhancement, training, reincarnation/traits, dungeons, field bosses and later competitive modes.
 
 ## Current playable slice
-- Pixel-art style top-down settlement and corrupted forest rendered on Canvas.
+- Isometric diamond-tile settlement and corrupted forest rendered on Canvas, with depth-sorted buildings, hunters and monsters.
 - Five hunter classes, personality modifiers, recruit action and hunter status panel.
 - Autonomous hunting, monster respawns, loot/resource/gold rewards, experience and levels.
 - Hunter needs route them back to the appropriate service building.
@@ -24,7 +24,7 @@ This is an original browser implementation inspired by the publicly described sy
 ## Planned next milestones
 1. Recreate deeper original systems: tier/rarity, class skills, gear slots, crafting recipes, enhancement risk, reincarnation and trait allocation.
 2. Expand world progression: multiple hunting regions, monster families, dungeon expeditions and summonable field bosses.
-3. Improve visual fidelity with a richer original pixel-art tileset, character sprite sheets, animated effects, richer town layout and mobile touch controls.
+3. Continue visual fidelity with hand-authored sprite sheets, building-specific animations, richer terrain transitions, editable tile placement and mobile touch controls.
 4. Add balance telemetry and save migration/versioning before longer-term progression.
 
 ## Public references

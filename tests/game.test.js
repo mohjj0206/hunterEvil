@@ -101,3 +101,11 @@ test("academy consumes trait points and applies a permanent trait", () => {
   assert.deepEqual(hunter.traits, ["power"]);
   assert.ok(hunter.attack > attack);
 });
+
+test("reference town catalogue includes the full service, production, shop and buff groups", () => {
+  const state = createInitialState();
+  for (const id of ["armorShop","accessoryShop","potionShop","refinery","processing","alchemist","bank","courage","fountain","library"]) {
+    assert.ok(state.buildings[id], `missing building: ${id}`);
+    assert.equal(state.buildings[id].level, 0);
+  }
+});

@@ -26,8 +26,17 @@ export const BUILDINGS = {
   training: { name: "修煉場", cost: { gold: 240, wood: 20, stone: 8 }, desc: "提升獵人經驗與戰鬥能力。" },
   academy: { name: "學院", cost: { gold: 300, wood: 20, stone: 15 }, desc: "傳授技能與特性；轉世後可配置特性。" },
   forge: { name: "強化精煉所", cost: { gold: 280, wood: 18, iron: 10 }, desc: "消耗材料強化獵人裝備。" },
-  weaponShop: { name: "武器商店", cost: { gold: 230, wood: 18 }, desc: "陳列武器，獵人可自行購買。" }
-};
+  weaponShop: { name: "武器商店", cost: { gold: 230, wood: 18 }, desc: "陳列武器，獵人可自行購買。" },
+  armorShop: { name: "防具商店", cost: { gold: 240, wood: 18, iron: 4 }, desc: "提供防具，提升獵人的生存能力。" },
+  accessoryShop: { name: "飾品商店", cost: { gold: 250, wood: 18, iron: 5 }, desc: "提供飾品，補強獵人的戰鬥屬性。" },
+  potionShop: { name: "藥水商店", cost: { gold: 210, wood: 16 }, desc: "供應治療藥水與冒險補給。" },
+  refinery: { name: "精煉廠", cost: { gold: 260, wood: 20, iron: 8 }, desc: "加工狩獵取得的礦石與原料。" },
+  processing: { name: "加工坊", cost: { gold: 240, wood: 22, stone: 8 }, desc: "將原始材料加工為建築與製作素材。" },
+  alchemist: { name: "煉金工房", cost: { gold: 300, wood: 18, iron: 8 }, desc: "製作藥劑與特殊消耗品。" },
+  bank: { name: "銀行", cost: { gold: 320, wood: 22, stone: 12 }, desc: "提供村莊資金管理與長期收益加成。" },
+  courage: { name: "勇氣紀念碑", cost: { gold: 280, wood: 20, stone: 18 }, desc: "鼓舞獵人，提升戰鬥士氣。" },
+  fountain: { name: "生命之泉", cost: { gold: 300, stone: 24 }, desc: "為村莊帶來生命祝福。" },
+  library: { name: "知識圖書館", cost: { gold: 320, wood: 24, stone: 20 }, desc: "保存知識，提供研究與能力增益。" }
 
 const initialBuildings = Object.fromEntries(Object.keys(BUILDINGS).map(id => [id, { level: id === "hall" || id === "restaurant" || id === "infirmary" || id === "inn" ? 1 : 0 }]));
 const initialHunters = [
