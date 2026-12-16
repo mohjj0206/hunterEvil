@@ -1,4 +1,4 @@
-import { createWorldGrid, findBuildingApproach } from "./world-grid.js";
+import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
 import { ensureHunterProgression, getSkillModifiers } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 export const CLASSES = {
@@ -100,7 +100,7 @@ export function getHunterNeeds(hunter, state = null) {
   ];
   for (const [needed, label, building] of services) {
     if (!needed) continue;
-    if (!state || state.buildings?.[building]?.level > 0) return label;
+    if (!state || (state.buildings?.[building]?.level > 0 && (label !== "用餐" || state.food > 0))) return label;
   }
   return "狩獵";
 }
@@ -149,6 +149,7 @@ export function upgradeBuilding(state, id) {
   if (building.level === 0) {
     if (id !== "hall" && state.buildings.hall.level < 1) return { ok: false, reason: "請先修復主城會館。" };
     if (!spendResources(state, def.cost)) return { ok: false, reason: "資源不足，無法建造。" };
+    if (!state.worldGrid.placements[id]) { const tile = findFreeBuildingTile(state.worldGrid); if (!tile) { for (const [key,value] of Object.entries(def.cost)) state[key] += value; return { ok:false, reason:"村莊沒有足夠空地，請先調整建築位置。" }; } placeBuilding(state.worldGrid,id,tile.x,tile.y); }
     building.level = 1;
     return { ok: true, message: `${def.name}已建成。` };
   }
@@ -308,7 +309,9 @@ function moveHunterToService(hunter, state, need) {
   const route = findBuildingApproach(state.worldGrid, building, start);
   if (!route?.path?.length) return false;
   const next = route.path[Math.min(1, route.path.length - 1)];
-  return moveToward(hunter, next[0] * 40, next[1] * 40, 1.45);
+  const targetX = next[0] * 40, targetY = next[1] * 40;
+  const arrived = moveToward(hunter, targetX, targetY, 1.45);
+  return arrived && route.path.length <= 2;
 }
 
 export function simulateTick(state) {
@@ -345,6 +348,8 @@ export function simulateTick(state) {
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
 
     if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.08); continue; }
+    if (hunter.command === "donate") { const donation = Math.min(hunter.goldEarned, Math.max(1, Math.floor(hunter.goldEarned * 0.1))); hunter.goldEarned -= donation; state.gold += donation; hunter.command = "auto"; addLog(state, `${hunter.name} 將 ${donation} 金幣捐獻給村莊。`); }
+    if (hunter.command === "sell") { const value = hunter.kills * 2; if (value > 0) { state.gold += value; hunter.kills = 0; addLog(state, `${hunter.name} 出售狩獵戰利品，獲得 ${value} 金幣。`); } hunter.command = "auto"; }
     const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
       hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
