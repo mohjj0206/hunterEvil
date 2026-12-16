@@ -1,0 +1,84 @@
+import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience } from "./game.js";
+import { WorldRenderer } from "./render.js";
+import { renderResources, renderPanel, renderLog } from "./ui.js";
+
+let state = loadState() || createInitialState();
+const canvas = document.querySelector("#world");
+const renderer = new WorldRenderer(canvas);
+const resources = document.querySelector("#resources");
+
+function draw() {
+  renderer.render(state);
+  resources.innerHTML = renderResources(state);
+  document.querySelector("#day-label").textContent = `第 ${state.day} 日`;
+  renderPanel(state);
+  renderLog(state);
+}
+function notify(message) {
+  addLog(state, message);
+  draw();
+}
+function selectTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  draw();
+}
+document.querySelector("#tabs").addEventListener("click", e => {
+  const button = e.target.closest("[data-tab]");
+  if (button) selectTab(button.dataset.tab);
+});
+canvas.addEventListener("click", e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * canvas.width / rect.width;
+  const y = (e.clientY - rect.top) * canvas.height / rect.height;
+  const hit = renderer.hitTest(x, y);
+  if (!hit) return;
+  if (hit.type === "hunter") { state.selectedHunterId = hit.id; selectTab("hunters"); }
+  else { state.selectedBuildingId = hit.id; selectTab("town"); }
+});
+document.querySelector("#panel-content").addEventListener("click", e => {
+  const hunterButton = e.target.closest("[data-hunter]");
+  if (hunterButton) { state.selectedHunterId = hunterButton.dataset.hunter; draw(); return; }
+  if (e.target.closest("#recruit")) {
+    const result = recruitHunter(state, `新兵 ${state.hunters.length + 1}`);
+    if (result.ok) notify(`新獵人 ${result.hunter.name} 加入村莊！`);
+    else notify(result.reason);
+    return;
+  }
+  if (e.target.closest("#bounty")) {
+    const result = assignBounty(state, state.selectedHunterId);
+    notify(result.ok ? result.message : result.reason);
+    return;
+  }
+  if (e.target.closest("#train")) {
+    const hunter = state.hunters.find(h => h.id === state.selectedHunterId);
+    if (hunter && state.buildings.training.level) {
+      const levels = gainExperience(hunter, 25 + state.buildings.training.level * 5);
+      notify(`${hunter.name} 完成修煉，獲得經驗。${levels ? `升至 Lv.${hunter.level}！` : ""}`);
+    }
+    return;
+  }
+  const build = e.target.closest("[data-build]");
+  if (build) {
+    const result = upgradeBuilding(state, build.dataset.build);
+    notify(result.ok ? result.message : result.reason);
+  }
+});
+document.querySelector("#save-button").addEventListener("click", () => {
+  saveState(state);
+  notify("村莊進度已儲存。");
+});
+window.addEventListener("beforeunload", () => saveState(state));
+
+let lastFrame = 0;
+function loop(now) {
+  if (now - lastFrame >= 500) {
+    simulateTick(state);
+    lastFrame = now;
+    draw();
+    if (state.tick % 20 === 0) saveState(state);
+  }
+  requestAnimationFrame(loop);
+}
+draw();
+requestAnimationFrame(loop);

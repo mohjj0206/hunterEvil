@@ -1,0 +1,228 @@
+export const CLASSES = {
+  berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
+  ranger: { name: "遊俠", color: "#78a85a", attack: 11, defense: 6, hp: 100, role: "遠程輸出" },
+  paladin: { name: "聖騎士", color: "#d5b66b", attack: 8, defense: 12, hp: 150, role: "防禦支援" },
+  wizard: { name: "魔法師", color: "#8b79c8", attack: 15, defense: 4, hp: 85, role: "魔法輸出" },
+  darkknight: { name: "暗黑騎士", color: "#8b718f", attack: 12, defense: 10, hp: 135, role: "攻守兼備" }
+};
+
+export const PERSONALITIES = [
+  { name: "勇敢", retreat: 0.18, attack: 1.12 },
+  { name: "謹慎", retreat: 0.55, attack: 0.94 },
+  { name: "急性子", retreat: 0.28, attack: 1.05 },
+  { name: "樂觀", retreat: 0.32, attack: 1.02 },
+  { name: "膽小", retreat: 0.68, attack: 0.9 },
+  { name: "勤勉", retreat: 0.38, attack: 1 }
+];
+
+export const BUILDINGS = {
+  hall: { name: "主城會館", cost: { gold: 0 }, desc: "村莊核心，提升可建造設施與獵人容量。" },
+  exchange: { name: "交易所", cost: { gold: 180, wood: 12 }, desc: "獵人收集的材料可在此轉換為金幣。" },
+  bounty: { name: "委託所", cost: { gold: 220, wood: 15 }, desc: "指定獵人完成狩獵委託，領取額外報酬。" },
+  restaurant: { name: "餐廳", cost: { gold: 160, wood: 14 }, desc: "供應食物，恢復獵人飢餓值。" },
+  tavern: { name: "酒館", cost: { gold: 180, wood: 16 }, desc: "恢復獵人心情，也會吸引新獵人。" },
+  inn: { name: "旅館", cost: { gold: 170, wood: 15 }, desc: "獵人休息並恢復精力。" },
+  infirmary: { name: "治療所", cost: { gold: 200, wood: 18 }, desc: "治療受傷獵人，避免他們在野外倒下。" },
+  training: { name: "修煉場", cost: { gold: 240, wood: 20, stone: 8 }, desc: "提升獵人經驗與戰鬥能力。" },
+  academy: { name: "學院", cost: { gold: 300, wood: 20, stone: 15 }, desc: "傳授技能與特性；轉世後可配置特性。" },
+  forge: { name: "強化精煉所", cost: { gold: 280, wood: 18, iron: 10 }, desc: "消耗材料強化獵人裝備。" },
+  weaponShop: { name: "武器商店", cost: { gold: 230, wood: 18 }, desc: "陳列武器，獵人可自行購買。" }
+};
+
+const initialBuildings = Object.fromEntries(Object.keys(BUILDINGS).map(id => [id, { level: id === "hall" || id === "restaurant" || id === "infirmary" || id === "inn" ? 1 : 0 }]));
+const initialHunters = [
+  makeHunter("艾德", "berserker", "勇敢", 1),
+  makeHunter("莉亞", "ranger", "勤勉", 2),
+  makeHunter("羅恩", "paladin", "謹慎", 1),
+  makeHunter("米菈", "wizard", "樂觀", 1)
+];
+
+export function makeHunter(name, classId, personalityName, level = 1) {
+  const cls = CLASSES[classId] || CLASSES.berserker;
+  const personality = PERSONALITIES.find(p => p.name === personalityName) || PERSONALITIES[0];
+  return {
+    id: `h-${Math.random().toString(36).slice(2, 9)}`, name, classId, personality: personality.name,
+    level, exp: 0, hp: cls.hp + level * 4, maxHp: cls.hp + level * 4,
+    hunger: 88, mood: 86, energy: 92, attack: cls.attack + level * 2, defense: cls.defense + level,
+    kills: 0, goldEarned: 0, gear: 0, x: 150 + Math.random() * 280, y: 185 + Math.random() * 190,
+    action: "idle", target: null, cooldown: 0, bounty: false, personalityData: personality
+  };
+}
+
+export function createInitialState() {
+  return {
+    day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
+    buildings: structuredClone(initialBuildings), hunters: structuredClone(initialHunters),
+    monsters: Array.from({ length: 7 }, (_, i) => ({ id: `m-${i}`, type: i % 3 ? "腐化魔狼" : "荒野史萊姆", hp: 32 + (i % 3) * 14, maxHp: 32 + (i % 3) * 14, x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0 })),
+    selectedHunterId: "h-0", selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
+    ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now()
+  };
+}
+
+export function getHunterNeeds(hunter) {
+  if (hunter.hp / hunter.maxHp < 0.38) return "治療";
+  if (hunter.hunger < 24) return "用餐";
+  if (hunter.energy < 20) return "休息";
+  if (hunter.mood < 22) return "放鬆";
+  return "狩獵";
+}
+
+export function gainExperience(hunter, amount) {
+  hunter.exp += amount;
+  let levels = 0;
+  while (hunter.exp >= hunter.level * 45) {
+    hunter.exp -= hunter.level * 45;
+    hunter.level += 1;
+    hunter.maxHp += 5;
+    hunter.hp = Math.min(hunter.maxHp, hunter.hp + 12);
+    hunter.attack += 2;
+    hunter.defense += 1;
+    levels++;
+  }
+  return levels;
+}
+
+export function canAfford(state, cost) {
+  return Object.entries(cost).every(([key, value]) => (state[key] || 0) >= value);
+}
+
+export function spendResources(state, cost) {
+  if (!canAfford(state, cost)) return false;
+  for (const [key, value] of Object.entries(cost)) state[key] -= value;
+  return true;
+}
+
+export function upgradeBuilding(state, id) {
+  const building = state.buildings[id];
+  const def = BUILDINGS[id];
+  if (!building || !def) return { ok: false, reason: "找不到這項設施。" };
+  if (building.level === 0) {
+    if (id !== "hall" && state.buildings.hall.level < 1) return { ok: false, reason: "請先修復主城會館。" };
+    if (!spendResources(state, def.cost)) return { ok: false, reason: "資源不足，無法建造。" };
+    building.level = 1;
+    return { ok: true, message: `${def.name}已建成。` };
+  }
+  const cost = { gold: 140 * building.level, wood: 10 * building.level, stone: id === "hall" ? 8 * building.level : 0 };
+  if (!spendResources(state, cost)) return { ok: false, reason: "升級需要更多金幣或材料。" };
+  building.level++;
+  return { ok: true, message: `${def.name}升級至 Lv.${building.level}。` };
+}
+
+export function recruitHunter(state, name = "新進獵人") {
+  const capacity = 4 + state.buildings.hall.level * 2;
+  if (state.hunters.length >= capacity) return { ok: false, reason: "村莊獵人名額已滿，請升級主城會館。" };
+  if (state.gold < 260) return { ok: false, reason: "招募需要 260 金幣。" };
+  state.gold -= 260;
+  const classIds = Object.keys(CLASSES);
+  const classId = classIds[Math.floor(Math.random() * classIds.length)];
+  const personality = PERSONALITIES[Math.floor(Math.random() * PERSONALITIES.length)];
+  const hunter = makeHunter(name, classId, personality.name, 1);
+  state.hunters.push(hunter);
+  return { ok: true, hunter };
+}
+
+export function assignBounty(state, hunterId) {
+  if (!state.buildings.bounty.level) return { ok: false, reason: "請先建造委託所。" };
+  const hunter = state.hunters.find(h => h.id === hunterId);
+  if (!hunter) return { ok: false, reason: "找不到這位獵人。" };
+  hunter.bounty = !hunter.bounty;
+  return { ok: true, message: hunter.bounty ? `已指派 ${hunter.name} 執行委託。` : `已取消 ${hunter.name} 的委託。` };
+}
+
+export function saveState(state, storage = globalThis.localStorage) {
+  if (!storage) return false;
+  storage.setItem("hunterEvil.save.v1", JSON.stringify({ ...state, lastSaved: Date.now() }));
+  return true;
+}
+
+export function loadState(storage = globalThis.localStorage) {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem("hunterEvil.save.v1");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+export function addLog(state, message) {
+  state.logs.unshift(message);
+  state.logs = state.logs.slice(0, 7);
+}
+
+function moveToward(entity, x, y, speed = 1.25) {
+  const dx = x - entity.x, dy = y - entity.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < speed + 2) { entity.x = x; entity.y = y; return true; }
+  entity.x += dx / distance * speed;
+  entity.y += dy / distance * speed;
+  return false;
+}
+
+function servicePosition(need) {
+  return ({ "治療": [285, 105], "用餐": [405, 105], "休息": [525, 105], "放鬆": [165, 105] })[need];
+}
+
+export function simulateTick(state) {
+  if (state.paused) return;
+  state.tick++;
+  if (state.tick % 120 === 0) { state.day++; addLog(state, `第 ${state.day} 日開始，村莊迎來新的黎明。`); }
+  if (state.tick % 18 === 0) state.gold += 4 + state.buildings.exchange.level * 2;
+
+  for (const monster of state.monsters) {
+    if (!monster.alive && monster.respawn > 0) {
+      monster.respawn--;
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; }
+    }
+  }
+
+  for (const hunter of state.hunters) {
+    hunter.cooldown = Math.max(0, hunter.cooldown - 1);
+    hunter.energy = Math.max(0, hunter.energy - 0.045);
+    if (hunter.action === "hunt" || hunter.action === "attack") hunter.hunger = Math.max(0, hunter.hunger - 0.14);
+    if (hunter.hp <= 0) { hunter.action = "down"; continue; }
+
+    const need = getHunterNeeds(hunter);
+    if (need !== "狩獵") {
+      const destination = servicePosition(need);
+      hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
+      const arrived = moveToward(hunter, destination[0] + (hunter.id.charCodeAt(2) % 22), destination[1] + 34);
+      if (arrived) {
+        if (need === "治療" && state.buildings.infirmary.level) hunter.hp = Math.min(hunter.maxHp, hunter.hp + 1.1);
+        if (need === "用餐" && state.buildings.restaurant.level && state.food > 0) { hunter.hunger = Math.min(100, hunter.hunger + 1.8); if (state.tick % 24 === 0) state.food--; }
+        if (need === "休息" && state.buildings.inn.level) hunter.energy = Math.min(100, hunter.energy + 1.4);
+        if (need === "放鬆" && state.buildings.tavern.level) hunter.mood = Math.min(100, hunter.mood + 1.2);
+      }
+      continue;
+    }
+
+    const target = state.monsters.find(m => m.alive);
+    if (!target) { hunter.action = "idle"; continue; }
+    hunter.target = target.id;
+    if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > 38) {
+      hunter.action = "hunt";
+      moveToward(hunter, target.x - 22 + (hunter.id.charCodeAt(2) % 20), target.y + 12, 1.45);
+    } else {
+      hunter.action = "attack";
+      if (hunter.cooldown === 0) {
+        const damage = Math.max(2, Math.round(hunter.attack * (hunter.personalityData?.attack || 1)));
+        target.hp -= damage;
+        hunter.cooldown = 4;
+        if (target.hp <= 0) {
+          target.alive = false; target.respawn = 24; hunter.kills++; state.totalKills++;
+          const gold = 12 + Math.floor(Math.random() * 8);
+          state.gold += gold; state.wood += 1; if (Math.random() > 0.72) state.iron += 1;
+          hunter.goldEarned += gold;
+          const levels = gainExperience(hunter, 18);
+          if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
+          addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
+        } else if (state.tick % 8 === 0) {
+          const incoming = Math.max(1, 5 - hunter.defense * 0.16);
+          hunter.hp = Math.max(1, hunter.hp - incoming);
+          hunter.mood = Math.max(0, hunter.mood - 0.4);
+        }
+      }
+    }
+  }
+}

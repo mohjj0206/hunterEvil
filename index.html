@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#171b19">
+  <meta name="description" content="獵魔村物語風格的像素村莊經營與獵人養成遊戲">
+  <title>獵魔村物語｜重建者</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✦</span><div><strong>獵魔村物語</strong><small>THE LAST SETTLEMENT</small></div></div>
+      <div class="resources" id="resources"></div>
+      <div class="top-actions"><span id="day-label">第 1 日</span><button id="save-button" class="icon-button" title="儲存">▣</button></div>
+    </header>
+    <main class="layout">
+      <section class="world-panel">
+        <div class="world-heading"><div><span class="eyebrow">THE FRONTIER</span><h1>被遺忘的邊境</h1></div><div class="weather"><span>☀</span> 晴朗 <i></i> 安全區域</div></div>
+        <div class="canvas-wrap"><canvas id="world" width="960" height="540" aria-label="村莊與狩獵區"></canvas><div class="canvas-hint">點擊獵人查看狀態 · 點擊建築管理村莊</div></div>
+        <div class="world-legend"><span><i class="dot hunter"></i>獵人</span><span><i class="dot monster"></i>魔物</span><span><i class="dot building"></i>村莊設施</span><span id="sim-status">村莊運作中</span></div>
+        <section class="event-log"><div class="section-heading"><h2>村莊紀錄</h2><span>LIVE</span></div><div id="log-list"></div></section>
+      </section>
+      <aside class="side-panel">
+        <nav class="tabs" id="tabs"><button class="active" data-tab="hunters">獵人</button><button data-tab="town">建設</button><button data-tab="orders">委託</button></nav>
+        <div id="panel-content"></div>
+      </aside>
+    </main>
+    <footer><span>原創程式與程序化像素美術 · 非官方作品</span><span>自動儲存於本機瀏覽器</span></footer>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# Gameplay scope and reference notes
+
+This is an original browser implementation inspired by the publicly described systems of Evil Hunter Tycoon. It does not use the original game's code, sprites, music, UI artwork, or other proprietary assets.
+
+## Reference-backed pillars
+- Rebuild a ruined survivor settlement and manage its facilities.
+- Hunters arrive with class, level/tier, and personality differences.
+- Hunters autonomously use town facilities, hunt monsters, gather materials, and return to town for their needs.
+- Town buildings include a central hall, exchange, bounty office, restaurant, tavern, inn, infirmary, training facilities, academy, equipment production/refinement and shops.
+- Hunters have health, hunger, mood and energy needs; their combat ability is affected by stats and class.
+- Progression includes quests, equipment crafting/enhancement, training, reincarnation/traits, dungeons, field bosses and later competitive modes.
+
+## Current playable slice
+- Pixel-art style top-down settlement and corrupted forest rendered on Canvas.
+- Five hunter classes, personality modifiers, recruit action and hunter status panel.
+- Autonomous hunting, monster respawns, loot/resource/gold rewards, experience and levels.
+- Hunter needs route them back to the appropriate service building.
+- Construct/upgrade buildings, assign bounty hunters, train selected hunters.
+- Local browser save, responsive management UI, event log.
+- Automated tests for core progression/economy operations.
+
+## Planned next milestones
+1. Recreate deeper original systems: tier/rarity, class skills, gear slots, crafting recipes, enhancement risk, reincarnation and trait allocation.
+2. Expand world progression: multiple hunting regions, monster families, dungeon expeditions and summonable field bosses.
+3. Improve visual fidelity with a richer original pixel-art tileset, character sprite sheets, animated effects, richer town layout and mobile touch controls.
+4. Add balance telemetry and save migration/versioning before longer-term progression.
+
+## Public references
+- Official game listing: https://play.google.com/store/apps/details?id=com.superplanet.evilhunter
+- Official Traditional Chinese hunter guide: https://evilhunter.zendesk.com/hc/zh-tw/articles/360039882831-%E7%8D%B5%E4%BA%BA
+- Official building guide: https://evilhunter.zendesk.com/hc/zh-tw/articles/360039886271-%E4%BD%BF%E7%94%A8%E5%BB%BA%E7%AF%89%E7%89%A9%E6%96%B9%E6%B3%95
+- Official reincarnation guide: https://evilhunter.zendesk.com/hc/zh-tw/articles/360039482912-%E7%8D%B5%E4%BA%BA%E8%BD%89%E4%B8%96

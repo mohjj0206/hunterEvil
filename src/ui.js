@@ -1,0 +1,43 @@
+import { BUILDINGS, CLASSES, getHunterNeeds } from "./game.js";
+
+const fmt = n => Math.floor(n).toLocaleString("zh-TW");
+const resource = (icon, value, title) => `<span class="resource" title="${title}"><b>${icon}</b>${fmt(value)}</span>`;
+
+export function renderResources(state) {
+  return resource("◈", state.gold, "金幣") + resource("♨", state.food, "食物") + resource("▰", state.wood, "木材") + resource("◆", state.stone, "石材") + resource("⬟", state.iron, "鐵礦");
+}
+
+export function renderPanel(state) {
+  const root = document.querySelector("#panel-content");
+  if (state.tab === "hunters") root.innerHTML = renderHunters(state);
+  else if (state.tab === "town") root.innerHTML = renderTown(state);
+  else root.innerHTML = renderOrders(state);
+}
+
+function renderHunters(state) {
+  const hunter = state.hunters.find(h => h.id === state.selectedHunterId) || state.hunters[0];
+  return `<div class="panel-title"><div><span class="eyebrow">YOUR COMPANY</span><h2>獵人隊伍</h2></div><button class="primary small" id="recruit">＋ 招募</button></div>
+    <div class="hunter-list">${state.hunters.map(h => `<button class="hunter-row ${h.id === hunter?.id ? "selected" : ""}" data-hunter="${h.id}"><span class="portrait ${h.classId}">${({berserker:"⚔",ranger:"➶",paladin:"✥",wizard:"✧",darkknight:"♜"})[h.classId]}</span><span class="hunter-info"><strong>${h.name}</strong><small>${CLASSES[h.classId].name} · Lv.${h.level} · ${h.personality}</small><i class="mini-bar"><b style="width:${h.hp / h.maxHp * 100}%"></b></i></span><span class="status">${getHunterNeeds(h)}</span></button>`).join("")}</div>
+    ${hunter ? `<div class="detail-card"><div class="detail-head"><div><span class="eyebrow">HUNTER PROFILE</span><h3>${hunter.name}</h3></div><span class="level-tag">Lv.${hunter.level}</span></div><div class="class-line">${CLASSES[hunter.classId].name} <span>· ${CLASSES[hunter.classId].role}</span></div>
+      ${bar("體力", hunter.hp, hunter.maxHp, "#c96759")}${bar("飢餓", hunter.hunger, 100, "#d5b46c")}${bar("心情", hunter.mood, 100, "#8e83c5")}${bar("精力", hunter.energy, 100, "#75a7a0")}
+      <div class="stat-grid"><span>攻擊力<strong>${hunter.attack}</strong></span><span>防禦力<strong>${hunter.defense}</strong></span><span>擊殺數<strong>${hunter.kills}</strong></span><span>狩獵收入<strong>${fmt(hunter.goldEarned)}</strong></span></div>
+      <div class="button-row"><button class="secondary" id="bounty">${hunter.bounty ? "取消委託" : "指派委託"}</button><button class="secondary" id="train" ${state.buildings.training.level ? "" : "disabled"}>修煉 (+經驗)</button></div></div>` : ""}
+    <div class="tip-box">獵人會依照體力、飢餓、精力與心情，自主返回村莊使用設施，再回到野外狩獵。</div>`;
+}
+function bar(label, value, max, color) { return `<div class="meter"><div><span>${label}</span><b>${Math.ceil(value)} / ${max}</b></div><i><b style="width:${Math.max(0, value / max * 100)}%;background:${color}"></b></i></div>`; }
+
+function renderTown(state) {
+  return `<div class="panel-title"><div><span class="eyebrow">SETTLEMENT</span><h2>村莊建設</h2></div></div><p class="muted">修復設施，讓獵人能在村莊補給、休息與成長。</p>
+  <div class="building-list">${Object.entries(BUILDINGS).map(([id, def]) => { const level = state.buildings[id].level; const cost = level ? { gold:140*level, wood:10*level, ...(id==="hall"?{stone:8*level}:{}) } : def.cost; return `<div class="building-row"><div class="building-icon">${({hall:"⌂",exchange:"◈",bounty:"⚑",restaurant:"♨",tavern:"♜",inn:"⌂",infirmary:"✚",training:"⚔",academy:"✧",forge:"⚒",weaponShop:"⚔"})[id]}</div><div class="building-info"><strong>${def.name}</strong><small>${level ? `Lv.${level} · ${def.desc}` : def.desc}</small><small class="cost">${Object.entries(cost).filter(([,v])=>v>0).map(([k,v])=>({gold:"◈",wood:"▰",stone:"◆",iron:"⬟"}[k])+" "+v).join("　")}</small></div><button class="secondary build-button" data-build="${id}">${level ? "升級" : "建造"}</button></div>`; }).join("")}</div>`;
+}
+
+function renderOrders(state) {
+  return `<div class="panel-title"><div><span class="eyebrow">BOUNTY BOARD</span><h2>狩獵委託</h2></div></div>
+  <div class="order-card"><span class="order-icon">⚑</span><div><strong>腐化森林清剿</strong><p>擊敗魔物可獲得額外金幣與村莊聲望。</p><div class="order-reward">獎勵：每次擊殺 +18 金幣</div></div></div>
+  <div class="order-stats"><span>已完成委託<strong>${state.ordersCompleted}</strong></span><span>累計擊殺<strong>${state.totalKills}</strong></span></div>
+  <div class="tip-box">${state.buildings.bounty.level ? "選擇「獵人」分頁，點選獵人後即可指派或取消委託。" : "先在「建設」分頁建造委託所，才能指派獵人執行委託。"}</div>`;
+}
+
+export function renderLog(state) {
+  document.querySelector("#log-list").innerHTML = state.logs.map((log, i) => `<div class="log-entry"><i>${i===0?"◆":"·"}</i><span>${log}</span></div>`).join("");
+}
