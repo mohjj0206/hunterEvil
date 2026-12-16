@@ -1,3 +1,4 @@
+import { placeBuilding } from "./world-grid.js";
 import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience, enhanceHunterGear, reincarnateHunter, learnHunterTrait, selectHuntingZone } from "./game.js";
 import { WorldRenderer } from "./render.js";
 import { renderResources, renderPanel, renderLog } from "./ui.js";
@@ -31,6 +32,13 @@ canvas.addEventListener("click", e => {
   const rect = canvas.getBoundingClientRect();
   const x = (e.clientX - rect.left) * canvas.width / rect.width;
   const y = (e.clientY - rect.top) * canvas.height / rect.height;
+  if (state.movingBuildingId) {
+    const dx=(x-480)/28, dy=(y-270)/14;
+    const gx=Math.round(12+(dx+dy)/2), gy=Math.round(7+(dy-dx)/2);
+    const id=state.movingBuildingId, result=placeBuilding(state.worldGrid,id,[gx,gy]);
+    if(result.ok){state.movingBuildingId=null;notify(`${id} 已移動至新位置。`);}else notify(result.reason);
+    return;
+  }
   const hit = renderer.hitTest(x, y);
   if (!hit) return;
   if (hit.type === "hunter") { state.selectedHunterId = hit.id; selectTab("hunters"); }
@@ -80,6 +88,8 @@ document.querySelector("#panel-content").addEventListener("click", e => {
     notify(result.message || result.reason);
     return;
   }
+  const move = e.target.closest("[data-move-building]");
+  if (move) { state.movingBuildingId = move.dataset.moveBuilding; notify(`請在村莊地圖點選「${move.dataset.buildingName}」的新位置。`); return; }
   const build = e.target.closest("[data-build]");
   if (build) {
     const result = upgradeBuilding(state, build.dataset.build);

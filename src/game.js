@@ -1,3 +1,4 @@
+import { createWorldGrid } from "./world-grid.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
   ranger: { name: "遊俠", color: "#78a85a", attack: 11, defense: 6, hp: 100, role: "遠程輸出" },
@@ -80,7 +81,7 @@ export function createInitialState() {
   return {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
     leather: 0, essence: 0, herbs: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
-    buildings: structuredClone(initialBuildings), hunters: structuredClone(initialHunters),
+    buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
     ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now()
@@ -250,6 +251,7 @@ export function loadState(storage = globalThis.localStorage) {
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
     parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
+    parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
     for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };

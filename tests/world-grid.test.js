@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createWorldGrid, canPlaceBuilding, placeBuilding, isWalkable, findPath, findBuildingApproach, DEFAULT_BUILDING_TILES } from "../src/world-grid.js";
+import { createWorldGrid, canPlaceBuilding, placeBuilding, isWalkable, findPath, findBuildingApproach, getBuildingCells, DEFAULT_BUILDING_TILES } from "../src/world-grid.js";
 
 test("default village placements fit within the map without overlapping",()=>{
   const grid=createWorldGrid();
@@ -9,7 +9,7 @@ test("default village placements fit within the map without overlapping",()=>{
     assert.equal(result.ok,true,`${id}: ${result.reason}`);
   }
   const occupied=new Set();
-  for(const [id,pos] of Object.entries(grid.placements))for(let y=pos[1];y<pos[1]+2;y++)for(let x=pos[0];x<pos[0]+2;x++){
+  for(const [id,pos] of Object.entries(grid.placements))for(const [x,y] of getBuildingCells(id,pos)){
     const k=`${x},${y}`;assert.equal(occupied.has(k),false,`overlap at ${k}`);occupied.add(k);
   }
 });
@@ -17,7 +17,7 @@ test("default village placements fit within the map without overlapping",()=>{
 test("building placement rejects river, map edge and occupied tiles",()=>{
   const grid=createWorldGrid();
   assert.equal(canPlaceBuilding(grid,"new",[22,4]).ok,false);
-  assert.equal(canPlaceBuilding(grid,"new",[24,14]).ok,false);
+  assert.equal(canPlaceBuilding(grid,"new",[0,0]).ok,false);
   assert.equal(canPlaceBuilding(grid,"new",[5,5]).ok,false);
   assert.equal(placeBuilding(grid,"new",[1,1]).ok,true);
   assert.deepEqual(grid.placements.new,[1,1]);
@@ -45,9 +45,9 @@ test("hunter can find a reachable adjacent tile beside a service building",()=>{
 test("moving a building updates occupancy and keeps the old footprint clear",()=>{
   const grid=createWorldGrid();
   const before=grid.placements.library;
-  const moved=placeBuilding(grid,"library",[0,12]);
+  const moved=placeBuilding(grid,"library",[2,13]);
   assert.equal(moved.ok,true);
   assert.notDeepEqual(grid.placements.library,before);
-  assert.equal(isWalkable(grid,before[0],before[1]),true);
-  assert.equal(isWalkable(grid,0,12),false);
+  assert.equal(isWalkable(grid,before[0]-1,before[1]-1),true);
+  assert.equal(isWalkable(grid,1,12),false);
 });

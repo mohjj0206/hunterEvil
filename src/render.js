@@ -139,7 +139,7 @@ export class WorldRenderer {
     }
     // Sort world objects by their projected depth so lower objects overlap naturally.
     const objects=[];
-    for(const [id,[gx,gy]] of Object.entries(BUILDING_POSITIONS)){
+    for(const [id,[gx,gy]] of Object.entries(state.worldGrid?.placements || BUILDING_POSITIONS)){
       const level=state.buildings[id]?.level||0,p=projectIso(gx,gy);
       objects.push({depth:gx+gy,draw:()=>drawBuilding(c,id,level,p.x,p.y)});
       this.hitRegions.push({type:"building",id,x:p.x-27,y:p.y-42,w:54,h:88});
