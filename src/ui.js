@@ -1,4 +1,4 @@
-import { BUILDINGS, CLASSES, getHunterNeeds } from "./game.js";
+import { BUILDINGS, CLASSES, HUNTER_TRAITS, getHunterNeeds } from "./game.js";
 
 const fmt = n => Math.floor(n).toLocaleString("zh-TW");
 const resource = (icon, value, title) => `<span class="resource" title="${title}"><b>${icon}</b>${fmt(value)}</span>`;
@@ -21,7 +21,10 @@ function renderHunters(state) {
     ${hunter ? `<div class="detail-card"><div class="detail-head"><div><span class="eyebrow">HUNTER PROFILE</span><h3>${hunter.name}</h3></div><span class="level-tag">Lv.${hunter.level}</span></div><div class="class-line">${CLASSES[hunter.classId].name} <span>· ${CLASSES[hunter.classId].role}</span></div>
       ${bar("體力", hunter.hp, hunter.maxHp, "#c96759")}${bar("飢餓", hunter.hunger, 100, "#d5b46c")}${bar("心情", hunter.mood, 100, "#8e83c5")}${bar("精力", hunter.energy, 100, "#75a7a0")}
       <div class="stat-grid"><span>攻擊力<strong>${hunter.attack}</strong></span><span>防禦力<strong>${hunter.defense}</strong></span><span>擊殺數<strong>${hunter.kills}</strong></span><span>狩獵收入<strong>${fmt(hunter.goldEarned)}</strong></span></div>
-      <div class="button-row"><button class="secondary" id="bounty">${hunter.bounty ? "取消委託" : "指派委託"}</button><button class="secondary" id="train" ${state.buildings.training.level ? "" : "disabled"}>修煉 (+經驗)</button></div></div>` : ""}
+      <div class="progression-strip"><span>裝備精煉<strong>+${hunter.gearLevel || 0} / +10</strong></span><span>轉世次數<strong>${hunter.reincarnations || 0} / 5</strong></span><span>特性點數<strong>${hunter.traitPoints || 0}</strong></span></div>
+      <div class="button-row"><button class="secondary" id="bounty">${hunter.bounty ? "取消委託" : "指派委託"}</button><button class="secondary" id="train" ${state.buildings.training.level ? "" : "disabled"}>修煉 (+經驗)</button></div>
+      <div class="button-row progression-actions"><button class="secondary" id="enhance" ${state.buildings.forge.level ? "" : "disabled"}>裝備精煉</button><button class="secondary" id="rebirth" ${state.buildings.academy.level && hunter.level >= 100 && (hunter.reincarnations || 0) < 5 ? "" : "disabled"}>轉世</button></div>
+      <div class="trait-area"><label for="trait-select">學習特性（需要學院與特性點數）</label><div class="trait-controls"><select id="trait-select">${Object.entries(HUNTER_TRAITS).filter(([id]) => !(hunter.traits || []).includes(id)).map(([id, trait]) => '<option value="' + id + '">' + trait.name + '｜' + trait.desc + '</option>').join("")}</select><button class="secondary" id="learn-trait" ${state.buildings.academy.level && (hunter.traitPoints || 0) > 0 ? "" : "disabled"}>學習</button></div><small>已學會：${(hunter.traits || []).map(id => HUNTER_TRAITS[id]?.name).filter(Boolean).join("、") || "尚無"}</small></div></div>` : ""}
     <div class="tip-box">獵人會依照體力、飢餓、精力與心情，自主返回村莊使用設施，再回到野外狩獵。</div>`;
 }
 function bar(label, value, max, color) { return `<div class="meter"><div><span>${label}</span><b>${Math.ceil(value)} / ${max}</b></div><i><b style="width:${Math.max(0, value / max * 100)}%;background:${color}"></b></i></div>`; }
