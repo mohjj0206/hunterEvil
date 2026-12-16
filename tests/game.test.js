@@ -1,0 +1,235 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick } from "../src/game.js";
+import { projectIso } from "../src/render.js";
+
+test("new settlement starts with four hunters and core facilities", () => {
+  const state = createInitialState();
+  assert.equal(state.hunters.length, 4);
+  assert.equal(state.selectedHunterId, state.hunters[0].id);
+  assert.equal(state.buildings.hall.level, 1);
+  assert.equal(state.buildings.infirmary.level, 1);
+});
+
+test("hunter need priority sends critically injured hunters to infirmary", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  hunter.hp = 1;
+  hunter.hunger = 0;
+  assert.equal(getHunterNeeds(hunter), "治療");
+  hunter.hp = hunter.maxHp;
+  assert.equal(getHunterNeeds(hunter), "用餐");
+});
+
+test("experience levels hunters and increases combat stats", () => {
+  const hunter = createInitialState().hunters[0];
+  const oldAttack = hunter.attack;
+  const levels = gainExperience(hunter, 45);
+  assert.equal(levels, 1);
+  assert.equal(hunter.level, 2);
+  assert.equal(hunter.attack, oldAttack + 2);
+});
+
+test("resource spending is atomic when funds are insufficient", () => {
+  const state = createInitialState();
+  const before = state.gold;
+  assert.equal(canAfford(state, { gold: before + 1 }), false);
+  assert.equal(spendResources(state, { gold: before + 1 }), false);
+  assert.equal(state.gold, before);
+});
+
+test("buildings can be constructed and upgraded with resources", () => {
+  const state = createInitialState();
+  const built = upgradeBuilding(state, "bounty");
+  assert.equal(built.ok, true);
+  assert.equal(state.buildings.bounty.level, 1);
+  const upgraded = upgradeBuilding(state, "bounty");
+  assert.equal(upgraded.ok, true);
+  assert.equal(state.buildings.bounty.level, 2);
+});
+
+test("recruitment spends gold and adds a hunter", () => {
+  const state = createInitialState();
+  const before = state.hunters.length;
+  const result = recruitHunter(state);
+  assert.equal(result.ok, true);
+  assert.equal(state.hunters.length, before + 1);
+  assert.equal(state.gold, 640);
+});
+
+test("bounty assignment requires a bounty office", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  assert.equal(assignBounty(state, hunter.id).ok, false);
+  state.buildings.bounty.level = 1;
+  assert.equal(assignBounty(state, hunter.id).ok, true);
+  assert.equal(hunter.bounty, true);
+});
+
+test("gear enhancement requires the forge and improves hunter combat stats", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  state.buildings.forge.level = 1;
+  const attack = hunter.attack;
+  const result = enhanceHunterGear(state, hunter.id);
+  assert.equal(result.ok, true);
+  assert.equal(result.success, true);
+  assert.equal(hunter.gearLevel, 1);
+  assert.equal(hunter.attack, attack + 2);
+});
+
+test("reincarnation resets level and grants a trait point", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  state.buildings.academy.level = 1;
+  hunter.level = 100;
+  const result = reincarnateHunter(state, hunter.id);
+  assert.equal(result.ok, true);
+  assert.equal(hunter.level, 1);
+  assert.equal(hunter.reincarnations, 1);
+  assert.equal(hunter.traitPoints, 1);
+});
+
+test("academy consumes trait points and applies a permanent trait", () => {
+  const state = createInitialState();
+  const hunter = state.hunters[0];
+  state.buildings.academy.level = 1;
+  hunter.traitPoints = 1;
+  const attack = hunter.attack;
+  const result = learnHunterTrait(state, hunter.id, "power");
+  assert.equal(result.ok, true);
+  assert.equal(hunter.traitPoints, 0);
+  assert.deepEqual(hunter.traits, ["power"]);
+  assert.ok(hunter.attack > attack);
+});
+
+test("reference town catalogue includes the full service, production, shop and buff groups", () => {
+  const state = createInitialState();
+  for (const id of ["armorShop","accessoryShop","potionShop","refinery","processing","alchemist","bank","courage","fountain","library"]) {
+    assert.ok(state.buildings[id], `missing building: ${id}`);
+    assert.equal(state.buildings[id].level, 0);
+  }
+});
+
+test("isometric projection maps neighboring grid tiles onto a diamond plane", () => {
+  const origin = projectIso(12, 7);
+  const east = projectIso(13, 7);
+  const south = projectIso(12, 8);
+  assert.deepEqual(origin, { x: 480, y: 270 });
+  assert.equal(east.x - origin.x, 28);
+  assert.equal(east.y - origin.y, 14);
+  assert.equal(south.x - origin.x, -28);
+  assert.equal(south.y - origin.y, 14);
+});
+
+test("old browser saves are migrated with newly introduced town facilities", () => {
+  const state = createInitialState();
+  const oldSave = { ...state, buildings: { hall: { level: 2 }, restaurant: { level: 1 } } };
+  const storage = { getItem: () => JSON.stringify(oldSave) };
+  const migrated = loadState(storage);
+  assert.equal(migrated.buildings.hall.level, 2);
+  assert.equal(migrated.buildings.restaurant.level, 1);
+  assert.equal(migrated.buildings.library.level, 0);
+});
+
+test("hunting zones unlock by kill progression and replace the monster roster", () => {
+  const state = createInitialState();
+  assert.equal(selectHuntingZone(state, "ashWastes").ok, false);
+  state.totalKills = HUNTING_ZONES.ashWastes.unlockKills;
+  const result = selectHuntingZone(state, "ashWastes");
+  assert.equal(result.ok, true); assert.equal(state.zoneId, "ashWastes");
+  assert.ok(state.monsters.every(m => m.hp >= HUNTING_ZONES.ashWastes.hp));
+  assert.ok(state.monsters.some(m => m.type === "灰燼魔狼" || m.type === "荒原巨蟲"));
+});
+
+test("hunters do not get sent to service buildings that have not been built", () => {
+  const state = createInitialState(), hunter = state.hunters[0];
+  hunter.mood = 0; assert.equal(getHunterNeeds(hunter, state), "狩獵");
+  state.buildings.tavern.level = 1; assert.equal(getHunterNeeds(hunter, state), "放鬆");
+});
+
+test("production facilities convert stored resources into processed goods and potions", () => {
+  const state = createInitialState();
+  state.buildings.refinery.level = 1; state.buildings.processing.level = 1; state.buildings.alchemist.level = 1;
+  state.iron = 4; state.wood = 4; state.stone = 2; state.herbs = 2; state.essence = 2;
+  state.hunters.forEach(h => h.hp = 0);
+  for (let i=0;i<60;i++) simulateTick(state);
+  assert.equal(state.refinedIron, 1); assert.equal(state.processedGoods, 1);
+  assert.equal(state.potions, 9); assert.equal(state.iron, 2);
+});
+
+test("bank and village buff buildings have active simulation effects", () => {
+  const state = createInitialState();
+  state.buildings.bank.level = 1; state.buildings.fountain.level = 1; state.buildings.courage.level = 1;
+  state.hunters.forEach(h => h.hp = 0);
+  const hunter = state.hunters[0]; hunter.hp = 50; hunter.mood = 50;
+  const gold = state.gold;
+  for (let i=0;i<60;i++) simulateTick(state);
+  assert.ok(state.gold > gold); assert.ok(hunter.hp > 50); assert.ok(hunter.mood > 50);
+});
+
+import { craftGear, equipGear, learnClassSkill, setHunterCommand, ensureHunterProgression } from "../src/systems.js";
+test("gear recipes consume exact resources and equipment changes hunter stats",()=>{const s=createInitialState();ensureHunterProgression(s);s.buildings.forge.level=1;s.gold=500;s.iron=5;s.refinedIron=2;const h=s.hunters[0],attack=h.attack;assert.equal(craftGear(s,"ironSword").ok,true);assert.equal(s.iron,2);assert.equal(equipGear(s,h.id,"ironSword").ok,true);assert.equal(h.attack,attack+8);});
+test("class skill points are granted on level-up and spent on class skills",()=>{const s=createInitialState(),target=s.hunters[0];assert.equal(gainExperience(target,45),1);assert.equal(target.skillPoints,1);assert.equal(learnClassSkill(s,target.id,"rage").ok,true);assert.equal(target.skills.includes("rage"),true);assert.equal(learnClassSkill(s,target.id,"precision").ok,false);});
+test("hunter commands can pause hunting, sell drops, and protect the last villager",()=>{const s=createInitialState(),h=s.hunters[0];h.kills=10;assert.equal(setHunterCommand(s,h.id,"rest").ok,true);assert.equal(h.command,"rest");const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"sell").ok,true);assert.equal(s.gold,gold+20);for(const x of [...s.hunters.slice(1)])setHunterCommand(s,x.id,"dismiss");assert.equal(setHunterCommand(s,h.id,"dismiss").ok,false);});
+test("old saves receive defaults for the hunter progression systems",()=>{const s=createInitialState();delete s.inventory;delete s.hunters[0].equipment;ensureHunterProgression(s);assert.deepEqual(s.hunters[0].equipment,{weapon:null,armor:null,accessory:null});assert.deepEqual(s.inventory,{});});
+
+import { EXPEDITIONS, startExpedition, updateExpeditionTick, isHunterOnExpedition } from "../src/expedition.js";
+test("expedition requires three unique living hunters and kill progression unlock",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,false);
+ s.totalKills=EXPEDITIONS.shadowMine.unlockKills;
+ assert.equal(startExpedition(s,"shadowMine",[ids[0],ids[0],ids[2]]).ok,false);
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
+ assert.equal(isHunterOnExpedition(s,ids[0]),true);
+});
+test("expedition victory defeats boss, rewards resources, and grants party experience",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ s.totalKills=EXPEDITIONS.shadowMine.unlockKills;
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
+ const before=s.gold,level=s.hunters[0].level;
+ s.expedition.bossHp=1;
+ updateExpeditionTick(s);
+ assert.equal(s.expedition,null);
+ assert.equal(s.expeditionHistory[0].won,true);
+ assert.equal(s.gold,before+EXPEDITIONS.shadowMine.rewards.gold);
+ assert.ok(s.hunters[0].exp>0||s.hunters[0].level>level);
+});
+test("expedition party is removed from ordinary hunting until the run ends",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ s.totalKills=180;startExpedition(s,"shadowMine",ids);
+ const before=s.hunters[0].kills;
+ simulateTick(s);
+ assert.equal(s.hunters[0].kills,before);
+ assert.equal(isHunterOnExpedition(s,ids[1]),true);
+});
+test("expedition fails when the full party is defeated and records the attempt",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ s.totalKills=180;startExpedition(s,"shadowMine",ids);
+ s.hunters.slice(0,3).forEach(h=>h.hp=0);
+ updateExpeditionTick(s);
+ assert.equal(s.expedition,null);
+ assert.equal(s.expeditionHistory[0].won,false);
+});
+
+import { applyOfflineProgress, OFFLINE_PROGRESS_LIMIT_MS } from "../src/game.js";
+test("offline settlement advances simulation from the last save and records a summary",()=>{
+ const s=createInitialState();s.lastSaved=100000;s.gold=100;
+ const report=applyOfflineProgress(s,101000);
+ assert.equal(report.ticks,2);assert.equal(s.tick,2);assert.equal(s.lastSaved,101000);
+ assert.equal(s.offlineReport.killsBefore,0);
+});
+test("offline settlement is capped at eight hours and paused saves do not advance",()=>{
+ const s=createInitialState();s.lastSaved=1000;
+ const report=applyOfflineProgress(s,1000+OFFLINE_PROGRESS_LIMIT_MS+60000);
+ assert.equal(report.ticks,OFFLINE_PROGRESS_LIMIT_MS/500);
+ const paused=createInitialState();paused.paused=true;paused.lastSaved=1000;
+ assert.equal(applyOfflineProgress(paused,2000).ticks,0);assert.equal(paused.tick,0);
+});
+
+test("save operation refreshes the offline checkpoint",()=>{
+ const s=createInitialState(),store={value:null,setItem(key,value){this.value=JSON.parse(value);}};
+ s.lastSaved=1;
+ assert.equal(saveState(s,store),true);
+ assert.ok(store.value.lastSaved>1);assert.equal(s.lastSaved,store.value.lastSaved);
+});
