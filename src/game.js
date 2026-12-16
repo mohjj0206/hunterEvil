@@ -252,7 +252,8 @@ export function loadState(storage = globalThis.localStorage) {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
-    parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };\n    ensureHunterProgression(parsed);
+    parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
+    ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
@@ -286,6 +287,7 @@ function moveHunterToService(hunter, state, need) {
 }
 
 export function simulateTick(state) {
+  ensureHunterProgression(state);
   if (state.paused) return;
   state.tick++;
   if (state.tick % 120 === 0) { state.day++; addLog(state, `第 ${state.day} 日開始，村莊迎來新的黎明。`); }
@@ -314,7 +316,8 @@ export function simulateTick(state) {
     if (hunter.action === "hunt" || hunter.action === "attack") hunter.hunger = Math.max(0, hunter.hunger - 0.14);
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
 
-    if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.08); continue; }\n    const need = getHunterNeeds(hunter, state);
+    if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.08); continue; }
+    const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
       hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
       const arrived = moveHunterToService(hunter, state, need);
@@ -327,7 +330,8 @@ export function simulateTick(state) {
       continue;
     }
 
-    if (hunter.command === "hunt" || hunter.command === "auto") { /* continue autonomous hunting */ }\n    const target = state.monsters.find(m => m.alive);
+    if (hunter.command === "hunt" || hunter.command === "auto") { /* continue autonomous hunting */ }
+    const target = state.monsters.find(m => m.alive);
     if (!target) { hunter.action = "idle"; continue; }
     hunter.target = target.id;
     if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > 38) {
@@ -337,7 +341,8 @@ export function simulateTick(state) {
       hunter.action = "attack";
       if (hunter.cooldown === 0) {
         const classMultiplier = ({ berserker: 1.18, ranger: 1.12, paladin: 0.92, wizard: 1.28, darkknight: 1.08 })[hunter.classId] || 1;
-        const skillMods = getSkillModifiers(hunter);\n        const damage = Math.max(2, Math.round(hunter.attack * (1 + skillMods.attack) * classMultiplier * (hunter.personalityData?.attack || 1)));
+        const skillMods = getSkillModifiers(hunter);
+        const damage = Math.max(2, Math.round(hunter.attack * (1 + skillMods.attack) * classMultiplier * (hunter.personalityData?.attack || 1)));
         target.hp -= damage;
         hunter.cooldown = 4;
         if (target.hp <= 0) {
@@ -346,7 +351,8 @@ export function simulateTick(state) {
           const zone = HUNTING_ZONES[state.zoneId] || HUNTING_ZONES.corruptedForest;
           const reward = zone.reward;
           state.gold += Math.round(gold * reward);
-          const lootBonus = 1 + skillMods.loot;\n          if (zone.drops.includes("wood")) state.wood += Math.random() < lootBonus ? 1 : 0;
+          const lootBonus = 1 + skillMods.loot;
+          if (zone.drops.includes("wood")) state.wood += Math.random() < lootBonus ? 1 : 0;
           if (zone.drops.includes("stone") && Math.random() > 0.45) state.stone += 1;
           if (zone.drops.includes("leather") && Math.random() > 0.35) state.leather += 1;
           if (zone.drops.includes("essence") && Math.random() > 0.48) state.essence += 1;

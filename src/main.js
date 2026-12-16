@@ -1,4 +1,5 @@
-import { placeBuilding } from "./world-grid.js";\nimport { craftGear, equipGear, learnClassSkill, setHunterCommand, ensureHunterProgression } from "./systems.js";
+import { placeBuilding } from "./world-grid.js";
+import { craftGear, equipGear, learnClassSkill, setHunterCommand, ensureHunterProgression } from "./systems.js";
 import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience, enhanceHunterGear, reincarnateHunter, learnHunterTrait, selectHuntingZone } from "./game.js";
 import { WorldRenderer } from "./render.js";
 import { renderResources, renderPanel, renderLog } from "./ui.js";
@@ -53,7 +54,11 @@ document.querySelector("#panel-content").addEventListener("click", e => {
     else notify(result.reason);
     return;
   }
-  if (e.target.closest("#craft-gear")) { const r=craftGear(state,document.querySelector("#gear-recipe")?.value); notify(r.message||r.reason); return; }\n  if (e.target.closest("#equip-gear")) { const r=equipGear(state,state.selectedHunterId,document.querySelector("#gear-inventory")?.value); notify(r.message||r.reason); return; }\n  if (e.target.closest("#learn-skill")) { const r=learnClassSkill(state,state.selectedHunterId,document.querySelector("#skill-select")?.value); notify(r.message||r.reason); return; }\n  const command=e.target.closest("[data-command]"); if(command){const r=setHunterCommand(state,state.selectedHunterId,command.dataset.command);notify(r.message||r.reason);return;}\n  if (e.target.closest("#bounty")) {
+  if (e.target.closest("#craft-gear")) { const r=craftGear(state,document.querySelector("#gear-recipe")?.value); notify(r.message||r.reason); return; }
+  if (e.target.closest("#equip-gear")) { const r=equipGear(state,state.selectedHunterId,document.querySelector("#gear-inventory")?.value); notify(r.message||r.reason); return; }
+  if (e.target.closest("#learn-skill")) { const r=learnClassSkill(state,state.selectedHunterId,document.querySelector("#skill-select")?.value); notify(r.message||r.reason); return; }
+  const command=e.target.closest("[data-command]"); if(command){const r=setHunterCommand(state,state.selectedHunterId,command.dataset.command);notify(r.message||r.reason);return;}
+  if (e.target.closest("#bounty")) {
     const result = assignBounty(state, state.selectedHunterId);
     notify(result.ok ? result.message : result.reason);
     return;
