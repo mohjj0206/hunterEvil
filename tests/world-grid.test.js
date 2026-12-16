@@ -49,5 +49,5 @@ test("moving a building updates occupancy and keeps the old footprint clear",()=
   assert.equal(moved.ok,true);
   assert.notDeepEqual(grid.placements.library,before);
   assert.equal(isWalkable(grid,before[0]-1,before[1]-1),true);
-  assert.equal(isWalkable(grid,1,12),false);
+  assert.equal(isWalkable(grid,4,12),false);
 });
