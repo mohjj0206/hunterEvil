@@ -214,6 +214,8 @@ export function loadState(storage = globalThis.localStorage) {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
+    parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
+    for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };
     return parsed;
   } catch { return null; }
 }
