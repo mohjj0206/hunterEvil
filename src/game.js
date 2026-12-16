@@ -278,6 +278,10 @@ export function loadState(storage = globalThis.localStorage) {
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
     for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };
+    parsed.logs ||= [];
+    parsed.tick ||= 0;
+    parsed.totalKills ||= 0;
+    applyOfflineProgress(parsed);
     return parsed;
   } catch { return null; }
 }
