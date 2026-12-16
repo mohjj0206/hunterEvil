@@ -1,4 +1,4 @@
-import { BUILDINGS, CLASSES, HUNTING_ZONES, HUNTER_TRAITS, getHunterNeeds } from "./game.js";
+import { BUILDINGS, CLASSES, HUNTING_ZONES, HUNTER_TRAITS, getHunterNeeds } from "./game.js";\nimport { GEAR_RECIPES, CLASS_SKILLS } from "./systems.js";
 
 const fmt = n => Math.floor(n).toLocaleString("zh-TW");
 const resource = (icon, value, title) => `<span class="resource" title="${title}"><b>${icon}</b>${fmt(value)}</span>`;
@@ -57,4 +57,17 @@ function renderOrders(state) {
 
 export function renderLog(state) {
   document.querySelector("#log-list").innerHTML = state.logs.map((log, i) => `<div class="log-entry"><i>${i===0?"◆":"·"}</i><span>${log}</span></div>`).join("");
+}
+function renderArsenal(state) {
+ const h=state.hunters.find(x=>x.id===state.selectedHunterId)||state.hunters[0];if(!h)return "<p>沒有獵人。</p>";
+ const skills=CLASS_SKILLS[h.classId]||[],inventory=Object.entries(state.inventory||{}).filter(([,n])=>n>0);
+ const equipment=h.equipment||{};
+ return `<div class="panel-title"><div><span class="eyebrow">FORGE & ACADEMY</span><h2>裝備與技能</h2></div></div>
+ <div class="detail-card"><strong>${h.name}｜${CLASSES[h.classId].name}</strong><p>技能點數：${h.skillPoints||0}　已學技能：${(h.skills||[]).length}</p>
+ <div class="stat-grid"><span>武器<strong>${GEAR_RECIPES[equipment.weapon]?.name||"未裝備"}</strong></span><span>防具<strong>${GEAR_RECIPES[equipment.armor]?.name||"未裝備"}</strong></span><span>飾品<strong>${GEAR_RECIPES[equipment.accessory]?.name||"未裝備"}</strong></span><span>倉庫<strong>${inventory.reduce((n,[,v])=>n+v,0)} 件</strong></span></div>
+ <div class="trait-area"><label>職業技能（每次升級獲得 1 點）</label><div class="trait-controls"><select id="skill-select">${skills.filter(s=>!(h.skills||[]).includes(s.id)).map(s=>`<option value="${s.id}">${s.name}｜${s.desc}（${s.cost}點）</option>`).join("")}</select><button class="secondary" id="learn-skill" ${(h.skillPoints||0)>0?"":"disabled"}>學習</button></div><small>已學會：${(h.skills||[]).map(id=>skills.find(s=>s.id===id)?.name).filter(Boolean).join("、")||"尚無"}</small></div>
+ <div class="trait-area"><label>製作裝備（需要強化精煉所）</label><div class="trait-controls"><select id="gear-recipe">${Object.entries(GEAR_RECIPES).map(([id,r])=>`<option value="${id}">${r.name}｜${Object.entries(r.cost).map(([k,v])=>k+" "+v).join("、")}</option>`).join("")}</select><button class="secondary" id="craft-gear" ${state.buildings.forge.level?"":"disabled"}>製作</button></div></div>
+ <div class="trait-area"><label>裝備倉庫</label><div class="trait-controls"><select id="gear-inventory">${inventory.map(([id,n])=>`<option value="${id}">${GEAR_RECIPES[id]?.name||id} ×${n}</option>`).join("")}</select><button class="secondary" id="equip-gear" ${inventory.length?"":"disabled"}>裝備給選中獵人</button></div></div>
+ <div class="trait-area"><label>獵人指令</label><div class="button-row"><button class="secondary" data-command="auto">自動</button><button class="secondary" data-command="hunt">持續狩獵</button><button class="secondary" data-command="rest">休息</button></div><div class="button-row"><button class="secondary" data-command="sell">出售戰利品</button><button class="secondary" data-command="donate">捐獻 50 金幣</button><button class="secondary" data-command="dismiss">解雇</button></div><small>目前指令：${({auto:"自動",hunt:"持續狩獵",rest:"休息"})[h.command]||"自動"}</small></div></div>
+ <div class="tip-box">技能與裝備會永久影響獵人屬性；指令只作用於目前選中的獵人。材料與技能點數會隨存檔保留。</div>`;
 }

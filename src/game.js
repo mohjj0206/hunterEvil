@@ -1,4 +1,5 @@
 import { createWorldGrid, findBuildingApproach } from "./world-grid.js";
+import { ensureHunterProgression, getSkillModifiers } from "./systems.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
   ranger: { name: "遊俠", color: "#78a85a", attack: 11, defense: 6, hp: 100, role: "遠程輸出" },
@@ -60,7 +61,7 @@ export function makeHunter(name, classId, personalityName, level = 1) {
   const personality = PERSONALITIES.find(p => p.name === personalityName) || PERSONALITIES[0];
   return {
     id: `h-${Math.random().toString(36).slice(2, 9)}`, name, classId, personality: personality.name,
-    level, exp: 0, hp: cls.hp + level * 4, maxHp: cls.hp + level * 4,
+    level, exp: 0, skillPoints: 0, skills: [], equipment: { weapon: null, armor: null, accessory: null }, command: "auto", hp: cls.hp + level * 4, maxHp: cls.hp + level * 4,
     hunger: 88, mood: 86, energy: 92, attack: cls.attack + level * 2, defense: cls.defense + level,
     kills: 0, goldEarned: 0, gear: 0, gearLevel: 0, reincarnations: 0, traitPoints: 0, traits: [],
     x: 150 + Math.random() * 280, y: 185 + Math.random() * 190,
@@ -119,6 +120,7 @@ export function gainExperience(hunter, amount) {
   while (hunter.exp >= hunter.level * 45) {
     hunter.exp -= hunter.level * 45;
     hunter.level += 1;
+    hunter.skillPoints = (hunter.skillPoints || 0) + 1;
     hunter.maxHp += 5;
     hunter.hp = Math.min(hunter.maxHp, hunter.hp + 12);
     hunter.attack += 2;
@@ -250,7 +252,7 @@ export function loadState(storage = globalThis.localStorage) {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
-    parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
+    parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };\n    ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
@@ -312,7 +314,7 @@ export function simulateTick(state) {
     if (hunter.action === "hunt" || hunter.action === "attack") hunter.hunger = Math.max(0, hunter.hunger - 0.14);
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
 
-    const need = getHunterNeeds(hunter, state);
+    if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.08); continue; }\n    const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
       hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
       const arrived = moveHunterToService(hunter, state, need);
@@ -325,7 +327,7 @@ export function simulateTick(state) {
       continue;
     }
 
-    const target = state.monsters.find(m => m.alive);
+    if (hunter.command === "hunt" || hunter.command === "auto") { /* continue autonomous hunting */ }\n    const target = state.monsters.find(m => m.alive);
     if (!target) { hunter.action = "idle"; continue; }
     hunter.target = target.id;
     if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > 38) {
@@ -335,7 +337,7 @@ export function simulateTick(state) {
       hunter.action = "attack";
       if (hunter.cooldown === 0) {
         const classMultiplier = ({ berserker: 1.18, ranger: 1.12, paladin: 0.92, wizard: 1.28, darkknight: 1.08 })[hunter.classId] || 1;
-        const damage = Math.max(2, Math.round(hunter.attack * classMultiplier * (hunter.personalityData?.attack || 1)));
+        const skillMods = getSkillModifiers(hunter);\n        const damage = Math.max(2, Math.round(hunter.attack * (1 + skillMods.attack) * classMultiplier * (hunter.personalityData?.attack || 1)));
         target.hp -= damage;
         hunter.cooldown = 4;
         if (target.hp <= 0) {
@@ -344,7 +346,7 @@ export function simulateTick(state) {
           const zone = HUNTING_ZONES[state.zoneId] || HUNTING_ZONES.corruptedForest;
           const reward = zone.reward;
           state.gold += Math.round(gold * reward);
-          if (zone.drops.includes("wood")) state.wood += 1;
+          const lootBonus = 1 + skillMods.loot;\n          if (zone.drops.includes("wood")) state.wood += Math.random() < lootBonus ? 1 : 0;
           if (zone.drops.includes("stone") && Math.random() > 0.45) state.stone += 1;
           if (zone.drops.includes("leather") && Math.random() > 0.35) state.leather += 1;
           if (zone.drops.includes("essence") && Math.random() > 0.48) state.essence += 1;

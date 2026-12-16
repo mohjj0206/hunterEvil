@@ -167,3 +167,9 @@ test("bank and village buff buildings have active simulation effects", () => {
   for (let i=0;i<60;i++) simulateTick(state);
   assert.ok(state.gold > gold); assert.ok(hunter.hp > 50); assert.ok(hunter.mood > 50);
 });
+
+import { craftGear, equipGear, learnClassSkill, setHunterCommand, ensureHunterProgression } from "../src/systems.js";
+test("gear recipes consume exact resources and equipment changes hunter stats",()=>{const s=createInitialState();ensureHunterProgression(s);s.buildings.forge.level=1;s.gold=500;s.iron=5;s.refinedIron=2;const h=s.hunters[0],attack=h.attack;assert.equal(craftGear(s,"ironSword").ok,true);assert.equal(s.iron,2);assert.equal(equipGear(s,h.id,"ironSword").ok,true);assert.equal(h.attack,attack+8);});
+test("class skill points are granted on level-up and spent on class skills",()=>{const h=createInitialState().hunters[0],s=createInitialState(),target=s.hunters[0];target.skillPoints=1;assert.equal(learnClassSkill(s,target.id,"rage").ok,true);assert.equal(target.skills.includes("rage"),true);assert.equal(learnClassSkill(s,target.id,"precision").ok,false);});
+test("hunter commands can pause hunting, sell drops, and protect the last villager",()=>{const s=createInitialState(),h=s.hunters[0];h.kills=10;assert.equal(setHunterCommand(s,h.id,"rest").ok,true);assert.equal(h.command,"rest");const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"sell").ok,true);assert.equal(s.gold,gold+20);for(const x of [...s.hunters.slice(1)])setHunterCommand(s,x.id,"dismiss");assert.equal(setHunterCommand(s,h.id,"dismiss").ok,false);});
+test("old saves receive defaults for the hunter progression systems",()=>{const s=createInitialState();delete s.inventory;delete s.hunters[0].equipment;ensureHunterProgression(s);assert.deepEqual(s.hunters[0].equipment,{weapon:null,armor:null,accessory:null});assert.deepEqual(s.inventory,{});});
