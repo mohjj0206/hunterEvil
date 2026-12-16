@@ -14,7 +14,11 @@ This is an original browser implementation inspired by the publicly described sy
 - Isometric diamond-tile settlement and corrupted forest rendered on Canvas, with depth-sorted buildings, hunters and monsters.
 - Five hunter classes, personality modifiers, recruit action and hunter status panel.
 - Autonomous hunting, monster respawns, loot/resource/gold rewards, experience and levels.
-- Hunter needs route them back to the appropriate service building.
+- Hunter needs route them to the matching isometric service-building coordinates; if a required service is not built, hunters do not path toward a nonexistent facility.
+- Four hunting regions with distinct monster rosters, HP scaling, unlock thresholds, reward multipliers and resource-drop tables. Unlock thresholds and reward values are prototype balancing assumptions, not claims about exact original-game values.
+- Class-specific combat modifiers for Berserker, Ranger, Paladin, Wizard and Dark Knight.
+- Production loops: refinery converts iron to refined iron, processing shop converts wood and stone to processed goods, alchemist converts herbs and essence to potions; bank generates income, exchange sells wood, fountain restores health and courage monument restores mood.
+- Save migration supplies defaults for the added resource inventory and zone selection.
 - Construct/upgrade buildings, assign bounty hunters, train selected hunters.
 - Forge-based gear enhancement (+0 to +10) with rising material cost and success risk.
 - Academy-based reincarnation (up to five times at level 100) and ten selectable permanent traits.
