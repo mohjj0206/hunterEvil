@@ -121,7 +121,7 @@ function drawPath(ctx,a,b) {
 export class WorldRenderer {
   constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext("2d");this.frame=0;this.hitRegions=[];}
   render(state){
-    const c=this.ctx;this.frame++;c.clearRect(0,0,960,540);
+    const c=this.ctx;this.frame++;this.hitRegions=[];c.clearRect(0,0,960,540);
     const gradient=c.createLinearGradient(0,0,0,540);gradient.addColorStop(0,"#293f32");gradient.addColorStop(1,"#1d3029");
     c.fillStyle=gradient;c.fillRect(0,0,960,540);
     // Diamond tile field, with a river at the far eastern edge.

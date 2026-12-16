@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait } from "../src/game.js";
+import { createInitialState, loadState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait } from "../src/game.js";
+import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
   const state = createInitialState();
@@ -108,4 +109,25 @@ test("reference town catalogue includes the full service, production, shop and b
     assert.ok(state.buildings[id], `missing building: ${id}`);
     assert.equal(state.buildings[id].level, 0);
   }
+});
+
+test("isometric projection maps neighboring grid tiles onto a diamond plane", () => {
+  const origin = projectIso(12, 7);
+  const east = projectIso(13, 7);
+  const south = projectIso(12, 8);
+  assert.deepEqual(origin, { x: 480, y: 270 });
+  assert.equal(east.x - origin.x, 28);
+  assert.equal(east.y - origin.y, 14);
+  assert.equal(south.x - origin.x, -28);
+  assert.equal(south.y - origin.y, 14);
+});
+
+test("old browser saves are migrated with newly introduced town facilities", () => {
+  const state = createInitialState();
+  const oldSave = { ...state, buildings: { hall: { level: 2 }, restaurant: { level: 1 } } };
+  const storage = { getItem: () => JSON.stringify(oldSave) };
+  const migrated = loadState(storage);
+  assert.equal(migrated.buildings.hall.level, 2);
+  assert.equal(migrated.buildings.restaurant.level, 1);
+  assert.equal(migrated.buildings.library.level, 0);
 });
