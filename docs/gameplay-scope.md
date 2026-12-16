@@ -36,3 +36,11 @@ This is an original browser implementation inspired by the publicly described sy
 - Official Traditional Chinese hunter guide: https://evilhunter.zendesk.com/hc/zh-tw/articles/360039882831-%E7%8D%B5%E4%BA%BA
 - Official building guide: https://evilhunter.zendesk.com/hc/zh-tw/articles/360039886271-%E4%BD%BF%E7%94%A8%E5%BB%BA%E7%AF%89%E7%89%A9%E6%96%B9%E6%B3%95
 - Official reincarnation guide: https://evilhunter.zendesk.com/hc/zh-tw/articles/360039482912-%E7%8D%B5%E4%BA%BA%E8%BD%89%E4%B8%96
+
+
+## Tile-grid and pathfinding batch
+- Added a 25×15 settlement tile grid with 2×2 building footprints.
+- Validates placement against map boundaries, the eastern river, and other buildings.
+- Provides deterministic breadth-first pathfinding and reachable adjacent service-building tiles.
+- Includes tests for the default building layout, collision rejection, route validity, service access, and moving a building footprint.
+- This is a simulation foundation; the current UI renderer still uses its existing authored building coordinates until the placement editor is wired to this grid.
