@@ -312,6 +312,7 @@ export function simulateTick(state) {
   }
 
   for (const hunter of state.hunters) {
+    if (isHunterOnExpedition(state, hunter.id)) continue;
     hunter.cooldown = Math.max(0, hunter.cooldown - 1);
     const hunterSkills = getSkillModifiers(hunter);
     hunter.energy = Math.max(0, hunter.energy - 0.045 * (1 - hunterSkills.energy));
