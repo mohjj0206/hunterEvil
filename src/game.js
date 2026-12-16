@@ -83,7 +83,7 @@ export function createInitialState() {
   return {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
     leather: 0, essence: 0, herbs: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
-    buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), hunters: structuredClone(initialHunters),
+    buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
