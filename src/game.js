@@ -54,7 +54,7 @@ export function createInitialState() {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
     buildings: structuredClone(initialBuildings), hunters: structuredClone(initialHunters),
     monsters: Array.from({ length: 7 }, (_, i) => ({ id: `m-${i}`, type: i % 3 ? "腐化魔狼" : "荒野史萊姆", hp: 32 + (i % 3) * 14, maxHp: 32 + (i % 3) * 14, x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0 })),
-    selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
+    selectedHunterId: "h-0", selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
     ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now()
   };
 }

@@ -70,13 +70,22 @@ document.querySelector("#save-button").addEventListener("click", () => {
 });
 window.addEventListener("beforeunload", () => saveState(state));
 
-let lastFrame = 0;
+let lastTick = 0;
+let lastUiRefresh = 0;
 function loop(now) {
-  if (now - lastFrame >= 500) {
+  // Keep sprite animation smooth; simulation and DOM updates run at lower rates.
+  renderer.render(state);
+  if (now - lastTick >= 500) {
     simulateTick(state);
-    lastFrame = now;
-    draw();
+    lastTick = now;
     if (state.tick % 20 === 0) saveState(state);
+  }
+  if (now - lastUiRefresh >= 1200) {
+    resources.innerHTML = renderResources(state);
+    document.querySelector("#day-label").textContent = `第 ${state.day} 日`;
+    renderPanel(state);
+    renderLog(state);
+    lastUiRefresh = now;
   }
   requestAnimationFrame(loop);
 }
