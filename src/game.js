@@ -243,7 +243,8 @@ export function learnHunterTrait(state, hunterId, traitId) {
 
 export function saveState(state, storage = globalThis.localStorage) {
   if (!storage) return false;
-  storage.setItem("hunterEvil.save.v1", JSON.stringify({ ...state, lastSaved: Date.now() }));
+  state.lastSaved = Date.now();
+  storage.setItem("hunterEvil.save.v1", JSON.stringify(state));
   return true;
 }
 

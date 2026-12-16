@@ -226,3 +226,10 @@ test("offline settlement is capped at eight hours and paused saves do not advanc
  const paused=createInitialState();paused.paused=true;paused.lastSaved=1000;
  assert.equal(applyOfflineProgress(paused,2000).ticks,0);assert.equal(paused.tick,0);
 });
+
+test("save operation refreshes the offline checkpoint",()=>{
+ const s=createInitialState(),store={value:null,setItem(key,value){this.value=JSON.parse(value);}};
+ s.lastSaved=1;assert.equal((awaitSave=>awaitSave)(true),true);
+ assert.equal((await import("../src/game.js")).saveState(s,store),true);
+ assert.ok(store.value.lastSaved>1);assert.equal(s.lastSaved,store.value.lastSaved);
+});
