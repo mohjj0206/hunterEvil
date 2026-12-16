@@ -1,4 +1,4 @@
-import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience } from "./game.js";
+import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience, enhanceHunterGear, reincarnateHunter, learnHunterTrait } from "./game.js";
 import { WorldRenderer } from "./render.js";
 import { renderResources, renderPanel, renderLog } from "./ui.js";
 
@@ -56,6 +56,22 @@ document.querySelector("#panel-content").addEventListener("click", e => {
       const levels = gainExperience(hunter, 25 + state.buildings.training.level * 5);
       notify(`${hunter.name} 完成修煉，獲得經驗。${levels ? `升至 Lv.${hunter.level}！` : ""}`);
     }
+    return;
+  }
+  if (e.target.closest("#enhance")) {
+    const result = enhanceHunterGear(state, state.selectedHunterId);
+    notify(result.message || result.reason);
+    return;
+  }
+  if (e.target.closest("#rebirth")) {
+    const result = reincarnateHunter(state, state.selectedHunterId);
+    notify(result.message || result.reason);
+    return;
+  }
+  if (e.target.closest("#learn-trait")) {
+    const traitId = document.querySelector("#trait-select")?.value;
+    const result = learnHunterTrait(state, state.selectedHunterId, traitId);
+    notify(result.message || result.reason);
     return;
   }
   const build = e.target.closest("[data-build]");
