@@ -1,5 +1,6 @@
 import { BUILDINGS, CLASSES, HUNTING_ZONES, HUNTER_TRAITS, getHunterNeeds } from "./game.js";
-import { GEAR_RECIPES, CLASS_SKILLS } from "./systems.js";\nimport { EXPEDITIONS } from "./expedition.js";
+import { GEAR_RECIPES, CLASS_SKILLS } from "./systems.js";
+import { EXPEDITIONS } from "./expedition.js";
 
 const fmt = n => Math.floor(n).toLocaleString("zh-TW");
 const resource = (icon, value, title) => `<span class="resource" title="${title}"><b>${icon}</b>${fmt(value)}</span>`;
@@ -13,7 +14,8 @@ export function renderPanel(state) {
   if (state.tab === "hunters") root.innerHTML = renderHunters(state);
   else if (state.tab === "town") root.innerHTML = renderTown(state);
   else if (state.tab === "zones") root.innerHTML = renderZones(state);
-  else if (state.tab === "arsenal") root.innerHTML = renderArsenal(state);\n  else if (state.tab === "expeditions") root.innerHTML = renderExpeditions(state);
+  else if (state.tab === "arsenal") root.innerHTML = renderArsenal(state);
+  else if (state.tab === "expeditions") root.innerHTML = renderExpeditions(state);
   else root.innerHTML = renderOrders(state);
 }
 
