@@ -1,5 +1,5 @@
 import { BUILDINGS, CLASSES, HUNTING_ZONES, HUNTER_TRAITS, getHunterNeeds } from "./game.js";
-import { GEAR_RECIPES, CLASS_SKILLS } from "./systems.js";
+import { GEAR_RECIPES, CLASS_SKILLS } from "./systems.js";\nimport { EXPEDITIONS } from "./expedition.js";
 
 const fmt = n => Math.floor(n).toLocaleString("zh-TW");
 const resource = (icon, value, title) => `<span class="resource" title="${title}"><b>${icon}</b>${fmt(value)}</span>`;
@@ -13,7 +13,7 @@ export function renderPanel(state) {
   if (state.tab === "hunters") root.innerHTML = renderHunters(state);
   else if (state.tab === "town") root.innerHTML = renderTown(state);
   else if (state.tab === "zones") root.innerHTML = renderZones(state);
-  else if (state.tab === "arsenal") root.innerHTML = renderArsenal(state);
+  else if (state.tab === "arsenal") root.innerHTML = renderArsenal(state);\n  else if (state.tab === "expeditions") root.innerHTML = renderExpeditions(state);
   else root.innerHTML = renderOrders(state);
 }
 
@@ -59,6 +59,20 @@ function renderOrders(state) {
 
 export function renderLog(state) {
   document.querySelector("#log-list").innerHTML = state.logs.map((log, i) => `<div class="log-entry"><i>${i===0?"◆":"·"}</i><span>${log}</span></div>`).join("");
+}
+
+function renderExpeditions(state) {
+ const run=state.expedition,history=state.expeditionHistory||[];
+ const options=Object.entries(EXPEDITIONS);
+ const available=options.filter(([,m])=>(state.totalKills||0)>=m.unlockKills);
+ const selectors=[1,2,3].map(n=>`<label>遠征隊員 ${n}<select id="expedition-hunter-${n}">${state.hunters.map(h=>`<option value="${h.id}" ${h.hp<=0?"disabled":""}>${h.name}｜${CLASSES[h.classId].name}｜Lv.${h.level}</option>`).join("")}</select></label>`).join("");
+ return `<div class="panel-title"><div><span class="eyebrow">EXPEDITION & BOSS RAID</span><h2>遠征與首領討伐</h2></div></div>
+ <p class="muted">派遣三位獵人探索遠征地區，挑戰首領並帶回稀有素材。遠征期間，隊員不會出現在一般狩獵循環。</p>
+ ${run?`<div class="expedition-active"><span class="eyebrow">EXPEDITION IN PROGRESS</span><h3>${run.name}</h3><p>首領：${run.boss}</p><div class="expedition-meter"><div><span>首領生命</span><b>${Math.ceil(run.bossHp)} / ${run.bossMaxHp}</b></div><i><b style="width:${Math.max(0,run.bossHp/run.bossMaxHp*100)}%"></b></i></div><div class="expedition-meter"><div><span>遠征進度</span><b>${run.totalTicks-run.remainingTicks} / ${run.totalTicks}</b></div><i><b style="width:${(run.totalTicks-run.remainingTicks)/run.totalTicks*100}%"></b></i></div><small>出征隊員：${run.partyIds.map(id=>state.hunters.find(h=>h.id===id)?.name||"未知").join("、")}</small></div>`:
+ `<div class="expedition-form"><label>遠征地點<select id="expedition-mission">${options.map(([id,m])=>`<option value="${id}" ${(state.totalKills||0)<m.unlockKills?"disabled":""}>${m.name}｜${m.difficulty}｜${(state.totalKills||0)>=m.unlockKills?"已解鎖":"擊殺 "+m.unlockKills+" 解鎖"}</option>`).join("")}</select></label><div class="expedition-party">${selectors}</div><button class="primary" id="start-expedition" ${available.length&&state.hunters.filter(h=>h.hp>0).length>=3?"":"disabled"}>派遣三人遠征</button></div>`}
+ <div class="expedition-list">${options.map(([id,m])=>`<div class="expedition-row"><div><strong>${m.name}</strong><small>${m.difficulty}｜首領：${m.boss}｜首領生命 ${m.bossHp}</small><small>獎勵：${Object.entries(m.rewards).map(([k,v])=>k+" "+v).join("、")}</small></div><span class="${(state.totalKills||0)>=m.unlockKills?"unlocked":"locked"}">${(state.totalKills||0)>=m.unlockKills?"已解鎖":"擊殺 "+m.unlockKills}</span></div>`).join("")}</div>
+ <div class="expedition-history"><h3>遠征紀錄</h3>${history.length?history.map(r=>`<div class="history-row"><strong>${r.name}</strong><span>${r.won?"勝利":"失敗"}｜${r.boss}</span></div>`).join(""):"<small>尚無遠征紀錄。</small>"}</div>
+ <div class="tip-box">目前遠征與首領數值屬於復刻原型的玩法實作，解鎖門檻及獎勵仍需依原作資料校準。</div>`;
 }
 function renderArsenal(state) {
  const h=state.hunters.find(x=>x.id===state.selectedHunterId)||state.hunters[0];if(!h)return "<p>沒有獵人。</p>";

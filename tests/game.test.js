@@ -173,3 +173,41 @@ test("gear recipes consume exact resources and equipment changes hunter stats",(
 test("class skill points are granted on level-up and spent on class skills",()=>{const s=createInitialState(),target=s.hunters[0];assert.equal(gainExperience(target,45),1);assert.equal(target.skillPoints,1);assert.equal(learnClassSkill(s,target.id,"rage").ok,true);assert.equal(target.skills.includes("rage"),true);assert.equal(learnClassSkill(s,target.id,"precision").ok,false);});
 test("hunter commands can pause hunting, sell drops, and protect the last villager",()=>{const s=createInitialState(),h=s.hunters[0];h.kills=10;assert.equal(setHunterCommand(s,h.id,"rest").ok,true);assert.equal(h.command,"rest");const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"sell").ok,true);assert.equal(s.gold,gold+20);for(const x of [...s.hunters.slice(1)])setHunterCommand(s,x.id,"dismiss");assert.equal(setHunterCommand(s,h.id,"dismiss").ok,false);});
 test("old saves receive defaults for the hunter progression systems",()=>{const s=createInitialState();delete s.inventory;delete s.hunters[0].equipment;ensureHunterProgression(s);assert.deepEqual(s.hunters[0].equipment,{weapon:null,armor:null,accessory:null});assert.deepEqual(s.inventory,{});});
+
+import { EXPEDITIONS, startExpedition, updateExpeditionTick, isHunterOnExpedition } from "../src/expedition.js";
+test("expedition requires three unique living hunters and kill progression unlock",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,false);
+ s.totalKills=EXPEDITIONS.shadowMine.unlockKills;
+ assert.equal(startExpedition(s,"shadowMine",[ids[0],ids[0],ids[2]]).ok,false);
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
+ assert.equal(isHunterOnExpedition(s,ids[0]),true);
+});
+test("expedition victory defeats boss, rewards resources, and grants party experience",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ s.totalKills=EXPEDITIONS.shadowMine.unlockKills;
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
+ const before=s.gold,level=s.hunters[0].level;
+ s.expedition.bossHp=1;
+ updateExpeditionTick(s);
+ assert.equal(s.expedition,null);
+ assert.equal(s.expeditionHistory[0].won,true);
+ assert.equal(s.gold,before+EXPEDITIONS.shadowMine.rewards.gold);
+ assert.ok(s.hunters[0].exp>0||s.hunters[0].level>level);
+});
+test("expedition party is removed from ordinary hunting until the run ends",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ s.totalKills=180;startExpedition(s,"shadowMine",ids);
+ const before=s.hunters[0].kills;
+ simulateTick(s);
+ assert.equal(s.hunters[0].kills,before);
+ assert.equal(isHunterOnExpedition(s,ids[1]),true);
+});
+test("expedition fails when the full party is defeated and records the attempt",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ s.totalKills=180;startExpedition(s,"shadowMine",ids);
+ s.hunters.slice(0,3).forEach(h=>h.hp=0);
+ updateExpeditionTick(s);
+ assert.equal(s.expedition,null);
+ assert.equal(s.expeditionHistory[0].won,false);
+});

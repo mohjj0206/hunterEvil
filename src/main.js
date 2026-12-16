@@ -1,4 +1,5 @@
 import { placeBuilding } from "./world-grid.js";
+import { startExpedition } from "./expedition.js";
 import { craftGear, equipGear, learnClassSkill, setHunterCommand, ensureHunterProgression } from "./systems.js";
 import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience, enhanceHunterGear, reincarnateHunter, learnHunterTrait, selectHuntingZone } from "./game.js";
 import { WorldRenderer } from "./render.js";
@@ -54,7 +55,7 @@ document.querySelector("#panel-content").addEventListener("click", e => {
     else notify(result.reason);
     return;
   }
-  if (e.target.closest("#craft-gear")) { const r=craftGear(state,document.querySelector("#gear-recipe")?.value); notify(r.message||r.reason); return; }
+  if (e.target.closest("#start-expedition")) { const party=[1,2,3].map(n=>document.querySelector("#expedition-hunter-"+n)?.value); const result=startExpedition(state,document.querySelector("#expedition-mission")?.value,party); notify(result.message||result.reason); return; }\n  if (e.target.closest("#craft-gear")) { const r=craftGear(state,document.querySelector("#gear-recipe")?.value); notify(r.message||r.reason); return; }
   if (e.target.closest("#equip-gear")) { const r=equipGear(state,state.selectedHunterId,document.querySelector("#gear-inventory")?.value); notify(r.message||r.reason); return; }
   if (e.target.closest("#learn-skill")) { const r=learnClassSkill(state,state.selectedHunterId,document.querySelector("#skill-select")?.value); notify(r.message||r.reason); return; }
   const command=e.target.closest("[data-command]"); if(command){const r=setHunterCommand(state,state.selectedHunterId,command.dataset.command);notify(r.message||r.reason);return;}

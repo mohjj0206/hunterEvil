@@ -1,5 +1,6 @@
 import { createWorldGrid, findBuildingApproach } from "./world-grid.js";
 import { ensureHunterProgression, getSkillModifiers } from "./systems.js";
+import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
   ranger: { name: "遊俠", color: "#78a85a", attack: 11, defense: 6, hp: 100, role: "遠程輸出" },
@@ -83,7 +84,7 @@ export function createInitialState() {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
     leather: 0, essence: 0, herbs: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), hunters: structuredClone(initialHunters),
-    monsters: createZoneMonsters("corruptedForest"),
+    monsters: createZoneMonsters("corruptedForest"),\n    expedition: null, expeditionHistory: [],
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
     ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now()
   };
@@ -289,7 +290,7 @@ function moveHunterToService(hunter, state, need) {
 export function simulateTick(state) {
   ensureHunterProgression(state);
   if (state.paused) return;
-  state.tick++;
+  state.tick++;\n  updateExpeditionTick(state);
   if (state.tick % 120 === 0) { state.day++; addLog(state, `第 ${state.day} 日開始，村莊迎來新的黎明。`); }
   if (state.tick % 18 === 0) {
     state.gold += 2 + state.buildings.bank.level * 3;
