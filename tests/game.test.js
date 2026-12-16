@@ -171,7 +171,7 @@ test("bank and village buff buildings have active simulation effects", () => {
 import { craftGear, equipGear, learnClassSkill, setHunterCommand, ensureHunterProgression } from "../src/systems.js";
 test("gear recipes consume exact resources and equipment changes hunter stats",()=>{const s=createInitialState();ensureHunterProgression(s);s.buildings.forge.level=1;s.gold=500;s.iron=5;s.refinedIron=2;const h=s.hunters[0],attack=h.attack;assert.equal(craftGear(s,"ironSword").ok,true);assert.equal(s.iron,2);assert.equal(equipGear(s,h.id,"ironSword").ok,true);assert.equal(h.attack,attack+8);});
 test("class skill points are granted on level-up and spent on class skills",()=>{const s=createInitialState(),target=s.hunters[0];assert.equal(gainExperience(target,45),1);assert.equal(target.skillPoints,1);assert.equal(learnClassSkill(s,target.id,"rage").ok,true);assert.equal(target.skills.includes("rage"),true);assert.equal(learnClassSkill(s,target.id,"precision").ok,false);});
-test("hunter commands can pause hunting, sell drops, and protect the last villager",()=>{const s=createInitialState(),h=s.hunters[0];h.kills=10;assert.equal(setHunterCommand(s,h.id,"rest").ok,true);assert.equal(h.command,"rest");const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"sell").ok,true);assert.equal(s.gold,gold+20);for(const x of [...s.hunters.slice(1)])setHunterCommand(s,x.id,"dismiss");assert.equal(setHunterCommand(s,h.id,"dismiss").ok,false);});
+test("hunter commands can pause hunting, sell drops, and protect the last villager",()=>{const s=createInitialState(),h=s.hunters[0];h.kills=10;assert.equal(setHunterCommand(s,h.id,"rest").ok,true);assert.equal(h.command,"rest");const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"sell").ok,true);simulateTick(s);assert.equal(s.gold,gold+20);for(const x of [...s.hunters.slice(1)])setHunterCommand(s,x.id,"dismiss");assert.equal(setHunterCommand(s,h.id,"dismiss").ok,false);});
 test("old saves receive defaults for the hunter progression systems",()=>{const s=createInitialState();delete s.inventory;delete s.hunters[0].equipment;ensureHunterProgression(s);assert.deepEqual(s.hunters[0].equipment,{weapon:null,armor:null,accessory:null});assert.deepEqual(s.inventory,{});});
 
 import { EXPEDITIONS, startExpedition, updateExpeditionTick, isHunterOnExpedition } from "../src/expedition.js";
@@ -232,4 +232,32 @@ test("save operation refreshes the offline checkpoint",()=>{
  s.lastSaved=1;
  assert.equal(saveState(s,store),true);
  assert.ok(store.value.lastSaved>1);assert.equal(s.lastSaved,store.value.lastSaved);
+});
+
+import { findBuildingApproach, findFreeBuildingTile, createWorldGrid, placeBuilding } from "../src/world-grid.js";
+test("building construction reserves a real free 2x2 tile and rejects overlap",()=>{
+ const s=createInitialState();const result=upgradeBuilding(s,"tavern");assert.equal(result.ok,true);
+ const p=s.worldGrid.placements.tavern;assert.ok(p);assert.equal(p.width,2);
+ assert.equal(placeBuilding(s.worldGrid,"testOverlap",p.x,p.y).ok,false);
+ assert.ok(findFreeBuildingTile(createWorldGrid()));
+});
+test("grid pathfinding returns a walkable route to an adjacent service tile",()=>{
+ const grid=createWorldGrid();const route=findBuildingApproach(grid,"restaurant",[0,0]);
+ assert.ok(route);assert.ok(route.path.length>1);
+ const end=route.path.at(-1),building=grid.placements.restaurant;
+ assert.ok(end[0]===building.x-1||end[0]===building.x+2||end[1]===building.y-1||end[1]===building.y+2);
+});
+test("equipment replacement removes old bonuses before applying the new item",()=>{
+ const s=createInitialState();s.buildings.forge.level=1;s.inventory.ironSword=1;s.inventory.hunterBow=1;
+ const h=s.hunters[0],base=h.attack;
+ assert.equal(equipGear(s,h.id,"ironSword").ok,true);assert.equal(h.attack,base+8);
+ assert.equal(equipGear(s,h.id,"hunterBow").ok,true);assert.equal(h.attack,base+10);
+ assert.equal(s.inventory.ironSword,1);
+});
+test("hunter sell and donate commands are processed by the simulation instead of trapping hunting AI",()=>{
+ const s=createInitialState(),h=s.hunters[0];h.kills=5;h.goldEarned=100;
+ assert.equal(setHunterCommand(s,h.id,"sell").ok,true);for(let i=0;i<2;i++)simulateTick(s);
+ assert.equal(h.kills,0);assert.equal(h.command,"auto");
+ assert.equal(setHunterCommand(s,h.id,"donate").ok,true);const gold=s.gold;simulateTick(s);
+ assert.ok(s.gold>gold);assert.equal(h.command,"auto");
 });
