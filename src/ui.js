@@ -1,23 +1,24 @@
-import { BUILDINGS, CLASSES, HUNTER_TRAITS, getHunterNeeds } from "./game.js";
+import { BUILDINGS, CLASSES, HUNTING_ZONES, HUNTER_TRAITS, getHunterNeeds } from "./game.js";
 
 const fmt = n => Math.floor(n).toLocaleString("zh-TW");
 const resource = (icon, value, title) => `<span class="resource" title="${title}"><b>${icon}</b>${fmt(value)}</span>`;
 
 export function renderResources(state) {
-  return resource("◈", state.gold, "金幣") + resource("♨", state.food, "食物") + resource("▰", state.wood, "木材") + resource("◆", state.stone, "石材") + resource("⬟", state.iron, "鐵礦");
+  return resource("◈", state.gold, "金幣") + resource("♨", state.food, "食物") + resource("▰", state.wood, "木材") + resource("◆", state.stone, "石材") + resource("⬟", state.iron, "鐵礦") + resource("◇", state.leather || 0, "皮革") + resource("✦", state.essence || 0, "精華");
 }
 
 export function renderPanel(state) {
   const root = document.querySelector("#panel-content");
   if (state.tab === "hunters") root.innerHTML = renderHunters(state);
   else if (state.tab === "town") root.innerHTML = renderTown(state);
+  else if (state.tab === "zones") root.innerHTML = renderZones(state);
   else root.innerHTML = renderOrders(state);
 }
 
 function renderHunters(state) {
   const hunter = state.hunters.find(h => h.id === state.selectedHunterId) || state.hunters[0];
   return `<div class="panel-title"><div><span class="eyebrow">YOUR COMPANY</span><h2>獵人隊伍</h2></div><button class="primary small" id="recruit">＋ 招募</button></div>
-    <div class="hunter-list">${state.hunters.map(h => `<button class="hunter-row ${h.id === hunter?.id ? "selected" : ""}" data-hunter="${h.id}"><span class="portrait ${h.classId}">${({berserker:"⚔",ranger:"➶",paladin:"✥",wizard:"✧",darkknight:"♜"})[h.classId]}</span><span class="hunter-info"><strong>${h.name}</strong><small>${CLASSES[h.classId].name} · Lv.${h.level} · ${h.personality}</small><i class="mini-bar"><b style="width:${h.hp / h.maxHp * 100}%"></b></i></span><span class="status">${getHunterNeeds(h)}</span></button>`).join("")}</div>
+    <div class="hunter-list">${state.hunters.map(h => `<button class="hunter-row ${h.id === hunter?.id ? "selected" : ""}" data-hunter="${h.id}"><span class="portrait ${h.classId}">${({berserker:"⚔",ranger:"➶",paladin:"✥",wizard:"✧",darkknight:"♜"})[h.classId]}</span><span class="hunter-info"><strong>${h.name}</strong><small>${CLASSES[h.classId].name} · Lv.${h.level} · ${h.personality}</small><i class="mini-bar"><b style="width:${h.hp / h.maxHp * 100}%"></b></i></span><span class="status">${getHunterNeeds(h, state)}</span></button>`).join("")}</div>
     ${hunter ? `<div class="detail-card"><div class="detail-head"><div><span class="eyebrow">HUNTER PROFILE</span><h3>${hunter.name}</h3></div><span class="level-tag">Lv.${hunter.level}</span></div><div class="class-line">${CLASSES[hunter.classId].name} <span>· ${CLASSES[hunter.classId].role}</span></div>
       ${bar("體力", hunter.hp, hunter.maxHp, "#c96759")}${bar("飢餓", hunter.hunger, 100, "#d5b46c")}${bar("心情", hunter.mood, 100, "#8e83c5")}${bar("精力", hunter.energy, 100, "#75a7a0")}
       <div class="stat-grid"><span>攻擊力<strong>${hunter.attack}</strong></span><span>防禦力<strong>${hunter.defense}</strong></span><span>擊殺數<strong>${hunter.kills}</strong></span><span>狩獵收入<strong>${fmt(hunter.goldEarned)}</strong></span></div>
@@ -32,6 +33,19 @@ function bar(label, value, max, color) { return `<div class="meter"><div><span>$
 function renderTown(state) {
   return `<div class="panel-title"><div><span class="eyebrow">SETTLEMENT</span><h2>村莊建設</h2></div></div><p class="muted">修復設施，讓獵人能在村莊補給、休息與成長。</p>
   <div class="building-list">${Object.entries(BUILDINGS).map(([id, def]) => { const level = state.buildings[id].level; const cost = level ? { gold:140*level, wood:10*level, ...(id==="hall"?{stone:8*level}:{}) } : def.cost; return `<div class="building-row"><div class="building-icon">${({hall:"⌂",exchange:"◈",bounty:"⚑",restaurant:"♨",tavern:"♜",inn:"⌂",infirmary:"✚",training:"⚔",academy:"✧",forge:"⚒",weaponShop:"⚔",armorShop:"⛨",accessoryShop:"◇",potionShop:"⚗",refinery:"♨",processing:"⚒",alchemist:"⚗",bank:"▤",courage:"⚑",fountain:"♧",library:"▤"})[id]}</div><div class="building-info"><strong>${def.name}</strong><small>${level ? `Lv.${level} · ${def.desc}` : def.desc}</small><small class="cost">${Object.entries(cost).filter(([,v])=>v>0).map(([k,v])=>({gold:"◈",wood:"▰",stone:"◆",iron:"⬟"}[k])+" "+v).join("　")}</small></div><button class="secondary build-button" data-build="${id}">${level ? "升級" : "建造"}</button></div>`; }).join("")}</div>`;
+}
+
+function renderZones(state) {
+  const current = HUNTING_ZONES[state.zoneId] || HUNTING_ZONES.corruptedForest;
+  return `<div class="panel-title"><div><span class="eyebrow">HUNTING FRONTIER</span><h2>狩獵區域</h2></div></div>
+  <p class="muted">依照隊伍累計擊殺進度解鎖更危險的區域。切換區域會替換當前魔物群。</p>
+  <div class="zone-current"><span>目前所在區域</span><strong>${current.name}</strong><small>${current.difficulty}難度 · 金幣收益倍率 ×${current.reward}</small></div>
+  <div class="zone-list">${Object.entries(HUNTING_ZONES).map(([id, zone]) => {
+    const unlocked = state.totalKills >= zone.unlockKills, active = state.zoneId === id;
+    return `<div class="zone-row ${active ? "active" : ""}"><div class="zone-info"><strong>${zone.name}</strong><small>${zone.difficulty} · 魔物強度 ${zone.hp} · 解鎖擊殺 ${zone.unlockKills}</small></div>
+      <button class="secondary" data-zone="${id}" ${!unlocked || active ? "disabled" : ""}>${active ? "探索中" : unlocked ? "前往" : "未解鎖"}</button></div>`;
+  }).join("")}</div>
+  <div class="tip-box">區域解鎖門檻與掉落配置是目前復刻原型的可調整平衡值，後續會依原作資料校準。</div>`;
 }
 
 function renderOrders(state) {

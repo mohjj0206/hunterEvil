@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait } from "../src/game.js";
+import { createInitialState, loadState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -130,4 +130,40 @@ test("old browser saves are migrated with newly introduced town facilities", () 
   assert.equal(migrated.buildings.hall.level, 2);
   assert.equal(migrated.buildings.restaurant.level, 1);
   assert.equal(migrated.buildings.library.level, 0);
+});
+
+test("hunting zones unlock by kill progression and replace the monster roster", () => {
+  const state = createInitialState();
+  assert.equal(selectHuntingZone(state, "ashWastes").ok, false);
+  state.totalKills = HUNTING_ZONES.ashWastes.unlockKills;
+  const result = selectHuntingZone(state, "ashWastes");
+  assert.equal(result.ok, true); assert.equal(state.zoneId, "ashWastes");
+  assert.ok(state.monsters.every(m => m.hp >= HUNTING_ZONES.ashWastes.hp));
+  assert.ok(state.monsters.some(m => m.type === "灰燼魔狼" || m.type === "荒原巨蟲"));
+});
+
+test("hunters do not get sent to service buildings that have not been built", () => {
+  const state = createInitialState(), hunter = state.hunters[0];
+  hunter.mood = 0; assert.equal(getHunterNeeds(hunter, state), "狩獵");
+  state.buildings.tavern.level = 1; assert.equal(getHunterNeeds(hunter, state), "放鬆");
+});
+
+test("production facilities convert stored resources into processed goods and potions", () => {
+  const state = createInitialState();
+  state.buildings.refinery.level = 1; state.buildings.processing.level = 1; state.buildings.alchemist.level = 1;
+  state.iron = 4; state.wood = 4; state.stone = 2; state.herbs = 2; state.essence = 2;
+  state.hunters.forEach(h => h.hp = 0);
+  for (let i=0;i<60;i++) simulateTick(state);
+  assert.equal(state.refinedIron, 1); assert.equal(state.processedGoods, 1);
+  assert.equal(state.potions, 9); assert.equal(state.iron, 2);
+});
+
+test("bank and village buff buildings have active simulation effects", () => {
+  const state = createInitialState();
+  state.buildings.bank.level = 1; state.buildings.fountain.level = 1; state.buildings.courage.level = 1;
+  state.hunters.forEach(h => h.hp = 0);
+  const hunter = state.hunters[0]; hunter.hp = 50; hunter.mood = 50;
+  const gold = state.gold;
+  for (let i=0;i<60;i++) simulateTick(state);
+  assert.ok(state.gold > gold); assert.ok(hunter.hp > 50); assert.ok(hunter.mood > 50);
 });

@@ -1,4 +1,4 @@
-import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience, enhanceHunterGear, reincarnateHunter, learnHunterTrait } from "./game.js";
+import { createInitialState, loadState, saveState, simulateTick, addLog, upgradeBuilding, recruitHunter, assignBounty, gainExperience, enhanceHunterGear, reincarnateHunter, learnHunterTrait, selectHuntingZone } from "./game.js";
 import { WorldRenderer } from "./render.js";
 import { renderResources, renderPanel, renderLog } from "./ui.js";
 
@@ -71,6 +71,12 @@ document.querySelector("#panel-content").addEventListener("click", e => {
   if (e.target.closest("#learn-trait")) {
     const traitId = document.querySelector("#trait-select")?.value;
     const result = learnHunterTrait(state, state.selectedHunterId, traitId);
+    notify(result.message || result.reason);
+    return;
+  }
+  const zone = e.target.closest("[data-zone]");
+  if (zone) {
+    const result = selectHuntingZone(state, zone.dataset.zone);
     notify(result.message || result.reason);
     return;
   }
