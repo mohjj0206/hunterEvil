@@ -108,24 +108,31 @@ function makeHunter(h){
  }
  const pouch=shadow(add(g,new THREE.BoxGeometry(.48,.55,.42),-.72,1.82,.22));pouch.material=mat("#765037");
  const beltBuckle=add(g,new THREE.BoxGeometry(.38,.38,.14),0,1.95,.69);beltBuckle.material=metal;
- const head=shadow(add(g,new THREE.SphereGeometry(.55,12,10),0,3.8,.05));head.material=skin;
- const helm=shadow(add(g,new THREE.ConeGeometry(.66,.85,7),0,4.35,-.03));helm.material=metal;
+ const headPivot=new THREE.Group();headPivot.position.set(0,3.45,.05);g.add(headPivot);
+ const head=shadow(add(headPivot,new THREE.SphereGeometry(.55,12,10),0,.35,0));head.material=skin;
+ const helm=shadow(add(headPivot,new THREE.ConeGeometry(.66,.85,7),0,.9,-.08));helm.material=metal;
+ const visor=shadow(add(headPivot,new THREE.BoxGeometry(.72,.16,.18),0,.38,.48));visor.material=dark;
+ const eyeGlow=add(headPivot,new THREE.SphereGeometry(.09,7,6),0,.37,.57);eyeGlow.material=mat(s.glow,.15,.1,s.glow);
  const belt=add(g,new THREE.TorusGeometry(.68,.09,6,14),0,1.95,0);belt.material=mat("#a87a45");
  const leftArm=new THREE.Group();leftArm.position.set(-.82,3.0,0);g.add(leftArm);
  const rightArm=new THREE.Group();rightArm.position.set(.82,3.0,0);g.add(rightArm);
  for(const [arm,sign] of [[leftArm,-1],[rightArm,1]]){const limb=shadow(add(arm,new THREE.CapsuleGeometry(.2,.85,4,7),0,-.55,0));limb.material=armor;const glove=add(arm,new THREE.SphereGeometry(.25,8,8),0,-1.05,.1);glove.material=dark;}
  const legs=[];
- for(const x of [-.34,.34]){const leg=shadow(add(g,new THREE.CapsuleGeometry(.24,.82,4,7),x,.78,0));leg.material=dark;legs.push(leg);const boot=add(g,new THREE.BoxGeometry(.55,.28,.85),x,.25,.2);boot.material=mat("#594432");}
+ for(const x of [-.34,.34]){const pivot=new THREE.Group();pivot.position.set(x,1.25,0);g.add(pivot);const leg=shadow(add(pivot,new THREE.CapsuleGeometry(.24,.82,4,7),0,-.48,0));leg.material=dark;const knee=shadow(add(pivot,new THREE.SphereGeometry(.27,8,7),0,-.12,.12));knee.material=metal;const boot=shadow(add(pivot,new THREE.BoxGeometry(.55,.28,.85),0,-.98,.2));boot.material=mat("#594432");legs.push(pivot);}
  let weapon;
  if(s.weapon==="axe"){weapon=shadow(add(rightArm,new THREE.BoxGeometry(.18,2.15,.22),0,-.45,.35));weapon.material=metal;const blade=shadow(add(rightArm,new THREE.ConeGeometry(.75,1.1,4),.32,.35,.38));blade.material=metal;blade.rotation.z=Math.PI/2;}
  else if(s.weapon==="bow"){weapon=add(leftArm,new THREE.TorusGeometry(.88,.09,7,18,Math.PI),0,-.45,.3);weapon.material=mat("#a77b4b");weapon.rotation.y=Math.PI/2;const string=add(leftArm,new THREE.CylinderGeometry(.025,.025,1.7,5),0,-.45,.35);string.material=mat("#eee0bd");}
  else if(s.weapon==="staff"){weapon=shadow(add(rightArm,new THREE.CylinderGeometry(.07,.11,2.5,8),0,-.4,.28));weapon.material=mat("#76502e");const orb=add(rightArm,new THREE.OctahedronGeometry(.42,1),0,.95,.28);orb.material=mat(s.glow,.22,.1,s.glow);}
  else {weapon=shadow(add(rightArm,new THREE.BoxGeometry(.2,2.5,.35),0,-.45,.35));weapon.material=metal;const guard=add(rightArm,new THREE.BoxGeometry(1.1,.16,.25),0,-1.2,.35);guard.material=mat("#b98a47");}
+ let offhand=null,shield=null;
+ if(h.classId==="paladin"){shield=shadow(add(leftArm,new THREE.CylinderGeometry(.58,.68,.2,8),0,-.68,.22));shield.material=mat("#d8c58e",.25,.75);shield.rotation.x=Math.PI/2;const sigil=add(leftArm,new THREE.OctahedronGeometry(.3,1),0,-.68,.36);sigil.material=mat(s.glow,.18,.1,s.glow);}
+ if(h.classId==="darkknight"){offhand=shadow(add(leftArm,new THREE.BoxGeometry(.16,2.05,.25),0,-.55,.28));offhand.material=metal;const pommel=add(leftArm,new THREE.OctahedronGeometry(.22,1),0,-1.65,.28);pommel.material=mat(s.glow,.2,.1,s.glow);}
+ if(h.classId==="wizard"){const rune=add(rightArm,new THREE.TorusGeometry(.42,.045,5,20),0,.9,.28);rune.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.8});rune.rotation.x=Math.PI/2;}
  const aura=add(g,new THREE.TorusGeometry(1.25+gearTier*.08,.045+gearTier*.008,5,32),0,.08,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.45+gearTier*.07});
  let legendRing=null,pet=null;
  if(gearTier>=3||enhance>=5){legendRing=add(g,new THREE.TorusGeometry(1.55,.055,5,36),0,.12,0);legendRing.rotation.x=Math.PI/2;legendRing.material=new THREE.MeshBasicMaterial({color:gearTier>=4?"#fbbf24":s.glow,transparent:true,opacity:.72});}
  if(gearTier>=2||enhance>=4){pet=new THREE.Group();pet.position.set(-1.55,2.15,-1.05);g.add(pet);const petColor=gearTier>=4?"#fbbf24":s.glow;const spirit=add(pet,new THREE.OctahedronGeometry(.36+gearTier*.045,1),0,0,0);spirit.material=mat(petColor,.2,.15,petColor);for(let k=0;k<3;k++){const shard=add(pet,new THREE.TetrahedronGeometry(.16,0),Math.cos(k*2.1)*.48,Math.sin(k*2.1)*.48,0);shard.material=mat(petColor,.2,.1,petColor);}}
- g.userData={leftArm,rightArm,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape};return g;
+ g.userData={leftArm,rightArm,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape,headPivot,weapon,offhand,shield,phase:(String(h.id).charCodeAt(2)||0)*.13,lastAction:"idle"};return g;
 }
 function makeMonster(m,index=0){
  const type=String(m.type||"");
@@ -233,15 +240,26 @@ function positionForMonster(m,index,state){
 function syncGroup(map,items,make,key,place,kind){
  const keep=new Set();
  for(let i=0;i<items.length;i++){const item=items[i];if(item.alive===false)continue;const id=key(item,i);keep.add(id);let g=map.get(id);if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){
- const u=g.userData,t=(lastState?.tick||0)*.22,attack=item.action==="attack",walk=item.action==="hunt";
- g.rotation.y=attack?Math.sin(t*1.8)*.18:0;
- u.leftArm.rotation.x=attack?Math.sin(t*2.2)*.55:walk?Math.sin(t*1.5)*.32:Math.sin(t*.5+u.phase)*.035;
- u.rightArm.rotation.x=attack?-1.35+Math.sin(t*2.2)*.9:walk?Math.sin(t*1.5+Math.PI)*.32:Math.sin(t*.5+u.phase)*.035;
- u.rightArm.rotation.z=attack?-.45:0;
- u.legs.forEach((leg,j)=>leg.rotation.x=walk?Math.sin(t*1.5+j*Math.PI)*.55:attack?Math.sin(t*2)*.18:0);
- u.aura.rotation.z=(lastState?.tick||0)*.012;if(u.legendRing)u.legendRing.rotation.z=t*.9;if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}u.shoulders?.forEach((pad,j)=>pad.rotation.z=Math.sin(t*1.1+j)*.035);
+ const u=g.userData,t=clock.getElapsedTime()+u.phase,attack=item.action==="attack",walk=item.action==="hunt",cycle=t*8.5,pulse=Math.sin(cycle);
+ const classId=item.classId||"berserker";
+ g.rotation.y=attack?Math.sin(cycle*.5)*.22:walk?Math.sin(t*3+u.phase)*.08:Math.sin(t*.45+u.phase)*.012;
+ g.rotation.z=attack?-.035-Math.max(0,pulse)*.045:walk?Math.sin(cycle)*.018:0;
+ u.leftArm.rotation.x=attack?(classId==="wizard"?-.65+Math.sin(cycle)*.35:classId==="ranger"?-.35+Math.sin(cycle)*.18:classId==="paladin"?-.25+Math.max(0,pulse)*.18:Math.sin(cycle)*.72):walk?Math.sin(cycle)*.34:Math.sin(t*1.3+u.phase)*.025;
+ u.rightArm.rotation.x=attack?(classId==="wizard"?-1.05+Math.sin(cycle)*.48:classId==="ranger"?-.95+Math.max(0,pulse)*.35:-1.25+Math.sin(cycle)*.95):walk?Math.sin(cycle+Math.PI)*.34:Math.sin(t*1.2+u.phase)*.025;
+ u.rightArm.rotation.z=attack?(classId==="berserker"?-.65+Math.sin(cycle)*.3:classId==="darkknight"?-.52+Math.sin(cycle)*.4:classId==="wizard"?-.22:0):0;
+ u.leftArm.rotation.z=attack&&classId==="darkknight"?.45+Math.sin(cycle)*.35:0;
+ u.legs.forEach((leg,j)=>leg.rotation.x=walk?Math.sin(cycle+j*Math.PI)*.62:attack?Math.sin(cycle*1.15+j*Math.PI)*.2:Math.sin(t*.9+j*Math.PI)*.012);
+ u.headPivot.rotation.x=attack?-.12+Math.sin(cycle)*.08:walk?Math.sin(cycle)*.045:Math.sin(t*.8+u.phase)*.018;
+ u.headPivot.rotation.y=attack?Math.sin(cycle*.5)*.12:Math.sin(t*.5+u.phase)*.035;
+ if(u.shield)u.shield.rotation.z=attack?-Math.max(0,pulse)*.25:Math.sin(t*1.4)*.025;
+ if(u.weapon&&classId==="ranger")u.weapon.rotation.z=attack?Math.sin(cycle)*.12:0;
+ u.aura.rotation.z=t*.55;if(u.legendRing)u.legendRing.rotation.z=-t*.48;
+ if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}
+ u.cape.rotation.x=-.25+Math.sin(t*3.1+u.phase)*.12+(walk?.12:attack?.2:0);
+ u.shoulders?.forEach((pad,j)=>pad.rotation.z=Math.sin(t*1.1+j)*.035);
+ u.lastAction=item.action;
 }else{
- const u=g.userData,t=(lastState?.tick||0)*.12+u.phase;
+ const u=g.userData,t=clock.getElapsedTime()*.9+u.phase;
  g.position.y=Math.sin(t*1.7)*(u.kind==="wraith"?.72:.3);u.aura.rotation.z=t*.12;
  u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin(t*1.8+j*Math.PI)*.3);
  u.wings?.forEach((wing,j)=>{wing.rotation.z=(j===0?-1:1)*(.12+Math.sin(t*3.4)*.48);});
