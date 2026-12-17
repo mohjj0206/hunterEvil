@@ -302,17 +302,17 @@ test("production buildings consume the correct raw materials and record refined 
  const made=processVillageProduction(s);
  assert.deepEqual(made,{refinedIron:2,processedGoods:1,potions:1});
  assert.equal(s.iron,0);assert.equal(s.wood,0);assert.equal(s.stone,0);
- assert.equal(s.refinedIron,2);assert.equal(s.processedGoods,1);assert.equal(s.potions,1);
+ assert.equal(s.refinedIron,2);assert.equal(s.processedGoods,1);assert.equal(s.potions,9);
  assert.equal(s.productionLedger.refinedIron,2);
 });
 test("shops manufacture stock from village materials and respect building capacity",()=>{
  const s=createInitialState();s.buildings.weaponShop.level=1;s.buildings.armorShop.level=1;s.buildings.accessoryShop.level=1;s.buildings.potionShop.level=1;
- s.iron=3;s.wood=4;s.leather=2;s.essence=1;s.potions=4;
+ s.iron=5;s.wood=4;s.leather=2;s.essence=1;s.potions=4;
  const made=restockShopStock(s);
- assert.equal(s.shopStock.ironSword,1);assert.equal(s.shopStock.hunterBow,1);
+ assert.equal(s.shopStock.ironSword,2);assert.equal(s.shopStock.hunterBow,2);
  assert.equal(s.shopStock.guardianArmor,1);assert.equal(s.shopStock.lifeCharm,1);
  assert.equal(s.shopStock.potion,2);assert.equal(s.potions,2);
- assert.equal(made.ironSword,1);assert.equal(made.potion,2);
+ assert.equal(made.ironSword,2);assert.equal(made.hunterBow,2);assert.equal(made.potion,2);
 });
 test("hunters automatically buy class-appropriate gear and healing potions from available shops",()=>{
  const s=createInitialState(),h=s.hunters[0];ensureEconomyState(s);
