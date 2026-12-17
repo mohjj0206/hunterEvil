@@ -1,5 +1,5 @@
 import {createInitialState,loadState,saveState,simulateTick,upgradeBuilding,selectHuntingZone,recruitHunter,assignBounty,enhanceHunterGear,reincarnateHunter,learnHunterTrait,moveBuilding,setSimulationSpeed} from "./game.js";
-import {renderWorld} from "./render.js";
+import {renderWorld} from "./render3d.js";
 import {renderUI} from "./ui.js";
 import {craftGear,equipGear,learnClassSkill,learnHunterTreeSkill,reforgeHunterEquipment,setHunterCommand,researchVillage} from "./systems.js";
 import {startExpedition} from "./expedition.js";
