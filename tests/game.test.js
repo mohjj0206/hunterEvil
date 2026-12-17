@@ -751,3 +751,33 @@ test("bosses have wider detection and a slower movement profile",()=>{
  const boss=getMonsterBehaviorProfile({trait:"wolf",boss:true});
  assert.ok(boss.detect>normal.detect);assert.ok(boss.speed<normal.speed);
 });
+
+test("monster aggro alerts nearby pack members but respects leash and expiry",()=>{
+ const hunter={id:"h1",x:120,y:100,hp:100};
+ const lead={id:"lead",trait:"wolf",x:100,y:100,hp:50,alive:true};
+ const pack={id:"pack",trait:"wolf",x:180,y:110,hp:50,alive:true};
+ const distant={id:"far",trait:"wolf",x:400,y:100,hp:50,alive:true};
+ advanceMonsterBehavior(lead,[hunter],10,[lead,pack,distant]);
+ assert.equal(pack.packTargetId,"h1");assert.equal(pack.packAlertUntilTick,52);
+ assert.equal(distant.packTargetId,undefined);
+ const response=advanceMonsterBehavior(pack,[hunter],11,[lead,pack,distant]);
+ assert.equal(response.target.id,"h1");
+ const expired=advanceMonsterBehavior(pack,[],60,[lead,pack,distant]);
+ assert.equal(expired.state,"patrol");assert.equal(pack.packTargetId,null);
+});
+test("hunter target selection coordinates party focus fire",()=>{
+ const targetA={id:"a",trait:"wolf",x:150,y:100,hp:100,maxHp:100,alive:true};
+ const targetB={id:"b",trait:"slime",x:165,y:100,hp:100,maxHp:100,alive:true};
+ const hunter={id:"h3",classId:"berserker",x:100,y:100,hp:100,maxHp:100,personality:"勇敢"};
+ const allies=[hunter,{id:"h1",hp:100,target:"a"},{id:"h2",hp:100,target:"a"}];
+ assert.equal(selectMonsterTarget(hunter,[targetA,targetB],allies).id,"a");
+});
+test("hunter formation positions separate frontline and ranged roles",()=>{
+ const monster={id:"m",x:200,y:200};
+ const tank={id:"tank",classId:"paladin",x:100,y:200,hp:100,target:"m"};
+ const ranger={id:"r",classId:"ranger",x:100,y:200,hp:100,target:"m"};
+ const tankPoint=getHunterEngagementPoint(tank,monster,[tank,ranger]);
+ const rangerPoint=getHunterEngagementPoint(ranger,monster,[tank,ranger]);
+ assert.notEqual(tankPoint.x,rangerPoint.x);
+ assert.ok(Math.hypot(tankPoint.x-monster.x,tankPoint.y-monster.y)>Math.hypot(rangerPoint.x-monster.x,rangerPoint.y-monster.y));
+});

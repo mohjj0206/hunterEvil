@@ -431,7 +431,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.packTargetId = null; monster.packAlertUntilTick = 0; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; }
     }
   }
 
@@ -474,13 +474,13 @@ export function simulateTick(state) {
 
     if (hunter.command === "hunt" || hunter.command === "auto") { /* continue autonomous hunting */ }
     hunter.waitingForService = null;
-    const target = selectMonsterTarget(hunter,state.monsters);
+    const target = selectMonsterTarget(hunter,state.monsters,state.hunters);
     if (!target) { hunter.action = "idle"; continue; }
     hunter.target = target.id;
     const attackRange = getHunterAttackRange(hunter);
     if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > attackRange) {
       hunter.action = "hunt";
-      const approach = getHunterEngagementPoint(hunter,target);
+      const approach = getHunterEngagementPoint(hunter,target,state.hunters);
       moveToward(hunter, approach.x, approach.y, hunter.slowTicks > 0 ? 0.8 : 1.45);
     } else {
       hunter.action = "attack";
@@ -525,7 +525,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive || monster.hp <= 0) continue;
     const nearbyHunters = state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id));
-    advanceMonsterBehavior(monster, nearbyHunters, state.tick);
+    advanceMonsterBehavior(monster, nearbyHunters, state.tick, state.monsters);
   }
 
   // Monsters act independently of hunter attack events. Each living monster gets
