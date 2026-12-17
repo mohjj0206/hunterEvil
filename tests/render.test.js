@@ -83,3 +83,29 @@ test("3D combat HUD projects unit nameplates, live health bars and damage feedba
  assert.match(css,/\.three-hud-layer/);
  assert.match(css,/@keyframes damage-rise/);
 });
+
+test("3D monsters have animated dragon wings and tails, wolf tails, wraith wisps and slime squash",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const wings=\[\]/);
+ assert.match(source,/u\.wings\?\.forEach/);
+ assert.match(source,/u\.tail\.rotation\.x/);
+ assert.match(source,/u\.wisps\?\.forEach/);
+ assert.match(source,/u\.body\.scale\.y/);
+});
+
+test("3D hunter movement and attack animation plus impact effects are state-driven",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/item\.action==="attack"/);
+ assert.match(source,/item\.action==="hunt"/);
+ assert.match(source,/u\.legs\.forEach/);
+ assert.match(source,/function spawnCombatImpact/);
+ assert.match(source,/function updateCombatEffects/);
+ assert.match(source,/item\.hp<old/);
+ assert.match(source,/e\.line\.geometry\.dispose\(\)/);
+});
+
+test("3D syncGroup closes the unit update loop and keeps action-based animation active",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function syncGroup\([\s\S]*?for\(const \[id,g\] of map\)/);
+ assert.doesNotMatch(source,/u\.legs\?\.forEach\(\(leg,i\)=>Math\.sin/);
+});
