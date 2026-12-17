@@ -19,7 +19,7 @@ export function advanceMonsterSkill(monster,hunters=[],tick=0){
   const profile=getMonsterSkillProfile(monster),living=hunters.filter(h=>h&&h.hp>0);
   if(monster.pendingSkill){
     if(tick<monster.pendingSkill.resolveAtTick)return null;
-    const pending=monster.pendingSkill;monster.pendingSkill=null,center=pending.target;
+    const pending=monster.pendingSkill;monster.pendingSkill=null;const center=pending.target;
     const targets=living.filter(h=>Math.hypot(h.x-center.x,h.y-center.y)<=profile.radius),hitTargets=[];
     for(const hunter of targets){
       const guard=hunter.classId==="paladin"?.7:hunter.classId==="darkknight"?.86:1;

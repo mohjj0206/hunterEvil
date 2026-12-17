@@ -6,6 +6,7 @@ import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } fro
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity, getMonsterCombatProfile } from "./combat.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
 import { advanceMonsterBehavior } from "./monster-ai.js";
+import { advanceMonsterSkill } from "./monster-skills.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -541,6 +542,15 @@ export function simulateTick(state) {
     if (!candidates.length) continue;
     const defender = selectMonsterAggroTarget(monster, candidates);
     if (!defender) continue;
+    const skillEvent = advanceMonsterSkill(monster, candidates, state.tick);
+    if (skillEvent) {
+      monster.lastSkillEvent = skillEvent;
+      if (skillEvent.stage === "impact") {
+        for (const hit of skillEvent.targets) { const victim = candidates.find(h => h.id === hit.id); if (victim) victim.mood = Math.max(0, victim.mood - 0.8); }
+        if (skillEvent.selfHeal) addLog(state, `${monster.type} 施展${skillEvent.name}，汲取生命恢復 ${skillEvent.selfHeal} 點！`);
+        else if (skillEvent.targets.length) addLog(state, `${monster.type} 施展${skillEvent.name}，命中 ${skillEvent.targets.length} 名獵人！`);
+      } else addLog(state, `⚠️ ${monster.type} 正在蓄力：${skillEvent.name}！`);
+    }
     const defenderStats = getHunterStatModifiers(defender);
     if (!Number.isFinite(monster.nextSpecialAtTick)) monster.nextSpecialAtTick = state.tick + (monster.elite ? 24 : 0);
     const incoming = resolveMonsterAttack(monster, defender, { ...defenderStats, tick: state.tick });
