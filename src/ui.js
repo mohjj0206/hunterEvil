@@ -1,6 +1,7 @@
 import {BUILDINGS,HUNTING_ZONES,CLASSES,HUNTER_TRAITS} from "./game.js";
 import {GEAR_RECIPES,SHOP_CATALOG} from "./systems.js";
-import {EXPEDITIONS} from "./expedition.js";\nimport {CLASS_COMBAT} from "./combat.js";
+import {EXPEDITIONS} from "./expedition.js";
+import {CLASS_COMBAT} from "./combat.js";
 const RESOURCE_NAMES={gold:"金幣",wood:"木材",stone:"石材",iron:"鐵礦",food:"食物",leather:"皮革",essence:"魔力精華",herbs:"草藥",refinedIron:"精煉鐵",processedGoods:"加工品",potions:"藥水"};
 const COST_TEXT=cost=>Object.entries(cost||{}).map(([k,v])=>`${RESOURCE_NAMES[k]||k} ${v}`).join("・");
 const pct=(n,max)=>Math.max(0,Math.min(100,Math.round((n/Math.max(1,max))*100)));
