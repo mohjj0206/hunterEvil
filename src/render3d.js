@@ -148,8 +148,20 @@ function makeMonster(m,index=0){
  if(s.kind==="wolf"){for(const x of [-1,1]){const ear=shadow(add(g,new THREE.ConeGeometry(.38,.95,5),x*.52,3.35,0));ear.material=dark;}}
  if(s.kind==="wraith"){const shroud=shadow(add(g,new THREE.ConeGeometry(1.35,2.6,7),0,.8,-.25));shroud.material=dark;}
  if(s.kind==="golem"){for(const x of [-1,1]){const plate=shadow(add(g,new THREE.DodecahedronGeometry(.85,0),x*1.05,2.5,.25));plate.material=dark;}}
+ let bossCore=null,bossCrown=null,bossSpikes=[];
+ if(m.boss){
+  const bossMetal=mat("#241b2e",.24,.82),coreMat=mat("#f0abfc",.18,.25,"#c026d3");
+  const chestPlate=shadow(add(g,new THREE.BoxGeometry(3.35,2.25,.42),0,3.05,.92));chestPlate.material=bossMetal;
+  bossCore=add(g,new THREE.OctahedronGeometry(.82,1),0,3.05,1.24);bossCore.material=coreMat;
+  for(const x of [-1,1]){
+   const pauldron=shadow(add(g,new THREE.DodecahedronGeometry(1.05,1),x*2.05,3.55,.05));pauldron.material=bossMetal;
+   const spike=shadow(add(g,new THREE.ConeGeometry(.42,2.15,6),x*2.45,5.1,0));spike.material=mat("#d6b36a",.2,.8);spike.rotation.z=-x*.35;bossSpikes.push(spike);
+  }
+  bossCrown=shadow(add(g,new THREE.ConeGeometry(1.45,1.8,7),0,6.35,.12));bossCrown.material=bossMetal;
+  const backHalo=add(g,new THREE.TorusGeometry(2.8,.12,6,32),0,4.25,-1.25);backHalo.material=mat(s.glow,.2,.1,s.glow);
+ }
  const aura=add(g,new THREE.TorusGeometry(m.boss?4.3:1.7,.06,6,40),0,.1,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:m.boss?.8:.38});
- g.userData={bodyMat,limbs,aura,phase:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body};g.scale.setScalar(g.userData.baseScale);return g;
+ g.userData={bodyMat,limbs,aura,phase:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body,bossCore,bossCrown,bossSpikes};g.scale.setScalar(g.userData.baseScale);return g;
 }
 function createZoneScene(zoneKey){
  const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(z.center[0],0,z.center[1]);zoneGroups[zoneKey]=g;
@@ -213,7 +225,7 @@ function syncGroup(map,items,make,key,place,kind){
  u.rightArm.rotation.x=attack?-1.35+Math.sin(t*2.2)*.9:walk?Math.sin(t*1.5+Math.PI)*.32:Math.sin(t*.5+u.phase)*.035;
  u.rightArm.rotation.z=attack?-.45:0;
  u.legs.forEach((leg,j)=>leg.rotation.x=walk?Math.sin(t*1.5+j*Math.PI)*.55:attack?Math.sin(t*2)*.18:0);
- u.aura.rotation.z=(lastState?.tick||0)*.012;
+ u.aura.rotation.z=(lastState?.tick||0)*.012;if(u.legendRing)u.legendRing.rotation.z=t*.9;if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}u.shoulders?.forEach((pad,j)=>pad.rotation.z=Math.sin(t*1.1+j)*.035);
 }else{
  const u=g.userData,t=(lastState?.tick||0)*.12+u.phase;
  g.position.y=Math.sin(t*1.7)*(u.kind==="wraith"?.72:.3);u.aura.rotation.z=t*.12;
@@ -223,6 +235,7 @@ function syncGroup(map,items,make,key,place,kind){
  u.wisps?.forEach((w,j)=>{w.rotation.y=t*(.8+j*.2);w.position.y=.2-j*.55+Math.sin(t*2+j)*.18;});
  if(u.kind==="slime"&&u.body){u.body.scale.y=.72+Math.sin(t*2.8)*.09;u.body.scale.x=1.35-Math.sin(t*2.8)*.07;}
  if(u.kind==="golem")g.rotation.z=Math.sin(t*.7)*.025;
+ if(u.bossCore){u.bossCore.rotation.y=t*1.8;u.bossCore.rotation.x=t*.7;u.bossCore.scale.setScalar(1+Math.sin(t*3.2)*.13);u.bossSpikes?.forEach((spike,j)=>spike.rotation.z=-(j===0?-1:1)*(.28+Math.sin(t*1.5)*.08));}
  const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc);
 }
  }
