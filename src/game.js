@@ -6,6 +6,7 @@ import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } fro
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity, getMonsterCombatProfile } from "./combat.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
 import { advanceMonsterBehavior } from "./monster-ai.js";
+import { advanceMonsterSkill } from "./monster-skills.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -117,7 +118,7 @@ export function createZoneMonsters(zoneId = "corruptedForest", difficultyId = "n
       hp: Math.round(hp * scale), maxHp: Math.round(hp * scale), elite, boss, trait,
       attack: Math.round((zone.attack || zone.hp * .12) * mode.attack * (elite ? 1.55 : 1 + (i % 3) * .08)),
       armor: Math.round(((zone.armor || 0) + (elite ? 4 : 0) + (trait === "armored" ? 5 : 0)) * Math.sqrt(mode.hp)),
-      attackCooldown: 0, phase: 1, lastLoot: [], lastKillerId: null, x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0
+      attackCooldown: 0, phase: 1, lastLoot: [], lastKillerId: null, packId: zoneId + "-pack-" + Math.floor(i / 2), packRole: i % 2 === 0 ? "alpha" : "member", x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0
     };
   });
 }
@@ -128,7 +129,7 @@ export function createInitialState() {
     leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, ancientRelic: 0, demonSigil: 0, zoneId: "corruptedForest",
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, research:{}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest", "normal"),
-    expedition: null, expeditionHistory: [],
+    expedition: null, expeditionHistory: [], combatEvents: [],
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", expeditionParty: [], supplyLedger:{foodBought:0,potionsBought:0,goldSpent:0}, logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
     ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now(), offlineReport: null
   };
@@ -408,6 +409,7 @@ function moveHunterToService(hunter, state, need) {
 
 export function simulateTick(state) {
   ensureHunterProgression(state);
+  state.combatEvents ||= [];
   if (state.paused) return;
   state.tick++;
   updateExpeditionTick(state);
@@ -431,7 +433,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.packTargetId = null; monster.packAlertUntilTick = 0; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.packTargetId = null; monster.packAlertUntilTick = 0; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; monster.nextSkillAtTick = state.tick + 18; }
     }
   }
 
@@ -533,8 +535,15 @@ export function simulateTick(state) {
   // its retaliation count within a single simulation tick.
   for (const monster of state.monsters) {
     if (!monster.alive || monster.hp <= 0) continue;
-    const ratio = monster.hp / Math.max(1, monster.maxHp || monster.hp);
-    const phase = monster.boss ? (ratio <= 0.30 ? 3 : ratio <= 0.65 ? 2 : 1) : 1;
+    const skill = advanceMonsterSkill(monster, state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id)), state.tick);
+    if (skill) {
+      for (const hit of skill.results) {
+        const target = state.hunters.find(h => h.id === hit.hunterId);
+        if (!target || target.hp <= 0) continue;
+        target.hp = Math.max(1, target.hp - hit.damage);
+        if (hit.status) target[hit.status] = Math.max(target[hit.status] || 0, hit.duration);
+        target.mood = Math.max(0, target.mood - (skill.kind === "area" ? 1.2 : .6));
+      }
     const interval = Math.max(4, getMonsterCombatProfile(monster).interval - (phase===3?2:phase===2?1:0));
     if (state.tick < (monster.nextAttackAtTick || interval)) continue;
     const candidates = state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id));
