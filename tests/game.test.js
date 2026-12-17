@@ -406,3 +406,30 @@ test("equipment reforging rejects attempts without the forge or required materia
  s.buildings.forge.level=1;s.gold=1000;
  assert.equal(reforgeHunterEquipment(s,h.id,"weapon").ok,false);
 });
+
+import { VILLAGE_RESEARCH, researchVillage, getVillageResearchModifiers, processTrainingGround } from "../src/systems.js";
+test("library research enforces prerequisites and permanently applies live village modifiers",()=>{
+ const s=createInitialState();s.buildings.library.level=1;s.gold=5000;s.essence=30;s.processedGoods=20;s.monsterCores=10;s.rareEssence=10;
+ assert.equal(researchVillage(s,"supplyChain").ok,false);
+ assert.equal(researchVillage(s,"fieldManual").ok,true);
+ assert.equal(researchVillage(s,"supplyChain").ok,true);
+ assert.equal(researchVillage(s,"monsterLore").ok,true);
+ const mods=getVillageResearchModifiers(s);
+ assert.equal(mods.productionBatches,1);assert.equal(mods.trainingExp,.35);assert.equal(mods.loot,.12);
+ assert.equal(researchVillage(s,"fieldManual").ok,false);
+ assert.equal(Object.keys(VILLAGE_RESEARCH).length,6);
+});
+test("training ground grants experience and research boosts the training reward",()=>{
+ const s=createInitialState(),h=s.hunters[0];s.buildings.training.level=2;
+ const before=h.exp;const base=processTrainingGround(s);
+ assert.equal(base.trained,s.hunters.length);assert.equal(base.exp,s.hunters.length*8);assert.ok(h.exp>before);
+ s.buildings.library.level=1;s.gold=5000;s.essence=20;researchVillage(s,"fieldManual");
+ const boosted=processTrainingGround(s);assert.equal(boosted.exp,s.hunters.length*11);
+});
+test("supply-chain and alchemy research increase actual production output",()=>{
+ const s=createInitialState();s.buildings.library.level=1;s.buildings.refinery.level=1;s.buildings.alchemist.level=1;
+ s.iron=8;s.herbs=4;s.essence=4;s.gold=5000;s.rareEssence=5;
+ researchVillage(s,"fieldManual");researchVillage(s,"supplyChain");researchVillage(s,"monsterLore");researchVillage(s,"alchemy");
+ const made=processVillageProduction(s);
+ assert.equal(made.refinedIron,2);assert.equal(made.potions,3);
+});
