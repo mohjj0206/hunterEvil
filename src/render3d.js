@@ -29,6 +29,7 @@ const MONSTER_STYLE = [
 let renderer=null,scene=null,camera=null,controls=null,mount=null,raf=0,lastState=null,lastZoneId=null;
 let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zoneGroups={};
 let hudLayer=null,hudNodes=new Map(),previousHp=new Map(),previousMonsterHealth=new Map();
+let previousExpeditionEventId=null;
 const combatEffects=[];
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 let sunLight=null,hemiLight=null;
@@ -879,6 +880,17 @@ function syncUnitHud(state){
 }
 function syncState(state){
  lastState=state;
+ const raid=state.expedition;
+ if(raid?.eventId&&raid.eventId!==previousExpeditionEventId){
+  previousExpeditionEventId=raid.eventId;
+  const party=(raid.partyIds||[]).map(id=>state.hunters.find(h=>h.id===id)).filter(Boolean);
+  const target=party.find(h=>h.hp>0)||party[0];
+  const color=raid.eventType==="boss-special"?"#ff4f73":raid.eventType==="heal"?"#78f0b1":raid.eventType==="phase"?"#d8a4ff":"#ffc36b";
+  const origin={x:raid.eventType==="boss-special"?0:24,y:0,z:raid.eventType==="boss-special"?0:18};
+  const impact=target?{x:(target.x-440)*.12,y:0,z:(target.y-300)*.12}:{x:0,y:0,z:0};
+  spawnCombatImpact(origin,impact,color,raid.eventType==="boss-special"||raid.eventType==="phase");
+ }else if(!raid){previousExpeditionEventId=null;}
+
  if(lastZoneId===null){
   lastZoneId=state.zoneId;
   // First load opens on the currently selected hunting biome, where the live party
