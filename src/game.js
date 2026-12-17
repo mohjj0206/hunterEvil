@@ -3,7 +3,7 @@ import { ensureHunterProgression, getSkillModifiers, canHunterUseService, proces
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade, getHunterAttackRange, getHunterEngagementPoint } from "./hunter-ai.js";
 import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } from "./party-ai.js";
-import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
+import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity, getMonsterCombatProfile } from "./combat.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
@@ -430,7 +430,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.nextAttackAtTick = state.tick + 8; }
     }
   }
 
@@ -526,7 +526,7 @@ export function simulateTick(state) {
     if (!monster.alive || monster.hp <= 0) continue;
     const ratio = monster.hp / Math.max(1, monster.maxHp || monster.hp);
     const phase = monster.boss ? (ratio <= 0.30 ? 3 : ratio <= 0.65 ? 2 : 1) : 1;
-    const interval = phase === 3 ? 4 : phase === 2 ? 6 : 8;
+    const interval = Math.max(4, getMonsterCombatProfile(monster).interval - (phase===3?2:phase===2?1:0));
     if (state.tick < (monster.nextAttackAtTick || interval)) continue;
     const candidates = state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id));
     if (!candidates.length) continue;
@@ -541,6 +541,7 @@ export function simulateTick(state) {
     defender.mood = Math.max(0, defender.mood - 0.4);
     monster.nextAttackAtTick = state.tick + interval;
     monster.lastAttackTick = state.tick;
+    monster.lastAttackedHunterId = defender.id;
     if (incoming.log) addLog(state, `${incoming.log} ${defender.name} 承受了 ${incoming.damage} 點傷害。`);
   }
 

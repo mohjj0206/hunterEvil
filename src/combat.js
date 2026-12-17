@@ -101,6 +101,16 @@ export function resolveHunterAttack(hunter, target, state = {}, modifiers = {}) 
   return { damage, heal, cooldown: p.cooldown, log, secondaryDamage };
 }
 
+export const MONSTER_ARCHETYPES = {
+ berserk:{interval:6,damage:.92,name:"狂暴型"}, frost:{interval:9,damage:1.08,name:"寒霜型"},
+ poison:{interval:8,damage:1,name:"劇毒型"}, drain:{interval:7,damage:1,name:"汲取型"},
+ curse:{interval:8,damage:1.04,name:"詛咒型"}, armored:{interval:10,damage:1.18,name:"重甲型"},
+ default:{interval:8,damage:1,name:"普通型"}
+};
+export function getMonsterCombatProfile(monster){
+ const base=MONSTER_ARCHETYPES[monster?.trait]||MONSTER_ARCHETYPES.default;
+ return {...base};
+}
 export function resolveMonsterAttack(monster, hunter, modifiers = {}) {
   const phaseRatio = Number(monster.hp || 0) / Math.max(1, Number(monster.maxHp || 1));
   const phase = monster.boss ? (phaseRatio <= 0.30 ? 3 : phaseRatio <= 0.65 ? 2 : 1) : 1;
@@ -127,17 +137,21 @@ export function resolveMonsterAttack(monster, hunter, modifiers = {}) {
   const trait = monster.trait;
   const phaseMultiplier = phase === 3 ? 1.65 : phase === 2 ? 1.3 : 1;
   let status = special ? "bleedTicks" : null, duration = special ? (phase === 3 ? 5 : phase === 2 ? 4 : 3) : 0;
-  let secondaryStatus = null, secondaryDuration = 0, multiplier = (special ? 1.7 : 1) * phaseMultiplier;
+  let secondaryStatus = null, secondaryDuration = 0, multiplier = (special ? 1.7 : 1) * phaseMultiplier * getMonsterCombatProfile(monster).damage;
   if (special && trait === "poison") { secondaryStatus = "poisonTicks"; secondaryDuration = phase === 3 ? 6 : phase === 2 ? 5 : 4; }
   if (special && trait === "curse") { secondaryStatus = "curseTicks"; secondaryDuration = phase === 3 ? 6 : phase === 2 ? 5 : 4; }
   if (special && trait === "drain") { multiplier *= 1.9 / 1.7; }
   if (special && trait === "berserk") { multiplier *= 2.15 / 1.7; }
-  if (trait === "frost" && special) { secondaryStatus = "slowTicks"; secondaryDuration = phase === 3 ? 5 : phase === 2 ? 4 : 3; }
+  if (trait === "frost" && (special || ((monster.attackCount||0)%3===2))) { secondaryStatus = "slowTicks"; secondaryDuration = special?(phase === 3 ? 5 : phase === 2 ? 4 : 3):1; }
+  if (trait === "poison" && !special && (monster.attackCount||0)%4===3) { secondaryStatus="poisonTicks"; secondaryDuration=2; }
+  monster.attackCount=(monster.attackCount||0)+1;
   const damage = Math.max(1, Math.round(((monster.attack || 5) - (hunter.defense + (modifiers.defense || 0)) * 0.16) * guard * shield * multiplier));
+  const selfHeal=special&&trait==="drain"?Math.max(1,Math.round(damage*.18)):0;
+  if(selfHeal)monster.hp=Math.min(monster.maxHp,monster.hp+selfHeal);
   const attackName = trait==="poison"?"腐毒":trait==="curse"?"詛咒":trait==="drain"?"汲取":trait==="berserk"?"狂暴":trait==="frost"?"冰封":"強力";
   const phaseLabel = phase === 3 ? "終焉第三階段・" : phase === 2 ? "狂暴第二階段・" : "";
   const log = special ? `${monster.type} ${phaseLabel}發動${attackName}攻擊！` : phase > 1 ? `${monster.type} 的${phaseLabel}力量壓制了隊伍！` : "";
-  return { damage, status, duration, secondaryStatus, secondaryDuration, phase, special, log };
+  return { damage, status, duration, secondaryStatus, secondaryDuration, phase, special, selfHeal, log };
 }
 export function tickCombatStatuses(hunter) {
   if (!hunter) return;

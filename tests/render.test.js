@@ -164,7 +164,7 @@ test("elite monsters telegraph special attacks with trait-colored 3D warning rin
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/function spawnMonsterTelegraph\(monster\)/);
  for(const trait of ["poison","frost","curse"])assert.ok(source.includes('monster.trait==="'+trait+'"'),"missing "+trait+" telegraph color");
- assert.match(source,/item\.elite&&attackCooldown>0&&u\.lastAttackCooldown===0/);
+ assert.match(source,/\(item\.elite\|\|item\.boss\)&&attackCooldown>0&&u\.lastAttackCooldown===0/);
  assert.match(source,/combatEffects\.push\(\{kind:"telegraph"/);
 });
 test("skill and telegraph visual resources are disposed when their effects expire",()=>{
@@ -519,4 +519,10 @@ test("learned class skill trees add visible rank-scaled 3D combat embellishments
  assert.match(source,/const treeRank=Math\.min\(3,\(hunter\.treeSkills\|\|\[\]\)\.length\)/);
  assert.match(source,/treeRank>=2/);
  assert.match(source,/empowered=new THREE\.Mesh\(new THREE\.TorusGeometry/);
+});
+
+test("monster 3D attack animation is driven by simulation attack ticks and species anatomy",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/item\.lastAttackTick!==u\.lastAttackTick/);
+ for(const kind of ["wolf","golem","dragon","wraith","slime"])assert.ok(source.includes(`u.kind==="${kind}"`),"missing "+kind+" attack animation");
 });

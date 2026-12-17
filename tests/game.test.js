@@ -335,7 +335,7 @@ test("old saves receive production and shop stock ledgers without resetting play
  assert.equal(s.shopStock.ironSword,0);assert.equal(s.productionLedger.itemsMade,0);
 });
 
-import {CLASS_COMBAT,resolveHunterAttack,resolveMonsterAttack,tickCombatStatuses,rollLootRarity} from "../src/combat.js";
+import {CLASS_COMBAT,resolveHunterAttack,resolveMonsterAttack,tickCombatStatuses,rollLootRarity,getMonsterCombatProfile} from "../src/combat.js";
 test("five classes have unique combat passives and ranger critical cadence",()=>{const s=createInitialState(),h=s.hunters.find(x=>x.classId==="ranger"),m={id:"m",hp:500,armor:0};const hits=[];for(let i=0;i<4;i++)hits.push(resolveHunterAttack(h,m,s).damage);assert.ok(hits[3]>hits[0]);assert.equal(h.combatCounters.crits,1);assert.equal(Object.keys(CLASS_COMBAT).length,5);});
 test("berserker rage, paladin shield and dark knight life steal activate",()=>{const s=createInitialState(),m={id:"m",hp:500,armor:0};const b=s.hunters.find(h=>h.classId==="berserker");b.hp=1;assert.ok(resolveHunterAttack(b,m,s).damage>b.attack);const p=s.hunters.find(h=>h.classId==="paladin");for(let i=0;i<5;i++)resolveHunterAttack(p,m,s);assert.ok(p.shieldTicks>0);const d=s.hunters[0];d.classId="darkknight";assert.ok(resolveHunterAttack(d,m,s).heal>0);});
 test("wizard arcane chain damages another living monster",()=>{const s=createInitialState(),w=s.hunters.find(h=>h.classId==="wizard"),m={id:"a",hp:500,armor:0},other={id:"b",hp:500,alive:true};s.monsters=[m,other];for(let i=0;i<5;i++)resolveHunterAttack(w,m,s);assert.ok(other.hp<500);});
@@ -641,9 +641,9 @@ test("one monster can retaliate only once per simulation tick against a focus-fi
 test("boss attack cadence accelerates across its second and third phases",()=>{
  const s=createInitialState(),h=s.hunters[0],m={id:"phase-boss",type:"測試首領",hp:100,maxHp:100,attack:20,armor:0,trait:"berserk",alive:true,boss:true,elite:true,x:h.x,y:h.y,attackCooldown:0,nextSpecialAtTick:999};
  s.hunters=[h];h.cooldown=999;h.x=m.x;h.y=m.y;s.monsters=[m];s.tick=7;simulateTick(s);
- assert.equal(m.lastAttackTick,8);assert.equal(m.nextAttackAtTick,16);
+ assert.equal(m.lastAttackTick,8);assert.equal(m.nextAttackAtTick,14);
  m.hp=60;m.nextAttackAtTick=s.tick+1;simulateTick(s);
- assert.equal(m.nextAttackAtTick,s.tick+6);
+ assert.equal(m.nextAttackAtTick,s.tick+5);
  m.hp=20;m.nextAttackAtTick=s.tick+1;simulateTick(s);
  assert.equal(m.nextAttackAtTick,s.tick+4);
 });
@@ -702,4 +702,21 @@ test("ranged hunters approach to a preferred standoff point rather than standing
  const p=getHunterEngagementPoint(h,m);
  assert.ok(p.x<100);
  assert.ok(Math.hypot(p.x-m.x,p.y-m.y)>40);
+});
+
+test("monster archetypes have distinct attack cadence and boss phase pressure",()=>{
+ assert.ok(getMonsterCombatProfile({trait:"berserk"}).interval<getMonsterCombatProfile({trait:"armored"}).interval);
+ assert.ok(getMonsterCombatProfile({trait:"frost"}).interval>getMonsterCombatProfile({trait:"poison"}).interval);
+ assert.equal(getMonsterCombatProfile({trait:"armored",boss:true}).interval,10);
+});
+test("frost and poison monsters apply signature effects on deterministic attack cycles",()=>{
+ const frost={trait:"frost",hp:100,maxHp:100,attack:10,attackCount:2};
+ const poison={trait:"poison",hp:100,maxHp:100,attack:10,attackCount:3},h={classId:"berserker",defense:0};
+ assert.equal(resolveMonsterAttack(frost,h,{tick:1}).secondaryStatus,"slowTicks");
+ assert.equal(resolveMonsterAttack(poison,h,{tick:1}).secondaryStatus,"poisonTicks");
+});
+test("drain monster elites recover health from special attacks",()=>{
+ const m={trait:"drain",elite:true,hp:40,maxHp:100,attack:20,nextSpecialAtTick:0},h={classId:"berserker",defense:0};
+ const result=resolveMonsterAttack(m,h,{tick:1});
+ assert.ok(result.special);assert.ok(result.selfHeal>0);assert.ok(m.hp>40);
 });
