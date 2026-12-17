@@ -261,3 +261,35 @@ test("hunter sell and donate commands are processed by the simulation instead of
  assert.equal(setHunterCommand(s,h.id,"donate").ok,true);const gold=s.gold;simulateTick(s);
  assert.ok(s.gold>gold);assert.equal(h.command,"auto");
 });
+
+import { canHunterUseService, processHunterService, restockVillageSupplies } from "../src/systems.js";
+import { assignBounty as assignBountyAgain, enhanceHunterGear as enhanceGearAgain, reincarnateHunter as reincarnateAgain, learnHunterTrait as learnTraitAgain } from "../src/game.js";
+test("hunter service visits charge the correct village resources and restore needs in one transaction",()=>{
+ const s=createInitialState(),h=s.hunters[0];s.buildings.restaurant.level=1;s.food=2;s.gold=20;h.hunger=10;
+ assert.equal(canHunterUseService(s,h,"用餐"),true);
+ const result=processHunterService(s,h,"用餐");
+ assert.equal(result.ok,true);assert.equal(s.food,1);assert.equal(s.gold,17);assert.equal(h.hunger,58);assert.equal(h.serviceCooldown,100);
+});
+test("service access is denied when facility stock or hunter funds are insufficient",()=>{
+ const s=createInitialState(),h=s.hunters[0];s.food=0;h.hunger=1;
+ assert.equal(canHunterUseService(s,h,"用餐"),false);
+ s.food=1;s.gold=0;assert.equal(canHunterUseService(s,h,"用餐"),false);
+});
+test("automatic supply procurement buys food and potions only when their matching shops exist",()=>{
+ const s=createInitialState();s.gold=100;s.food=0;s.potions=0;s.buildings.restaurant.level=0;s.buildings.potionShop.level=0;
+ restockVillageSupplies(s);assert.equal(s.food,0);assert.equal(s.potions,0);
+ s.buildings.restaurant.level=1;s.buildings.potionShop.level=1;
+ restockVillageSupplies(s);assert.ok(s.food>0);assert.equal(s.potions,3);assert.ok(s.supplyLedger.goldSpent>0);
+});
+test("hunter service simulation performs a paid meal and then resumes autonomous behavior",()=>{
+ const s=createInitialState(),h=s.hunters[0];s.buildings.restaurant.level=1;s.food=10;s.gold=50;h.hunger=10;h.x=9*40;h.y=3*40;
+ for(let i=0;i<2;i++)simulateTick(s);
+ assert.ok(h.hunger>10);assert.equal(s.food,9);assert.ok(h.serviceCooldown>0);
+});
+test("bounty, gear enhancement, reincarnation and trait actions remain callable",()=>{
+ const s=createInitialState(),h=s.hunters[0];s.buildings.bounty.level=1;s.buildings.forge.level=1;s.buildings.academy.level=1;
+ assert.equal(assignBountyAgain(s,h.id).ok,true);
+ assert.equal(enhanceGearAgain(s,h.id).ok,true);
+ h.level=100;assert.equal(reincarnateAgain(s,h.id).ok,true);
+ assert.equal(learnTraitAgain(s,h.id,"power").ok,true);
+});

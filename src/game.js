@@ -1,5 +1,5 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
@@ -86,7 +86,7 @@ export function createInitialState() {
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
-    selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
+    selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", expeditionParty: [], supplyLedger:{foodBought:0,potionsBought:0,goldSpent:0}, logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
     ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now(), offlineReport: null
   };
 }
@@ -100,7 +100,7 @@ export function getHunterNeeds(hunter, state = null) {
   ];
   for (const [needed, label, building] of services) {
     if (!needed) continue;
-    if (!state || (state.buildings?.[building]?.level > 0 && (label !== "用餐" || state.food > 0))) return label;
+    if (!state || canHunterUseService(state,hunter,label)) return label;
   }
   return "狩獵";
 }
@@ -277,6 +277,8 @@ export function loadState(storage = globalThis.localStorage) {
     parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
     ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
+    parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
+    parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
     for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };
@@ -341,6 +343,7 @@ export function simulateTick(state) {
 
   for (const hunter of state.hunters) {
     if (isHunterOnExpedition(state, hunter.id)) continue;
+    hunter.serviceCooldown = Math.max(0, (hunter.serviceCooldown || 0) - 1);
     hunter.cooldown = Math.max(0, hunter.cooldown - 1);
     const hunterSkills = getSkillModifiers(hunter);
     hunter.energy = Math.max(0, hunter.energy - 0.045 * (1 - hunterSkills.energy));
@@ -353,13 +356,9 @@ export function simulateTick(state) {
     const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
       hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
+      if (hunter.serviceCooldown > 0) continue;
       const arrived = moveHunterToService(hunter, state, need);
-      if (arrived) {
-        if (need === "治療" && state.buildings.infirmary.level) hunter.hp = Math.min(hunter.maxHp, hunter.hp + 1.1);
-        if (need === "用餐" && state.buildings.restaurant.level && state.food > 0) { hunter.hunger = Math.min(100, hunter.hunger + 1.8); if (state.tick % 24 === 0) state.food--; }
-        if (need === "休息" && state.buildings.inn.level) hunter.energy = Math.min(100, hunter.energy + 1.4);
-        if (need === "放鬆" && state.buildings.tavern.level) hunter.mood = Math.min(100, hunter.mood + 1.2);
-      }
+      if (arrived) processHunterService(state, hunter, need);
       continue;
     }
 
