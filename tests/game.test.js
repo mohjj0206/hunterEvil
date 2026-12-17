@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters } from "../src/game.js";
+import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -262,7 +262,7 @@ test("hunter sell and donate commands are processed by the simulation instead of
  assert.ok(s.gold>gold);assert.equal(h.command,"auto");
 });
 
-import { canHunterUseService, processHunterService, restockVillageSupplies } from "../src/systems.js";
+import { canHunterUseService, processHunterService, restockVillageSupplies, processHunterDeposit, getVillageStorageCapacity, getVillageStorageUsed, setHunterCommand } from "../src/systems.js";
 import { assignBounty as assignBountyAgain, enhanceHunterGear as enhanceGearAgain, reincarnateHunter as reincarnateAgain, learnHunterTrait as learnTraitAgain } from "../src/game.js";
 test("hunter service visits charge the correct village resources and restore needs in one transaction",()=>{
  const s=createInitialState(),h=s.hunters[0];s.buildings.restaurant.level=1;s.food=2;s.gold=20;h.hunger=10;
@@ -459,3 +459,9 @@ test("ancient and abyss equipment require their rare regional materials",()=>{
  assert.equal(craftGear(s,"abyssEdge").ok,true);
  assert.equal(s.ancientRelic,8);assert.equal(s.demonSigil,7);
 });
+
+
+test("simulation speed is clamped to supported 1x through 5x values and defaults safely",()=>{const s=createInitialState();assert.deepEqual(SIMULATION_SPEEDS,[1,2,3,4,5]);assert.equal(s.simulationSpeed,1);assert.equal(setSimulationSpeed(s,5),5);assert.equal(setSimulationSpeed(s,9),1);});
+test("warehouse stores hunting bag materials as crafting resources without converting them to gold",()=>{const s=createInitialState(),h=s.hunters[0];s.buildings.warehouse.level=1;h.bag={wood:4,ancientRelic:2,demonSigil:1};const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"store").ok,true);const r=processHunterDeposit(s,h);assert.equal(r.ok,true);assert.equal(s.wood,46);assert.equal(s.ancientRelic,2);assert.equal(s.demonSigil,1);assert.equal(s.gold,gold);assert.deepEqual(h.bag,{});assert.equal(h.command,"auto");assert.equal(getVillageStorageUsed(s),76);assert.equal(getVillageStorageCapacity(s),120);});
+test("warehouse capacity leaves overflow in hunter bag and can be expanded by upgrading",()=>{const s=createInitialState(),h=s.hunters[0];s.buildings.warehouse.level=1;s.wood=118;s.stone=0;s.iron=0;h.bag={wood:5,ancientRelic:3};const r=processHunterDeposit(s,h);assert.equal(r.ok,true);assert.equal(s.wood,120);assert.equal(h.bag.wood,3);assert.equal(h.bag.ancientRelic,3);assert.equal(h.command,"auto");s.buildings.warehouse.level=2;assert.equal(getVillageStorageCapacity(s),240);const next=processHunterDeposit(s,h);assert.equal(next.ok,true);assert.deepEqual(h.bag,{});});
+test("legacy saves without simulation speed and warehouse building migrate with safe defaults",()=>{const s=createInitialState();delete s.simulationSpeed;delete s.buildings.warehouse;const store={getItem(){return JSON.stringify(s);}};const loaded=loadState(store);assert.equal(loaded.simulationSpeed,1);assert.equal(loaded.buildings.warehouse.level,0);});
