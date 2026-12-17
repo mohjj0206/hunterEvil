@@ -1,4 +1,4 @@
-export function ensureHunterProgression(state){state.inventory ||= {};for(const h of state.hunters||[]){h.equipment ||= {weapon:null,armor:null,accessory:null};h.skillPoints ||= 0;h.skills ||= [];h.traits ||= [];h.traitPoints ||= 0;h.command ||= "auto";h.gearLevel ??= h.gear||0;}}
+export function ensureHunterProgression(state){state.inventory ||= {};for(const h of state.hunters||[]){h.equipment ||= {weapon:null,armor:null,accessory:null};h.skillPoints ||= 0;h.skills ||= [];h.traits ||= [];h.traitPoints ||= 0;h.command ||= "auto";h.gearLevel ??= h.gear||0;h.bag ||= {};h.bagCapacity ||= 18;h.combatHits ||= 0;}}
 const SKILLS={rage:{name:"狂怒",classId:"berserker",attack:.18},precision:{name:"精準射擊",classId:"ranger",attack:.16},bulwark:{name:"神聖壁壘",classId:"paladin",defense:.2},arcane:{name:"奧術專精",classId:"wizard",attack:.2},drain:{name:"暗影汲取",classId:"darkknight",attack:.14,energy:.05}};
 export function getSkillModifiers(h){const m={attack:0,defense:0,loot:0,energy:0};for(const id of h.skills||[]){const s=SKILLS[id];if(s){m.attack+=s.attack||0;m.defense+=s.defense||0;m.loot+=s.loot||0;m.energy+=s.energy||0;}}return m;}
 export const GEAR_RECIPES={ironSword:{name:"精鋼長劍",slot:"weapon",cost:{gold:180,iron:3},attack:8},hunterBow:{name:"獵魔長弓",slot:"weapon",cost:{gold:220,wood:4,leather:2},attack:10},guardianArmor:{name:"守護者鎧甲",slot:"armor",cost:{gold:200,iron:3},defense:8},lifeCharm:{name:"生命護符",slot:"accessory",cost:{gold:240,essence:3},hp:20}};
@@ -110,4 +110,28 @@ export function processHunterShopping(state,hunter){
   if(bought.length)state.logs?.unshift(`${hunter.name} 自行採購：${bought.map(id=>SHOP_CATALOG[id].name).join("、")}。`);
   if(state.logs)state.logs=state.logs.slice(0,7);
   return {bought};
+}
+
+
+export const HUNTER_SELL_PRICES={wood:2,stone:3,iron:6,leather:5,essence:12,herbs:4,refinedIron:15,processedGoods:10,monsterCores:22,rareEssence:48,ancientRelic:85,demonSigil:120};
+export function getHunterBagWeight(hunter){return Object.values(hunter?.bag||{}).reduce((sum,n)=>sum+Math.max(0,Number(n)||0),0);}
+export function collectHunterLoot(hunter,item,amount=1){
+  hunter.bag ||= {};hunter.bagCapacity ||= 18;
+  const current=getHunterBagWeight(hunter),space=Math.max(0,hunter.bagCapacity-current);
+  const accepted=Math.min(Math.max(0,Math.floor(amount)),space);
+  if(accepted>0)hunter.bag[item]=(hunter.bag[item]||0)+accepted;
+  return {accepted,rejected:Math.max(0,Math.floor(amount)-accepted),weight:getHunterBagWeight(hunter)};
+}
+export function processHunterTrade(state,hunter){
+  if(!state.buildings?.exchange?.level)return {ok:false,reason:"請先建造交易所。",gold:0,items:0};
+  const bag=hunter.bag||{};let gold=0,items=0;
+  for(const [item,amount] of Object.entries(bag)){
+    const price=HUNTER_SELL_PRICES[item]||1;
+    gold+=price*Math.max(0,Math.floor(amount));items+=Math.max(0,Math.floor(amount));
+  }
+  if(items===0)return {ok:false,reason:"背包沒有可出售的狩獵材料。",gold:0,items:0};
+  const hunterShare=Math.floor(gold*.1),villageShare=gold-hunterShare;
+  state.gold+=villageShare;hunter.goldEarned=(hunter.goldEarned||0)+hunterShare;
+  hunter.bag={};hunter.command="auto";hunter.target=null;hunter.action="trade";
+  return {ok:true,gold,items,hunterShare,villageShare,message:`${hunter.name} 在交易所出售 ${items} 件素材，村莊獲得 ${villageShare} 金幣。`};
 }
