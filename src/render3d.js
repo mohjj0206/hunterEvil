@@ -699,6 +699,10 @@ function syncGroup(map,items,make,key,place,kind){
  g.position.y=Math.sin(t*1.7)*(u.kind==="wraith"?.72:.3);u.aura.rotation.z=t*.12;
  u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin(t*1.8+j*Math.PI)*.3);
  const strike=elapsed>=0&&elapsed<.28?Math.sin(elapsed/.28*Math.PI):0;
+ if(item.behaviorState==="pursue")g.rotation.z=-.055;
+ else if(item.behaviorState==="retreat")g.rotation.z=.045;
+ else if(item.behaviorState==="stalk"||item.behaviorState==="kite")g.rotation.z=Math.sin(t*2.1)*.025;
+ else g.rotation.z=Math.sin(t*.7+u.phase)*.012;
  if(u.kind==="wolf"){g.rotation.x=-strike*.18;if(u.tail)u.tail.rotation.x=Math.sin(t*2.3)*.28+strike*.22;}
  else if(u.kind==="golem"){g.rotation.x=strike*.22;g.position.y+=strike*.12;}
  else if(u.kind==="dragon"){u.wings?.forEach((wing,j)=>wing.rotation.z+=(j===0?-1:1)*strike*.42);}
