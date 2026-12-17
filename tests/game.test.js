@@ -276,15 +276,15 @@ test("service access is denied when facility stock or hunter funds are insuffici
  s.food=1;s.gold=0;assert.equal(canHunterUseService(s,h,"用餐"),false);
 });
 test("automatic supply procurement buys food and potions only when their matching shops exist",()=>{
- const s=createInitialState();s.gold=100;s.food=0;s.potions=0;
+ const s=createInitialState();s.gold=100;s.food=0;s.potions=0;s.buildings.restaurant.level=0;s.buildings.potionShop.level=0;
  restockVillageSupplies(s);assert.equal(s.food,0);assert.equal(s.potions,0);
  s.buildings.restaurant.level=1;s.buildings.potionShop.level=1;
  restockVillageSupplies(s);assert.ok(s.food>0);assert.equal(s.potions,3);assert.ok(s.supplyLedger.goldSpent>0);
 });
 test("hunter service simulation performs a paid meal and then resumes autonomous behavior",()=>{
  const s=createInitialState(),h=s.hunters[0];s.buildings.restaurant.level=1;s.food=10;s.gold=50;h.hunger=10;h.x=9*40;h.y=3*40;
- for(let i=0;i<220;i++)simulateTick(s);
- assert.ok(h.hunger>10);assert.ok(s.food<10);assert.ok(h.serviceCooldown>=0);
+ for(let i=0;i<2;i++)simulateTick(s);
+ assert.ok(h.hunger>10);assert.equal(s.food,9);assert.ok(h.serviceCooldown>0);
 });
 test("bounty, gear enhancement, reincarnation and trait actions remain callable",()=>{
  const s=createInitialState(),h=s.hunters[0];s.buildings.bounty.level=1;s.buildings.forge.level=1;s.buildings.academy.level=1;
