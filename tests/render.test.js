@@ -477,9 +477,9 @@ test("boss attack telegraphs have a larger arena-wide danger ring and longer war
  const telegraph=source.slice(start,end);
  assert.ok(start>=0&&end>start,"monster telegraph factory must exist");
  assert.match(telegraph,/const boss=!!monster\.boss/);
- assert.match(telegraph,/const radius=boss\?5\.25:2\.1/);
- assert.match(telegraph,/const marks=boss\?16:8/);
- assert.match(telegraph,/life:boss\?1\.15:\.72/);
+ assert.match(telegraph,/const radius=boss\?\(phase===3\?6\.35:phase===2\?5\.75:5\.25\):2\.1/);
+ assert.match(telegraph,/const marks=boss\?\(phase===3\?24:phase===2\?20:16\):8/);
+ assert.match(telegraph,/life:boss\?\(phase===3\?1\.45:1\.2\):\.72/);
  assert.match(telegraph,/const spokes=new THREE\.Group\(\)/);
 });
 
@@ -498,8 +498,8 @@ test("boss second phase is supported by live simulation and has a distinct comba
  const combat=readFileSync(new URL("../src/combat.js",import.meta.url),"utf8");
  assert.match(game,/updateMonsterPhase\(state,\s*target\)/);
  assert.match(game,/狂暴第二階段/);
- assert.match(combat,/phaseTwo\s*\?\s*1\.3\s*:\s*1/);
- assert.match(combat,/phaseTwo\s*\?\s*4\s*:\s*3/);
+ assert.match(combat,/phaseMultiplier = phase === 3 \? 1\.65 : phase === 2 \? 1\.3 : 1/);
+ assert.match(combat,/phase === 3 \? 5 : phase === 2 \? 4 : 3/);
 });
 
 
