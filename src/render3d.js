@@ -31,6 +31,8 @@ let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zone
 let hudLayer=null,hudNodes=new Map(),previousHp=new Map();
 const combatEffects=[];
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
+let sunLight=null,hemiLight=null;
+const biomeAtmospheres=[];
 const mat=(color,roughness=.82,metalness=0,emissive=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,...(emissive?{emissive,emissiveIntensity:.42}:{})});
 const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
 const add=(g,o,x=0,y=0,z=0)=>{o.position.set(x,y,z);g.add(o);return o;};
@@ -174,12 +176,24 @@ function createZoneScene(zoneKey){
  if(z.kind==="swamp"){for(let i=0;i<16;i++){const a=i*2.4,r=25+(i%4)*9;const stump=shadow(add(g,new THREE.CylinderGeometry(.5,1.3,7,6),Math.cos(a)*r,3.5,Math.sin(a)*r));stump.material=mat("#40352e");const pool=add(g,new THREE.CircleGeometry(4+(i%3),16),Math.cos(a)*r, .12,Math.sin(a)*r);pool.rotation.x=-Math.PI/2;pool.material=mat("#367f68",.25,0,"#145f4a");}}
  if(z.kind==="frozen"){for(let i=0;i<20;i++){const a=i*2.4,r=25+(i%4)*10;const ice=shadow(add(g,new THREE.ConeGeometry(2.2+(i%3),9+(i%4)*2,6),Math.cos(a)*r,5,Math.sin(a)*r));ice.material=mat("#a8dce8",.2,.15,"#5caac3");}}
  if(z.kind==="abyss"||z.kind==="demon"){for(let i=0;i<14;i++){const a=i*2.4,r=27+(i%4)*10;const spire=shadow(add(g,new THREE.ConeGeometry(2.3,10+(i%4)*3,5),Math.cos(a)*r,5,Math.sin(a)*r));spire.material=mat("#3d294d",.4,.2,z.accent);const crystal=add(g,new THREE.OctahedronGeometry(1.2,1),Math.cos(a)*r,11,Math.sin(a)*r);crystal.material=mat(z.accent,.18,.1,z.accent);}}
+ if(z.kind==="forest"){for(let i=0;i<13;i++){const a=i*2.4,r=18+(i%4)*8;const stem=shadow(add(g,new THREE.CylinderGeometry(.18,.24,1.4,7),Math.cos(a)*r,.7,Math.sin(a)*r));stem.material=mat("#e5d4a3");const cap=shadow(add(g,new THREE.SphereGeometry(.85+(i%3)*.2,9,7),Math.cos(a)*r,1.5,Math.sin(a)*r));cap.material=mat(i%2?"#bd5369":"#d28b59",.42,0,"#9a344c");}}
+ if(z.kind==="ash"){for(let i=0;i<12;i++){const a=i*2.4,r=22+(i%4)*9;const bone=shadow(add(g,new THREE.CylinderGeometry(.22,.36,5+(i%3),6),Math.cos(a)*r,2.5,Math.sin(a)*r));bone.material=mat("#b9a58a");bone.rotation.z=Math.sin(a)*.45;}}
+ if(z.kind==="ruins"){for(let i=0;i<5;i++){const a=i*1.26,r=34;const obelisk=shadow(add(g,new THREE.BoxGeometry(2.2,15,2.2),Math.cos(a)*r,7.5,Math.sin(a)*r));obelisk.material=mat("#9c927c");const rune=add(g,new THREE.OctahedronGeometry(1.05,1),Math.cos(a)*r,15.8,Math.sin(a)*r);rune.material=mat(z.accent,.2,.25,z.accent);}}
+ if(z.kind==="demon"){for(let i=0;i<8;i++){const a=i*.78,r=18+i%3*9;const crack=add(g,new THREE.BoxGeometry(1.1,.12,16),Math.cos(a)*r,.16,Math.sin(a)*r);crack.rotation.y=a;crack.material=mat("#ff623f",.22,0,"#ed321f");}}
+ if(z.kind==="frozen"){for(let i=0;i<12;i++){const a=i*2.1,r=18+(i%4)*8;const shard=shadow(add(g,new THREE.OctahedronGeometry(2.4+(i%3)*.5,1),Math.cos(a)*r,2.8,Math.sin(a)*r));shard.scale.y=2.3;shard.material=mat("#b9f1ff",.14,.28,"#64c9e8");}}
+ if(z.kind==="swamp"){for(let i=0;i<18;i++){const a=i*2.4,r=16+(i%5)*8;for(let j=0;j<3;j++){const reed=shadow(add(g,new THREE.CylinderGeometry(.07,.12,3.8+j*.45,5),Math.cos(a)*r+j*.45,1.9,Math.sin(a)*r));reed.material=mat("#7d9251");reed.rotation.z=(j-1)*.2;}}}
+ if(z.kind==="dragon"){for(let i=0;i<5;i++){const a=i*1.15,r=18+i%2*9;const rib=shadow(add(g,new THREE.TorusGeometry(7,.65,7,18,Math.PI),Math.cos(a)*r,4,Math.sin(a)*r));rib.material=mat("#b7a18a");rib.rotation.x=Math.PI/2;rib.rotation.z=a;const fang=shadow(add(g,new THREE.ConeGeometry(.8,4.5,6),Math.cos(a)*r,2.2,Math.sin(a)*r));fang.material=mat("#d2c2a6");}}
+ const count=z.kind==="frozen"?120:z.kind==="ash"?95:72,positions=new Float32Array(count*3),velocities=new Float32Array(count*3);
+ for(let i=0;i<count;i++){const seed=i+zoneKey.length*17;positions[i*3]=Math.sin(seed*12.989)*62;positions[i*3+1]=2+Math.abs(Math.sin(seed*7.31))*34;positions[i*3+2]=Math.cos(seed*9.173)*62;velocities[i*3]=Math.sin(seed*2.17)*.035;velocities[i*3+1]=z.kind==="frozen"?-.045:.025+Math.abs(Math.sin(seed))*.035;velocities[i*3+2]=Math.cos(seed*3.71)*.035;}
+ const particleGeo=new THREE.BufferGeometry();particleGeo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+ const particleMat=new THREE.PointsMaterial({color:z.accent,size:z.kind==="frozen"?1.25:1.05,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending});
+ const particles=new THREE.Points(particleGeo,particleMat);g.add(particles);biomeAtmospheres.push({particles,velocities,kind:z.kind,count});
  scene.add(g);
 }
 function createWorld(){
  scene=new THREE.Scene();scene.background=new THREE.Color("#17231f");scene.fog=new THREE.FogExp2("#17231f",.00165);
- const hemi=new THREE.HemisphereLight("#c6d8ed","#45392d",1.25);scene.add(hemi);
- const sun=new THREE.DirectionalLight("#ffe1b0",2.4);sun.position.set(-110,180,100);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-320;sun.shadow.camera.right=320;sun.shadow.camera.top=320;sun.shadow.camera.bottom=-320;scene.add(sun);
+ const hemi=new THREE.HemisphereLight("#c6d8ed","#45392d",1.25);hemiLight=hemi;scene.add(hemi);
+ const sun=new THREE.DirectionalLight("#ffe1b0",2.4);sunLight=sun;sun.position.set(-110,180,100);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-320;sun.shadow.camera.right=320;sun.shadow.camera.top=320;sun.shadow.camera.bottom=-320;scene.add(sun);
  const fill=new THREE.DirectionalLight("#9dbbda",.55);fill.position.set(100,65,-130);scene.add(fill);
  const ground=shadow(add(scene,new THREE.PlaneGeometry(680,680),0,-.15,0));ground.rotation.x=-Math.PI/2;ground.material=mat("#354b36");
  const plaza=shadow(add(scene,new THREE.CylinderGeometry(82,86,1.2,64),0,.45,0));plaza.material=mat("#777267");
