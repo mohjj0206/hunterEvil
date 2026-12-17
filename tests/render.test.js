@@ -285,9 +285,9 @@ test("bosses enter a visible enraged second phase at 65 percent health",()=>{
 test("village includes animated residents and market stalls instead of an empty static plaza",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/function makeVillageActor\(/);
- assert.match(source,/function updateVillageActors\(t\)/);
+ assert.match(source,/function updateVillageActors\(t(?:,state=lastState)?\)/);
  assert.match(source,/makeMarketStall\(scene/);
- assert.match(source,/updateVillageActors\(t\)/);
+ assert.match(source,/updateVillageActors\(t(?:,lastState)?\)/);
  assert.match(source,/role==="smith"/);
 });
 test("monster families have distinct procedural anatomy beyond shared base meshes",()=>{
@@ -349,4 +349,25 @@ test("building landmark props are attached to each building root and inherit upg
  assert.match(source,/const addProp=\(geo,x,y,z,material,rotationY=0\)=>\{const mesh=shadow\(add\(root,geo,x,y,z\)\)/);
  assert.match(source,/const tier=Math\.min\(5,lv\)/);
  assert.match(source,/root\.userData=\{id,level:lv,tier/);
+});
+
+test("all gameplay building IDs have named 3D styles and readable sign labels",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const id of ["hall","exchange","bounty","restaurant","tavern","inn","infirmary","training","academy","forge","weaponShop","armorShop","accessoryShop","potionShop","refinery","processing","alchemist","bank","courage","fountain","library","warehouse"]){
+  assert.ok(source.includes(id+":[\""),"missing style for "+id);
+  assert.ok(source.includes(id+':"'),"missing sign label for "+id);
+ }
+ assert.match(source,/new THREE\.CanvasTexture\(signCanvas\)/);
+ assert.match(source,/new THREE\.PlaneGeometry\(2\.55,\.72\)/);
+});
+test("village residents follow schedules to real built facilities rather than wandering around a fixed home",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/guard:\["bounty","hall"\]/);
+ assert.match(source,/merchant:\["exchange","weaponShop","armorShop","accessoryShop","potionShop"\]/);
+ assert.match(source,/smith:\["forge","refinery","processing","alchemist"\]/);
+ assert.match(source,/villager:\["restaurant","tavern","inn","infirmary","training","library","academy","warehouse"\]/);
+ assert.match(source,/state\?\.buildings\?\.\[id\]\?\.level/);
+ assert.match(source,/buildingMeshes\.has\(id\)/);
+ assert.match(source,/function updateVillageActors\(t,state=lastState\)/);
+ assert.match(source,/updateVillageActors\(t,lastState\)/);
 });
