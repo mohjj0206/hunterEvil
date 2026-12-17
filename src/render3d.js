@@ -33,6 +33,7 @@ const combatEffects=[];
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 let sunLight=null,hemiLight=null;
 const biomeAtmospheres=[];
+const villageActors=[];
 const surfaceTextures=new Map();
 function surfaceTexture(kind){
  if(surfaceTextures.has(kind))return surfaceTextures.get(kind);
@@ -123,6 +124,34 @@ function makeLantern(group,x,z,scale=1){
  const cap=shadow(add(g,new THREE.ConeGeometry(.8,.7,6),0,5.55,0));cap.material=metal;
  const light=add(g,new THREE.OctahedronGeometry(.48,1),0,4.8,0);light.material=glow;
  group.add(g);return g;
+}
+
+function makeMarketStall(group,x,z,rotation=0,accent="#a94f3e"){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotation;
+ const wood=mat("#765039"),cloth=mat(accent,.82),trim=mat("#d7b878",.55);
+ const counter=shadow(add(g,new THREE.BoxGeometry(6,2.2,3),0,1.25,0));counter.material=wood;
+ for(const px of [-2.55,2.55]){const post=shadow(add(g,new THREE.BoxGeometry(.24,5.3,.24),px,3.1,-1.1));post.material=wood;}
+ const canopy=shadow(add(g,new THREE.BoxGeometry(7,.28,4.2),0,5.55,-.8));canopy.material=cloth;
+ for(let i=0;i<7;i++){const valance=add(g,new THREE.BoxGeometry(1,.7,.12),-3+i,5.08,1.22);valance.material=cloth;}
+ const sign=shadow(add(g,new THREE.BoxGeometry(2.8,.85,.2),0,4.5,1.35));sign.material=trim;
+ for(let i=0;i<4;i++){const crate=shadow(add(g,new THREE.BoxGeometry(.85,.8,.85),-1.8+(i%2)*1.1,2.7+(i>1?.65:0),.25));crate.material=mat(i%2?"#8b613d":"#a0784b");}
+ group.add(g);return g;
+}
+function makeVillageActor(x,z,role="villager",index=0){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const palette={guard:["#536b82","#39475a","#d0ad74"],merchant:["#9b6048","#513b37","#e3bf7a"],smith:["#725b48","#3d3530","#d58a4e"],villager:["#71865a","#4d5940","#c99b6b"]}[role]||["#71865a","#4d5940","#c99b6b"];
+ const cloth=mat(palette[0]),dark=mat(palette[1]),skin=mat("#d8ae87"),metal=mat(palette[2],.4,.45);
+ const torso=shadow(add(g,new THREE.CapsuleGeometry(.62,.9,4,8),0,2.25,0));torso.material=cloth;
+ const belt=add(g,new THREE.TorusGeometry(.58,.09,5,16),0,1.95,0);belt.material=metal;
+ const head=shadow(add(g,new THREE.SphereGeometry(.48,12,10),0,3.45,.03));head.material=skin;
+ const hair=shadow(add(g,new THREE.SphereGeometry(.5,10,7,0,Math.PI*2,0,Math.PI*.55),0,3.7,-.03));hair.material=dark;
+ for(const px of [-.17,.17]){const eye=add(g,new THREE.SphereGeometry(.045,6,5),px,3.48,.45);eye.material=mat("#302820");}
+ const arms=[],legs=[];
+ for(const px of [-.78,.78]){const pivot=new THREE.Group();pivot.position.set(px,2.8,0);g.add(pivot);const arm=shadow(add(pivot,new THREE.CapsuleGeometry(.19,.9,4,7),0,-.55,0));arm.material=role==="smith"?metal:cloth;arms.push(pivot);}
+ for(const px of [-.28,.28]){const pivot=new THREE.Group();pivot.position.set(px,1.45,0);g.add(pivot);const leg=shadow(add(pivot,new THREE.CapsuleGeometry(.22,.95,4,7),0,-.48,0));leg.material=dark;legs.push(pivot);}
+ if(role==="guard"||role==="merchant"){const hat=shadow(add(g,new THREE.ConeGeometry(.58,.62,6),0,4.05,0));hat.material=role==="guard"?metal:cloth;}
+ const tool=role==="smith"?shadow(add(g,new THREE.BoxGeometry(.18,1.45,.22),.9,3.05,.1)):null;if(tool)tool.material=metal;
+ g.userData={homeX:x,homeZ:z,phase:index*1.73,speed:.42+(index%3)*.11,role,arms,legs,tool};group.add(g);villageActors.push(g);return g;
 }
 function makeBuilding(id,b,level=1){
  const root=new THREE.Group();const lv=Math.max(1,level);
@@ -280,6 +309,31 @@ function makeMonster(m,index=0){
  if(s.kind==="wolf"){for(const x of [-1,1]){const ear=shadow(add(g,new THREE.ConeGeometry(.38,.95,5),x*.52,3.35,0));ear.material=dark;}}
  if(s.kind==="wraith"){const shroud=shadow(add(g,new THREE.ConeGeometry(1.35,2.6,7),0,.8,-.25));shroud.material=dark;}
  if(s.kind==="golem"){for(const x of [-1,1]){const plate=shadow(add(g,new THREE.DodecahedronGeometry(.85,0),x*1.05,2.5,.25));plate.material=dark;}}
+
+ // Species silhouettes: recognizable anatomy and material language for every monster family.
+ if(s.kind==="wolf"){
+  const muzzle=shadow(add(g,new THREE.CapsuleGeometry(.32,.62,4,8),0,m.boss?4.2:2.42,.92));muzzle.material=dark;muzzle.rotation.x=Math.PI/2;
+  const nose=add(g,new THREE.SphereGeometry(.17,8,7),0,m.boss?4.18:2.42,1.35);nose.material=mat("#241c1b");
+  for(const x of [-.48,.48]){const fang=shadow(add(g,new THREE.ConeGeometry(.12,.42,5),x,m.boss?3.55:1.9,1.02));fang.material=mat("#e8ddc6");}
+  for(const x of [-.78,.78])for(const z of [-.65,.65]){const leg=shadow(add(g,new THREE.CapsuleGeometry(.22,.85,4,7),x,m.boss?1.25:.78,z));leg.material=bodyMat;leg.rotation.z=x*.12;}
+ }
+ if(s.kind==="slime"){
+  const membrane=add(g,new THREE.TorusGeometry(1.25,.12,7,28),0,.8,.12);membrane.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.65});
+  for(let i=0;i<5;i++){const bubble=add(g,new THREE.SphereGeometry(.12+(i%2)*.08,8,7),Math.sin(i*2.4)*.82,1.2+(i%3)*.42,.72);bubble.material=new THREE.MeshPhysicalMaterial({color:"#d8ffd0",roughness:.08,metalness:.05,transparent:true,opacity:.62});}
+ }
+ if(s.kind==="wraith"){
+  const hood=shadow(add(g,new THREE.SphereGeometry(m.boss?1.45:.82,12,10,0,Math.PI*2,0,Math.PI*.68),0,m.boss?5.05:2.95,.12));hood.material=dark;
+  const halo=add(g,new THREE.TorusGeometry(m.boss?2.35:1.3,.09,6,36),0,m.boss?5.1:3.1,-.45);halo.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.72});
+ }
+ if(s.kind==="golem"){
+  for(let i=0;i<6;i++){const shard=shadow(add(g,new THREE.DodecahedronGeometry(.36+(i%2)*.12,0),Math.sin(i*2.4)*1.1,1.3+(i%3)*.9,.88));shard.material=dark;}
+  const rune=add(g,new THREE.BoxGeometry(.16,1.05,.12),0,2.2,1.05);rune.material=mat(s.glow,.2,.1,s.glow);
+ }
+ if(s.kind==="fiend"){
+  for(let i=0;i<7;i++){const spike=shadow(add(g,new THREE.ConeGeometry(.28,.95+(i%3)*.35,5),Math.sin(i*2.4)*.8,2.7+(i%4)*.72,-.72));spike.material=dark;spike.rotation.z=Math.sin(i*2.4)*.42;}
+  const jaw=shadow(add(g,new THREE.BoxGeometry(.72,.22,.22),0,1.95,.78));jaw.material=mat("#e9b4a0");
+ }
+
  let bossCore=null,bossCrown=null,bossSpikes=[];
  if(m.boss){
   const bossMetal=mat("#241b2e",.24,.82),coreMat=mat("#f0abfc",.18,.25,"#c026d3");
@@ -348,7 +402,13 @@ function createWorld(){
  for(let i=0;i<14;i++){const a=i/14*Math.PI*2,r=82;makeFence(scene,Math.cos(a)*r,Math.sin(a)*r,12,-a,"#755238");}
  for(let i=0;i<12;i++){const a=i/12*Math.PI*2,r=88;makeLantern(scene,Math.cos(a)*r,Math.sin(a)*r,.82+(i%3)*.08);}
  for(const [x,z,rot] of [[-22,-8,0],[22,-8,Math.PI],[ -22,15,0],[22,15,Math.PI]]){const bench=new THREE.Group();bench.position.set(x,0,z);bench.rotation.y=rot;const wood=mat("#765039");const seat=shadow(add(bench,new THREE.BoxGeometry(5,.35,1.4),0,1.2,0));seat.material=wood;for(const px of [-1.8,1.8]){const leg=shadow(add(bench,new THREE.BoxGeometry(.35,1.2,.35),px,.6,0));leg.material=wood;}const back=shadow(add(bench,new THREE.BoxGeometry(5,1.5,.3),0,2,-.5));back.material=wood;scene.add(bench);}
- const stones=mat("#a49a80");for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=88;const lamp=shadow(add(scene,new THREE.CylinderGeometry(.4,.6,5,7),Math.cos(a)*r,2.5,Math.sin(a)*r));lamp.material=mat("#5b4632");const light=add(scene,new THREE.SphereGeometry(.65,8,8),Math.cos(a)*r,5.2,Math.sin(a)*r);light.material=mat("#ffd58a",.2,0,"#ffae45");}
+
+ // Living village layer: market stalls, supply crates and residents with daily routines.
+ makeMarketStall(scene,-28,-5,.18,"#a84e3d");
+ makeMarketStall(scene,29,8,Math.PI-.18,"#547b63");
+ makeMarketStall(scene,-6,34,Math.PI/2,"#8b6caa");
+ [[-34,-18,"merchant"],[34,-18,"guard"],[-20,22,"villager"],[20,24,"villager"],[4,-31,"smith"],[-4,12,"guard"],[42,1,"merchant"]].forEach(([x,z,role],i)=>makeVillageActor(x,z,role,i));
+
 }
 function setup(container){
  mount=container;
@@ -398,6 +458,7 @@ function syncGroup(map,items,make,key,place,kind){
  if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}
  u.cape.rotation.x=-.25+Math.sin(t*3.1+u.phase)*.12+(walk?.12:attack?.2:0);
  u.shoulders?.forEach((pad,j)=>pad.rotation.z=Math.sin(t*1.1+j)*.035);
+ u.aura.material.opacity=.45+u.gearTier*.07;
  const service=["heal","eat","sleep","relax","trade","store"].includes(item.action),badge=u.activityBadge;
  if(badge){badge.visible=service;badge.position.y=6.25+Math.sin(t*2.8)*.16;badge.rotation.y=Math.sin(t*1.2)*.18;for(const [name,symbol] of Object.entries(u.activitySymbols||{}))symbol.visible=name===item.action;}
  if(item.action==="heal"){u.leftArm.rotation.x=-1.05+Math.sin(t*2)*.12;u.rightArm.rotation.x=-1.05-Math.sin(t*2)*.12;u.headPivot.rotation.x=-.08;u.aura.material.opacity=.68;}
@@ -599,11 +660,23 @@ function syncState(state){
  syncGroup(monsterMeshes,state.monsters||[],(m,i)=>makeMonster(m,i),m=>m.id,(m,i)=>positionForMonster(m,i,state),"monster");
  syncUnitHud(state);
 }
+
+function updateVillageActors(t){
+ for(const actor of villageActors){const u=actor.userData,phase=t*u.speed+u.phase;
+  actor.position.x=u.homeX+Math.sin(phase)*2.1;actor.position.z=u.homeZ+Math.cos(phase*.8)*1.6;
+  actor.rotation.y=Math.sin(phase*.55)*.32;
+  const walking=Math.sin(phase*2.2);
+  u.legs.forEach((leg,i)=>leg.rotation.x=walking*(i===0?1:-1)*.24);
+  u.arms.forEach((arm,i)=>{const idle=Math.sin(phase*1.4+i)*.08;arm.rotation.x=u.role==="smith"&&i===0?-.9+Math.max(0,Math.sin(phase*4))*.85:walking*(i===0?-1:1)*.16+idle;});
+  if(u.tool)u.tool.rotation.z=-.35+Math.max(0,Math.sin(phase*4))*.55;
+ }
+}
 function animate(){
  if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();updateCombatEffects(.016);
  const daylight=(Math.sin(t*.035-Math.PI/2)+1)*.5;
  if(sunLight)sunLight.intensity=1.05+daylight*1.4;
  if(hemiLight)hemiLight.intensity=.68+daylight*.52;
+ updateVillageActors(t);
  renderer.toneMappingExposure=.92+daylight*.24;
  for(const field of biomeAtmospheres){const attr=field.particles.geometry.attributes.position,array=attr.array;for(let i=0;i<field.count;i++){const k=i*3;array[k]+=field.velocities[k];array[k+1]+=field.velocities[k+1];array[k+2]+=field.velocities[k+2];if(array[k+1]>37){array[k+1]=1;array[k]=Math.sin(i*12.989)*62;array[k+2]=Math.cos(i*9.173)*62;}if(array[k+1]<1){array[k+1]=36;array[k]=Math.sin(i*7.31)*62;array[k+2]=Math.cos(i*5.17)*62;}}attr.needsUpdate=true;}
  for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;if(u.legendRing)u.legendRing.rotation.z=-t*.48;if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}if(u.activityBadge?.visible){u.activityBadge.position.y=6.25+Math.sin(t*2.8)*.16;u.activityBadge.rotation.y=t*.42;}}
