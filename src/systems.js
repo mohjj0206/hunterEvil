@@ -76,10 +76,12 @@ export function reforgeHunterEquipment(state,hunterId,slot){
  const cost={gold:320+Math.max(0,hunter.reincarnations||0)*80,monsterCores:2,rareEssence:1};
  for(const [key,value] of Object.entries(cost))if((state[key]||0)<value)return {ok:false,reason:"重鑄需要 320 金幣、2 個魔物核心與 1 個稀有精華。"};
  for(const [key,value] of Object.entries(cost))state[key]-=value;
- const zoneBonus=Math.min(.12,(state.totalKills||0)/10000);
- const roll=Math.random()*(100+zoneBonus*100);
+ const zoneBonus=Math.min(12,(state.totalKills||0)/1000);
+ const weights=EQUIPMENT_QUALITIES.map(item=>item.id==="legendary"?item.weight+zoneBonus:item.weight);
+ const totalWeight=weights.reduce((sum,n)=>sum+n,0);
+ const roll=Math.random()*totalWeight;
  let cursor=0,quality=EQUIPMENT_QUALITIES[0];
- for(const item of EQUIPMENT_QUALITIES){cursor+=item.weight;if(roll<=cursor){quality=item;break;}}
+ for(let i=0;i<EQUIPMENT_QUALITIES.length;i++){cursor+=weights[i];if(roll<=cursor){quality=EQUIPMENT_QUALITIES[i];break;}}
  const affix=EQUIPMENT_AFFIXES[Math.floor(Math.random()*EQUIPMENT_AFFIXES.length)];
  const data={quality:quality.id,affix:affix.id,name:affix.name,...affix};
  hunter.equipmentAffixes ||= {weapon:null,armor:null,accessory:null};
