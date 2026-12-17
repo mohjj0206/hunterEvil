@@ -304,7 +304,8 @@ export function loadState(storage = globalThis.localStorage) {
     ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
-    ensureEconomyState(parsed);\n    ensureVillageResearch(parsed);
+    ensureEconomyState(parsed);
+    ensureVillageResearch(parsed);
     parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","monsterCores","rareEssence","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
@@ -356,7 +357,9 @@ export function simulateTick(state) {
     if (state.buildings.exchange.level && state.wood >= 3) { state.wood -= 3; state.gold += 9 * state.buildings.exchange.level; }
   }
   if (state.tick % 60 === 0) {
-    const production=processVillageProduction(state);\n    const training=processTrainingGround(state);\n    if(training.trained)addLog(state,`修煉場訓練 ${training.trained} 名獵人，獲得 ${training.exp} 經驗。`);
+    const production=processVillageProduction(state);
+    const training=processTrainingGround(state);
+    if(training.trained)addLog(state,`修煉場訓練 ${training.trained} 名獵人，獲得 ${training.exp} 經驗。`);
     const stocked=restockShopStock(state);
     restockVillageSupplies(state);
     if(Object.values(production).some(Boolean))addLog(state,`村莊生產完成：精煉鐵 ${production.refinedIron}、加工品 ${production.processedGoods}、藥水 ${production.potions}。`);
