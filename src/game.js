@@ -1,5 +1,5 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
@@ -86,7 +86,7 @@ export function createInitialState() {
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
-    selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
+    selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", expeditionParty: [], supplyLedger:{foodBought:0,potionsBought:0,goldSpent:0}, logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
     ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now(), offlineReport: null
   };
 }
@@ -100,7 +100,7 @@ export function getHunterNeeds(hunter, state = null) {
   ];
   for (const [needed, label, building] of services) {
     if (!needed) continue;
-    if (!state || (state.buildings?.[building]?.level > 0 && (label !== "用餐" || state.food > 0))) return label;
+    if (!state || canHunterUseService(state,hunter,label)) return label;
   }
   return "狩獵";
 }
@@ -276,7 +276,7 @@ export function loadState(storage = globalThis.localStorage) {
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
     parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
     ensureHunterProgression(parsed);
-    parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
+    parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();\n    parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};\n    parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
     for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };
