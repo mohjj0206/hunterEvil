@@ -490,7 +490,7 @@ function makeMonster(m,index=0){
  const aura=add(g,new THREE.TorusGeometry(m.boss?4.3:1.7,.06,6,40),0,.1,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:m.boss?.8:.38});
  let phaseAura=null;if(m.boss){phaseAura=add(g,new THREE.TorusGeometry(5.15,.16,7,48),0,.16,0);phaseAura.rotation.x=Math.PI/2;phaseAura.material=new THREE.MeshBasicMaterial({color:"#ff526d",transparent:true,opacity:.85});phaseAura.visible=false;}
  const targetRing=new THREE.Mesh(new THREE.RingGeometry(m.boss?4.8:m.elite?3.1:2.25,m.boss?5.05:m.elite?3.28:2.4,48),new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));targetRing.rotation.x=-Math.PI/2;targetRing.position.y=.18;targetRing.visible=false;g.add(targetRing);
- g.userData={bodyMat,limbs,aura,phaseAura,phase:0,phaseEffectPlayed:false,phaseSeed:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body,bossCore,bossCrown,bossSpikes,targetRing,lastHp:Number(m.hp)||0,hitAt:-10};g.scale.setScalar(g.userData.baseScale);return g;
+ g.userData={bodyMat,limbs,aura,phaseAura,phase:0,phaseEffectPlayed:0,lastAttackCooldown:0,phaseSeed:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body,bossCore,bossCrown,bossSpikes,targetRing,lastHp:Number(m.hp)||0,hitAt:-10};g.scale.setScalar(g.userData.baseScale);return g;
 }
 function createZoneScene(zoneKey){
  const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(z.center[0],0,z.center[1]);zoneGroups[zoneKey]=g;
@@ -680,9 +680,15 @@ function syncGroup(map,items,make,key,place,kind){
  const elapsed=now-(u.attackAt??-10),lunge=elapsed>=0&&elapsed<.28?Math.sin((elapsed/.28)*Math.PI):0;
  if(u.attackDir&&lunge>0){g.position.x=p.x+u.attackDir.x*lunge*2.8;g.position.z=p.z+u.attackDir.z*lunge*2.8;g.rotation.x=-lunge*.12;}else{g.position.x=p.x;g.position.z=p.z;g.rotation.x=0;}
  const attackCooldown=item.attackCooldown||0;
- if(item.elite&&attackCooldown===5&&u.lastAttackCooldown!==5)spawnMonsterTelegraph(item);
+ if(item.elite&&attackCooldown>0&&u.lastAttackCooldown===0)spawnMonsterTelegraph(item);
  u.lastAttackCooldown=attackCooldown;
- if(item.boss){const ratio=Math.max(0,Number(item.hp||0)/Math.max(1,Number(item.maxHp||1))),phase=ratio<=.65?2:1;if(u.phase!==phase){u.phase=phase;if(phase===2&&!u.phaseEffectPlayed){spawnBossPhaseBurst(item);u.phaseEffectPlayed=true;}}if(u.phaseAura)u.phaseAura.visible=phase===2;if(u.phaseAura)u.phaseAura.material.opacity=.58+Math.sin(t*4)*.2;if(u.aura.material?.color)u.aura.material.color.set(phase===2?"#ff526d":"#f0abfc");if(u.bossCore?.material?.emissive)u.bossCore.material.emissive.set(phase===2?"#ff3158":"#c026d3");}
+ if(item.boss){
+  const ratio=Math.max(0,Number(item.hp||0)/Math.max(1,Number(item.maxHp||1))),phase=ratio<=.30?3:ratio<=.65?2:1;
+  if(u.phase!==phase){u.phase=phase;if(phase>1&&u.phaseEffectPlayed<phase){spawnBossPhaseBurst({...item,phase});u.phaseEffectPlayed=phase;}}
+  if(u.phaseAura){u.phaseAura.visible=phase>1;u.phaseAura.scale.setScalar(phase===3?1.28:1);u.phaseAura.material.color.set(phase===3?"#ff9d3d":"#ff526d");u.phaseAura.material.opacity=(phase===3?.72:.58)+Math.sin(t*(phase===3?6:4))*.2;}
+  if(u.aura.material?.color)u.aura.material.color.set(phase===3?"#ff9d3d":phase===2?"#ff526d":"#f0abfc");
+  if(u.bossCore?.material?.emissive)u.bossCore.material.emissive.set(phase===3?"#fff0a6":phase===2?"#ff3158":"#c026d3");
+ }
  g.position.y=Math.sin(t*1.7)*(u.kind==="wraith"?.72:.3);u.aura.rotation.z=t*.12;
  u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin(t*1.8+j*Math.PI)*.3);
  u.wings?.forEach((wing,j)=>{wing.rotation.z=(j===0?-1:1)*(.12+Math.sin(t*3.4)*.48);});
@@ -719,6 +725,12 @@ function spawnClassSkillEffect(hunter,target){
   const core=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),dark);core.position.y=.5;g.add(core);
   for(let i=0;i<4;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.2,1.45,5),glow);spike.position.set(Math.cos(i*Math.PI/2)*1.2,.2,Math.sin(i*Math.PI/2)*1.2);spike.rotation.z=Math.PI/2;g.add(spike);}
  }else{const fallback=new THREE.Mesh(new THREE.SphereGeometry(.8,12,10),glow);g.add(fallback);}
+ const treeRank=Math.min(3,(hunter.treeSkills||[]).length);
+ if(treeRank>0){
+  const empowered=new THREE.Mesh(new THREE.TorusGeometry(1.55+treeRank*.34,.07+treeRank*.018,6,36),new THREE.MeshBasicMaterial({color:treeRank===3?"#fff0a6":color,transparent:true,opacity:.86,depthWrite:false}));
+  empowered.rotation.x=Math.PI/2;empowered.position.y=.22+treeRank*.16;g.add(empowered);
+  if(treeRank>=2){for(let i=0;i<treeRank*2;i++){const a=i*Math.PI*2/(treeRank*2),shard=new THREE.Mesh(new THREE.OctahedronGeometry(.16+treeRank*.035,1),dark);shard.position.set(Math.cos(a)*(1.8+treeRank*.24),.35+Math.sin(a*2)*.22,Math.sin(a)*(1.8+treeRank*.24));g.add(shard);}}
+ }
  scene.add(g);
  combatEffects.push({kind:"skill",visual:g,life:.62,max:.62,from:new THREE.Vector3(from.x,4.2,from.z),to:new THREE.Vector3(to.x,4.2,to.z),classId:hunter.classId});
 }
@@ -748,28 +760,31 @@ function spawnLootPickupFlow(monster,index,state){
 }
 function spawnBossPhaseBurst(monster){
  const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.28,p.z);
- const color="#ff526d",material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
- const outer=new THREE.Mesh(new THREE.RingGeometry(4.2,4.55,56),material);outer.rotation.x=-Math.PI/2;g.add(outer);
- const inner=new THREE.Mesh(new THREE.RingGeometry(2.7,2.9,48),new THREE.MeshBasicMaterial({color:"#fbbf24",transparent:true,opacity:.8,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.05;g.add(inner);
- for(let i=0;i<12;i++){const a=i*Math.PI/6,spike=new THREE.Mesh(new THREE.ConeGeometry(.22,1.6,5),material);spike.position.set(Math.cos(a)*4.7,1.1,Math.sin(a)*4.7);spike.rotation.z=Math.PI;spike.rotation.y=-a;g.add(spike);}
- scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:1.05,max:1.05});
+ const phase=Number(monster.phase)||2,color=phase===3?"#ff9d3d":"#ff526d",material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.92,side:THREE.DoubleSide,depthWrite:false});
+ const outer=new THREE.Mesh(new THREE.RingGeometry(phase===3?5.7:4.2,phase===3?6.05:4.55,64),material);outer.rotation.x=-Math.PI/2;g.add(outer);
+ const inner=new THREE.Mesh(new THREE.RingGeometry(phase===3?3.4:2.7,phase===3?3.62:2.9,56),new THREE.MeshBasicMaterial({color:phase===3?"#fff0a6":"#fbbf24",transparent:true,opacity:.84,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.05;g.add(inner);
+ const count=phase===3?20:12;
+ for(let i=0;i<count;i++){const a=i*Math.PI*2/count,spike=new THREE.Mesh(new THREE.ConeGeometry(phase===3?.27:.22,phase===3?2.1:1.6,5),material);spike.position.set(Math.cos(a)*(phase===3?6.2:4.7),phase===3?1.45:1.1,Math.sin(a)*(phase===3?6.2:4.7));spike.rotation.z=Math.PI;spike.rotation.y=-a;g.add(spike);}
+ if(phase===3){for(let i=0;i<8;i++){const ray=new THREE.Mesh(new THREE.BoxGeometry(.16,.08,12.5),new THREE.MeshBasicMaterial({color:"#fff0a6",transparent:true,opacity:.72}));ray.position.y=.12;ray.rotation.y=i*Math.PI/8;g.add(ray);}}
+ scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:phase===3?1.35:1.05,max:phase===3?1.35:1.05});
 }
 function spawnMonsterTelegraph(monster){
  const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.22,p.z);
- const boss=!!monster.boss,color=monster.trait==="poison"?"#7de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":boss?"#ff3f78":"#fb654f";
- const radius=boss?5.25:2.1;
- const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.82,side:THREE.DoubleSide,depthWrite:false});
- const ring=new THREE.Mesh(new THREE.RingGeometry(radius,radius+(boss?.42:.32),boss?64:40),material);ring.rotation.x=-Math.PI/2;g.add(ring);
- const innerRadius=boss?3.25:1.45;
- const inner=new THREE.Mesh(new THREE.RingGeometry(innerRadius,innerRadius+(boss?.2:.13),boss?56:32),new THREE.MeshBasicMaterial({color:boss?"#fbbf24":color,transparent:true,opacity:.62,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.04;g.add(inner);
- const marks=boss?16:8;
- for(let i=0;i<marks;i++){const angle=i*Math.PI*2/marks,reach=radius+(boss?.55:.55),mark=new THREE.Mesh(new THREE.ConeGeometry(boss?.22:.16,boss?1.25:.8,4),material);mark.position.set(Math.cos(angle)*reach,.12,Math.sin(angle)*reach);mark.rotation.z=Math.PI/2;mark.rotation.y=-angle;g.add(mark);}
+ const boss=!!monster.boss,phase=Number(monster.phase)||1;
+ const color=phase===3?"#ff9d3d":phase===2?"#ff3f78":monster.trait==="poison"?"#7de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":"#fb654f";
+ const radius=boss?(phase===3?6.35:phase===2?5.75:5.25):2.1;
+ const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.84,side:THREE.DoubleSide,depthWrite:false});
+ const ring=new THREE.Mesh(new THREE.RingGeometry(radius,radius+(boss?.48:.32),boss?72:40),material);ring.rotation.x=-Math.PI/2;g.add(ring);
+ const innerRadius=boss?(phase===3?4.1:3.25):1.45;
+ const inner=new THREE.Mesh(new THREE.RingGeometry(innerRadius,innerRadius+(boss?.24:.13),boss?64:32),new THREE.MeshBasicMaterial({color:boss?(phase===3?"#fff0a6":"#fbbf24"):color,transparent:true,opacity:.68,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.04;g.add(inner);
+ const marks=boss?(phase===3?24:phase===2?20:16):8;
+ for(let i=0;i<marks;i++){const angle=i*Math.PI*2/marks,reach=radius+(boss?.62:.55),mark=new THREE.Mesh(new THREE.ConeGeometry(boss?.24:.16,boss?(phase===3?1.8:1.25):.8,4),material);mark.position.set(Math.cos(angle)*reach,.12,Math.sin(angle)*reach);mark.rotation.z=Math.PI/2;mark.rotation.y=-angle;g.add(mark);}
  if(boss){
-  const spokes=new THREE.Group();
-  for(let i=0;i<4;i++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.22,.08,radius*1.65),new THREE.MeshBasicMaterial({color:"#ffd166",transparent:true,opacity:.62}));blade.position.y=.08;blade.rotation.y=i*Math.PI/4;spokes.add(blade);}
+  const spokes=new THREE.Group(),count=phase===3?8:phase===2?6:4;
+  for(let i=0;i<count;i++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.22,.08,radius*1.8),new THREE.MeshBasicMaterial({color:phase===3?"#fff0a6":"#ffd166",transparent:true,opacity:phase===3?.78:.62}));blade.position.y=.08;blade.rotation.y=i*Math.PI/count;spokes.add(blade);}
   g.add(spokes);
  }
- scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:boss?1.15:.72,max:boss?1.15:.72});
+ scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:boss?(phase===3?1.45:1.2):.72,max:boss?(phase===3?1.45:1.2):.72});
 }
 function spawnMonsterStrike(monster,hunter,state){
  const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter,state);
@@ -843,7 +858,7 @@ function syncUnitHud(state){
   node.querySelector(".unit-hp i").style.background=kind==="hunter"?"linear-gradient(90deg,#16a36b,#7ee0a4)":kind==="boss"?"linear-gradient(90deg,#9333ea,#f0abfc)":"linear-gradient(90deg,#b42332,#fb7185)";
   const actionLabels={idle:"待命",hunt:"移動中",attack:"戰鬥",heal:"治療",eat:"用餐",sleep:"休息",relax:"放鬆",trade:"出售",store:"存放",down:"倒地"};
   const classLabels={berserker:"狂戰士",ranger:"遊俠",paladin:"聖騎士",wizard:"法師",darkknight:"暗黑騎士"};
-  node.querySelector(".unit-level").textContent=kind==="hunter"?"Lv."+Math.max(1,item.level||1)+" · "+(classLabels[item.classId]||"獵人")+" · "+(actionLabels[item.action]||"行動中"):(item.boss?"首領":item.elite?"精英魔物":"魔物");
+  node.querySelector(".unit-level").textContent=kind==="hunter"?"Lv."+Math.max(1,item.level||1)+" · "+(classLabels[item.classId]||"獵人")+" · "+(actionLabels[item.action]||"行動中"):(item.boss?"首領 · P"+(item.phase||1)+(item.phase>=3?" 終焉狂暴":item.phase===2?" 狂暴":"") :item.elite?"精英魔物":"魔物");
   const world=new THREE.Vector3(position.x,kind==="hunter"?5.5:item.boss?9:5,position.z).project(camera);
   const visible=world.z>=-1&&world.z<=1&&world.x>=-1.15&&world.x<=1.15&&world.y>=-1.15&&world.y<=1.15;
   node.style.display=visible?"flex":"none";

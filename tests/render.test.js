@@ -501,3 +501,22 @@ test("boss second phase is supported by live simulation and has a distinct comba
  assert.match(combat,/phaseTwo\s*\?\s*1\.3\s*:\s*1/);
  assert.match(combat,/phaseTwo\s*\?\s*4\s*:\s*3/);
 });
+
+
+test("boss renderer exposes phase-three execution telegraphs, aura escalation, and live phase HUD",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ const telegraph=source.slice(source.indexOf("function spawnMonsterTelegraph("),source.indexOf("\nfunction spawnMonsterStrike(",source.indexOf("function spawnMonsterTelegraph(")));
+ assert.match(telegraph,/phase===3\?6\.35:phase===2\?5\.75:5\.25/);
+ assert.match(telegraph,/phase===3\?24:phase===2\?20:16/);
+ assert.match(telegraph,/phase===3\?8:phase===2\?6:4/);
+ assert.match(source,/phase===3\?"#ff9d3d":phase===2\?"#ff526d"/);
+ assert.match(source,/首領 · P/);
+ assert.match(source,/phaseEffectPlayed<phase/);
+});
+
+test("learned class skill trees add visible rank-scaled 3D combat embellishments",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const treeRank=Math\.min\(3,\(hunter\.treeSkills\|\|\[\]\)\.length\)/);
+ assert.match(source,/treeRank>=2/);
+ assert.match(source,/empowered=new THREE\.Mesh\(new THREE\.TorusGeometry/);
+});

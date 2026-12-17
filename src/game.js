@@ -188,10 +188,15 @@ export function recordMonsterLoot(monster, hunter, item, amount = 1) {
 
 export function updateMonsterPhase(state, monster) {
   if (!monster?.boss || !monster.maxHp || monster.hp <= 0) return false;
-  const phase = monster.hp / monster.maxHp <= 0.65 ? 2 : 1;
-  if ((monster.phase || 1) === phase) return false;
+  const ratio = monster.hp / monster.maxHp;
+  const phase = ratio <= 0.30 ? 3 : ratio <= 0.65 ? 2 : 1;
+  const current = Number(monster.phase) || 1;
+  if (phase <= current) return false;
   monster.phase = phase;
-  if (phase === 2) addLog(state, `⚠️ ${monster.type} 進入狂暴第二階段！攻擊威力提升，注意首領範圍攻擊。`);
+  const nextSpecialDelay = phase === 3 ? 8 : 16;
+  if (Number.isFinite(state.tick)) monster.nextSpecialAtTick = Math.min(monster.nextSpecialAtTick ?? Infinity, state.tick + nextSpecialDelay);
+  if (phase === 2) addLog(state, `⚠️ ${monster.type} 進入狂暴第二階段！攻擊威力提升，首領攻勢開始加快！`);
+  if (phase === 3) addLog(state, `☠️ ${monster.type} 進入終焉第三階段！首領將連續施展致命攻擊！`);
   return true;
 }
 
@@ -492,7 +497,7 @@ export function simulateTick(state) {
           addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料（背包 ${Object.values(hunter.bag||{}).reduce((a,b)=>a+b,0)}/${hunter.bagCapacity||18}）。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
         } else if (state.tick % 8 === 0) {
           const effectiveStats = getHunterStatModifiers(hunter);
-          const incoming = resolveMonsterAttack(target, hunter, effectiveStats);
+          const incoming = resolveMonsterAttack(target, hunter, {...effectiveStats,tick:state.tick});
           hunter.hp = Math.max(1, hunter.hp - incoming.damage);
           if (incoming.status) hunter[incoming.status] = Math.max(hunter[incoming.status] || 0, incoming.duration);
           if (incoming.secondaryStatus) hunter[incoming.secondaryStatus] = Math.max(hunter[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
