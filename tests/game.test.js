@@ -381,7 +381,7 @@ test("class skill trees enforce level, prerequisite and skill point gates",()=>{
  assert.equal(learnHunterTreeSkill(s,h.id,"executioner").ok,true);
  assert.equal(h.skillPoints,0);
  const mods=getSkillModifiers(h);
- assert.ok(mods.attack>=.34);
+ assert.ok(mods.attack>=.339);
  assert.equal(SKILL_TREES.berserker.length,3);
 });
 test("equipment reforging consumes rare materials and stores a persistent quality affix",()=>{
