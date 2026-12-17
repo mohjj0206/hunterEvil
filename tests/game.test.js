@@ -163,6 +163,7 @@ test("bank and village buff buildings have active simulation effects", () => {
   const state = createInitialState();
   state.buildings.bank.level = 1; state.buildings.fountain.level = 1; state.buildings.courage.level = 1;
   state.hunters.forEach(h => h.hp = 0);
+  state.monsters = []; // isolate passive village regeneration from wilderness combat
   const hunter = state.hunters[0]; hunter.hp = 50; hunter.mood = 50;
   const gold = state.gold;
   for (let i=0;i<60;i++) simulateTick(state);
