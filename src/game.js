@@ -308,6 +308,8 @@ export function loadState(storage = globalThis.localStorage) {
     parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","monsterCores","rareEssence","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
+    const savedZone = HUNTING_ZONES[parsed.zoneId];
+    parsed.monsters.forEach((monster,index)=>{ monster.trait ||= savedZone.traits[index % savedZone.traits.length]; monster.boss ??= !!monster.elite; monster.attack ||= savedZone.attack; monster.armor ??= savedZone.armor; });
     for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };
     parsed.logs ||= [];
     parsed.tick ||= 0;
@@ -399,7 +401,7 @@ export function simulateTick(state) {
     hunter.target = target.id;
     if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > 38) {
       hunter.action = "hunt";
-      moveToward(hunter, target.x - 22 + (hunter.id.charCodeAt(2) % 20), target.y + 12, 1.45);
+      moveToward(hunter, target.x - 22 + (hunter.id.charCodeAt(2) % 20), target.y + 12, hunter.slowTicks > 0 ? 0.8 : 1.45);
     } else {
       hunter.action = "attack";
       if (hunter.cooldown === 0) {
