@@ -641,7 +641,7 @@ test("one monster can retaliate only once per simulation tick against a focus-fi
 test("boss attack cadence accelerates across its second and third phases",()=>{
  const s=createInitialState(),h=s.hunters[0],m={id:"phase-boss",type:"測試首領",hp:100,maxHp:100,attack:20,armor:0,trait:"berserk",alive:true,boss:true,elite:true,x:h.x,y:h.y,attackCooldown:0,nextSpecialAtTick:999};
  s.hunters=[h];h.cooldown=999;h.x=m.x;h.y=m.y;s.monsters=[m];s.tick=7;simulateTick(s);
- assert.equal(m.lastAttackTick,8);assert.equal(m.nextAttackAtTick,12);
+ assert.equal(m.lastAttackTick,8);assert.equal(m.nextAttackAtTick,14);
  m.hp=60;m.nextAttackAtTick=s.tick+1;simulateTick(s);
  assert.equal(m.nextAttackAtTick,s.tick+5);
  m.hp=20;m.nextAttackAtTick=s.tick+1;simulateTick(s);

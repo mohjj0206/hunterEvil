@@ -109,7 +109,7 @@ export const MONSTER_ARCHETYPES = {
 };
 export function getMonsterCombatProfile(monster){
  const base=MONSTER_ARCHETYPES[monster?.trait]||MONSTER_ARCHETYPES.default;
- return {...base,interval:monster?.boss?Math.max(4,base.interval-2):base.interval};
+ return {...base};
 }
 export function resolveMonsterAttack(monster, hunter, modifiers = {}) {
   const phaseRatio = Number(monster.hp || 0) / Math.max(1, Number(monster.maxHp || 1));
