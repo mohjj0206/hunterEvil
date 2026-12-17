@@ -376,6 +376,7 @@ export function simulateTick(state) {
     } else {
       hunter.action = "attack";
       if (hunter.cooldown === 0) {
+        const skillMods = getSkillModifiers(hunter);
         const combat = resolveHunterAttack(hunter, target, state);
         const damage = combat.damage;
         target.hp -= damage;
