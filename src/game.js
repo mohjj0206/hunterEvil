@@ -544,6 +544,12 @@ export function simulateTick(state) {
         if (hit.status) target[hit.status] = Math.max(target[hit.status] || 0, hit.duration);
         target.mood = Math.max(0, target.mood - (skill.kind === "area" ? 1.2 : .6));
       }
+      state.combatEvents.push({ ...skill, eventId: skill.monsterId + ":" + skill.tick + ":" + skill.id });
+      if (state.combatEvents.length > 24) state.combatEvents.splice(0, state.combatEvents.length - 24);
+      addLog(state, "⚠️ " + skill.monsterType + "施展「" + skill.name + "」，波及 " + skill.results.length + " 名獵人，造成 " + skill.totalDamage + " 點傷害。" + (skill.heal ? " 魔物汲取恢復 " + skill.heal + " HP。" : ""));
+    }
+    const ratio = monster.hp / Math.max(1, monster.maxHp || monster.hp);
+    const phase = monster.boss ? (ratio <= 0.30 ? 3 : ratio <= 0.65 ? 2 : 1) : 1;
     const interval = Math.max(4, getMonsterCombatProfile(monster).interval - (phase===3?2:phase===2?1:0));
     if (state.tick < (monster.nextAttackAtTick || interval)) continue;
     const candidates = state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id));
