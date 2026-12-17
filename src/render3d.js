@@ -1,0 +1,187 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const ZONES = {
+  corruptedForest:{name:"腐化森林",center:[0,-205],ground:"#284b32",accent:"#76a85b",fog:"#172b25",kind:"forest"},
+  ashWastes:{name:"灰燼荒原",center:[145,-145],ground:"#665044",accent:"#d18a55",fog:"#33251f",kind:"ash"},
+  ancientRuins:{name:"古代遺跡",center:[205,0],ground:"#68645b",accent:"#c5b27a",fog:"#292a2b",kind:"ruins"},
+  demonFrontier:{name:"魔界前線",center:[145,145],ground:"#542b37",accent:"#e16c55",fog:"#2b1422",kind:"demon"},
+  frozenTundra:{name:"永凍雪原",center:[0,205],ground:"#54727d",accent:"#b6e5ef",fog:"#1c303d",kind:"frozen"},
+  cursedSwamp:{name:"詛咒沼澤",center:[-145,145],ground:"#354c3d",accent:"#8fbd67",fog:"#182b28",kind:"swamp"},
+  abyssalRift:{name:"深淵裂隙",center:[-205,0],ground:"#392744",accent:"#d17aff",fog:"#21132e",kind:"abyss"},
+  dragonGrave:{name:"古龍墓地",center:[-145,-145],ground:"#59463b",accent:"#d5a36b",fog:"#30221d",kind:"dragon"}
+};
+const CLASS_STYLE = {
+  berserker:{armor:"#a94339",cloth:"#542b2b",metal:"#d7a66c",glow:"#ff9b54",weapon:"axe"},
+  ranger:{armor:"#587c49",cloth:"#25432e",metal:"#b8a36f",glow:"#b8e27c",weapon:"bow"},
+  paladin:{armor:"#c2a85d",cloth:"#253d6b",metal:"#e9dfc3",glow:"#fff0a0",weapon:"sword"},
+  wizard:{armor:"#7960ad",cloth:"#382d63",metal:"#bba4db",glow:"#b88bff",weapon:"staff"},
+  darkknight:{armor:"#66516f",cloth:"#292435",metal:"#b3a0b9",glow:"#e47b9b",weapon:"greatsword"}
+};
+const MONSTER_STYLE = [
+  {main:"#79a85d",dark:"#35533a",glow:"#d6f18a",kind:"slime"},
+  {main:"#8b6654",dark:"#45352f",glow:"#ffb46a",kind:"wolf"},
+  {main:"#657b8f",dark:"#34445d",glow:"#9ce7ff",kind:"wraith"},
+  {main:"#8a806c",dark:"#4a4a42",glow:"#f2cb77",kind:"golem"},
+  {main:"#9c514c",dark:"#4c2934",glow:"#ff9b75",kind:"fiend"},
+  {main:"#a34e40",dark:"#512c31",glow:"#ffce7a",kind:"dragon"}
+];
+let renderer=null,scene=null,camera=null,controls=null,mount=null,raf=0,lastState=null;
+let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zoneGroups={};
+let clock=new THREE.Clock(),lastSize={w:0,h:0};
+const mat=(color,roughness=.82,metalness=0,emissive=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,...(emissive?{emissive,emissiveIntensity:.42}:{})});
+const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+const add=(g,o,x=0,y=0,z=0)=>{o.position.set(x,y,z);g.add(o);return o;};
+function shadow(mesh){mesh.castShadow=true;mesh.receiveShadow=true;return mesh;}
+function makeTree(group,x,z,scale=1,variant=0){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);
+ const trunk=shadow(add(g,new THREE.CylinderGeometry(.7,1.15,7,7),0,3.5,0));trunk.material=mat(variant?"#493526":"#63452d");
+ const leaves=variant?["#284d38","#356c46","#4c8753"]:["#31583a","#477849","#679451"];
+ for(let i=0;i<3;i++){const crown=shadow(add(g,new THREE.ConeGeometry(5.8-i*.85,7.2,7),0,7.5+i*4.2,0));crown.material=mat(leaves[i]);}
+ const glow=add(g,new THREE.SphereGeometry(.24,6,6),1.2,12,.3);glow.material=mat("#c5d98a",.5,0,"#8ebc60");
+ group.add(g);return g;
+}
+function makeRock(group,x,z,scale=1,color="#77776d"){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);
+ const a=shadow(add(g,new THREE.DodecahedronGeometry(3.1,0),0,2,0));a.material=mat(color);
+ const b=shadow(add(g,new THREE.DodecahedronGeometry(1.7,0),2.1,3.2,.5));b.material=mat("#aaa18a");
+ group.add(g);return g;
+}
+function makeBuilding(id,b,level=1){
+ const root=new THREE.Group();const lv=Math.max(1,level);
+ const styles={
+ hall:["#b28b5b","#743d35","#d9bb83"],restaurant:["#d2a66f","#9a573d","#f0d39a"],
+ infirmary:["#c8c9b8","#647f91","#e4e5cf"],inn:["#b58c65","#5b493e","#e4c38d"],
+ tavern:["#a8794f","#4b6845","#e9c17b"],training:["#aa936c","#67513d","#d7c08c"],
+ academy:["#b4a17b","#515b79","#e3d09b"],forge:["#85705b","#44464f","#e6a05c"],
+ library:["#9f8b70","#43584b","#d8c38e"],warehouse:["#a1845e","#594535","#d3b17c"],
+ bank:["#b29b71","#526070","#e4d09b"],fountain:["#8b9c91","#547d91","#b8e7e3"]
+ };
+ const s=styles[id]||["#b28b5b","#69483b","#d9bb83"],wall=mat(s[0]),roof=mat(s[1],.72),trim=mat(s[2],.5,.15),dark=mat("#3a2b26");
+ const w=(b.width||2)*3.8,d=(b.height||2)*3.8,h=5.6+Math.min(2,lv*.45);
+ const base=shadow(add(root,new THREE.BoxGeometry(w+.9,.8,d+.9),0,.4,0));base.material=mat("#625b4c");
+ const body=shadow(add(root,new THREE.BoxGeometry(w,h,d),0,.8+h/2,0));body.material=wall;
+ const roofGeo=new THREE.ConeGeometry(Math.max(w,d)*.78,5.8,4);const r=shadow(add(root,roofGeo,0,h+3.6,0));r.material=roof;r.rotation.y=Math.PI/4;
+ const ridge=shadow(add(root,new THREE.BoxGeometry(.55,1.2,d*.92),0,h+5.4,0));ridge.material=trim;
+ for(const side of [-1,1]){
+  const win=shadow(add(root,new THREE.BoxGeometry(.18,1.5,1.35),side*(w/2+.1),2.8,0));win.material=mat("#f4d28c",.28,.1,"#e7a94c");
+  const frame=add(root,new THREE.BoxGeometry(.3,1.8,1.65),side*(w/2+.2),2.8,0);frame.material=trim;
+ }
+ const door=shadow(add(root,new THREE.BoxGeometry(.24,3.2,1.65),0,2.1,d/2+.14));door.material=dark;
+ const lintel=add(root,new THREE.BoxGeometry(.5,.35,2.1),0,3.9,d/2+.15);lintel.material=trim;
+ const sign=add(root,new THREE.BoxGeometry(2.8,.85,.22),0,5.1,d/2+.25);sign.material=mat("#35291e");
+ const signText=add(root,new THREE.BoxGeometry(1.9,.12,.08),0,5.1,d/2+.39);signText.material=trim;
+ if(id==="forge"){const chimney=shadow(add(root,new THREE.BoxGeometry(1.5,5,1.5),w*.28,h+3,d*.18));chimney.material=dark;const fire=add(root,new THREE.SphereGeometry(.75,8,8),w*.28,h+5.5,d*.18);fire.material=mat("#ff8b3d",.3,0,"#ff4b1e");}
+ if(id==="fountain"){const basin=shadow(add(root,new THREE.CylinderGeometry(4.2,4.8,1.1,16),0,1,d+3));basin.material=mat("#788d91",.35,.35);const water=add(root,new THREE.CylinderGeometry(3.8,3.8,.18,20),0,1.65,d+3);water.material=mat("#45b8c5",.2,.2,"#1c9cb8");}
+ root.userData={id,level:lv};return root;
+}
+function makeHunter(h){
+ const s=CLASS_STYLE[h.classId]||CLASS_STYLE.berserker,g=new THREE.Group();
+ const armor=mat(s.armor,.38,.48),cloth=mat(s.cloth),metal=mat(s.metal,.28,.72),skin=mat("#e8bd98"),dark=mat("#302b30");
+ const cape=shadow(add(g,new THREE.ConeGeometry(1.35,3.5,5),0,2.5,-.85));cape.material=cloth;cape.rotation.x=-.25;
+ const torso=shadow(add(g,new THREE.CapsuleGeometry(.72,.95,5,9),0,2.55,0));torso.material=armor;torso.rotation.z=.02;
+ const chest=shadow(add(g,new THREE.BoxGeometry(1.35,.9,.28),0,2.7,.62));chest.material=metal;
+ const head=shadow(add(g,new THREE.SphereGeometry(.55,12,10),0,3.8,.05));head.material=skin;
+ const helm=shadow(add(g,new THREE.ConeGeometry(.66,.85,7),0,4.35,-.03));helm.material=metal;
+ const belt=add(g,new THREE.TorusGeometry(.68,.09,6,14),0,1.95,0);belt.material=mat("#a87a45");
+ const leftArm=new THREE.Group();leftArm.position.set(-.82,3.0,0);g.add(leftArm);
+ const rightArm=new THREE.Group();rightArm.position.set(.82,3.0,0);g.add(rightArm);
+ for(const [arm,sign] of [[leftArm,-1],[rightArm,1]]){const limb=shadow(add(arm,new THREE.CapsuleGeometry(.2,.85,4,7),0,-.55,0));limb.material=armor;const glove=add(arm,new THREE.SphereGeometry(.25,8,8),0,-1.05,.1);glove.material=dark;}
+ const legs=[];
+ for(const x of [-.34,.34]){const leg=shadow(add(g,new THREE.CapsuleGeometry(.24,.82,4,7),x,.78,0));leg.material=dark;legs.push(leg);const boot=add(g,new THREE.BoxGeometry(.55,.28,.85),x,.25,.2);boot.material=mat("#594432");}
+ let weapon;
+ if(s.weapon==="axe"){weapon=shadow(add(rightArm,new THREE.BoxGeometry(.18,2.15,.22),0,-.45,.35));weapon.material=metal;const blade=shadow(add(rightArm,new THREE.ConeGeometry(.75,1.1,4),.32,.35,.38));blade.material=metal;blade.rotation.z=Math.PI/2;}
+ else if(s.weapon==="bow"){weapon=add(leftArm,new THREE.TorusGeometry(.88,.09,7,18,Math.PI),0,-.45,.3);weapon.material=mat("#a77b4b");weapon.rotation.y=Math.PI/2;const string=add(leftArm,new THREE.CylinderGeometry(.025,.025,1.7,5),0,-.45,.35);string.material=mat("#eee0bd");}
+ else if(s.weapon==="staff"){weapon=shadow(add(rightArm,new THREE.CylinderGeometry(.07,.11,2.5,8),0,-.4,.28));weapon.material=mat("#76502e");const orb=add(rightArm,new THREE.OctahedronGeometry(.42,1),0,.95,.28);orb.material=mat(s.glow,.22,.1,s.glow);}
+ else {weapon=shadow(add(rightArm,new THREE.BoxGeometry(.2,2.5,.35),0,-.45,.35));weapon.material=metal;const guard=add(rightArm,new THREE.BoxGeometry(1.1,.16,.25),0,-1.2,.35);guard.material=mat("#b98a47");}
+ const aura=add(g,new THREE.TorusGeometry(1.25,.045,5,32),0,.08,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.65});
+ g.userData={leftArm,rightArm,legs,aura,baseY:0};return g;
+}
+function makeMonster(m,index=0){
+ const s=MONSTER_STYLE[index%MONSTER_STYLE.length],g=new THREE.Group(),bodyMat=mat(s.main,.52,.12),dark=mat(s.dark),glow=mat(s.glow,.25,.1,s.glow);
+ const body=shadow(add(g,new THREE.DodecahedronGeometry(m.boss?2.6:m.elite?1.9:1.35,1),0,m.boss?2.4:1.45,0));body.material=bodyMat;body.scale.set(1.05,1.18,.9);
+ const head=shadow(add(g,new THREE.SphereGeometry(m.boss?1.55:.72,12,10),0,m.boss?4.5:2.55,.35));head.material=bodyMat;
+ for(const x of [-.36,.36]){const eye=add(g,new THREE.SphereGeometry(m.boss?.19:.105,8,8),x,m.boss?4.6:2.62,.95);eye.material=glow;}
+ const horns=[];
+ for(const x of [-1,1]){const horn=shadow(add(g,new THREE.ConeGeometry(m.boss?.55:.22,m.boss?2.5:1.05,7),x*(m.boss?1.1:.55),m.boss?6:3.2,0));horn.material=dark;horn.rotation.z=-x*.4;horns.push(horn);}
+ const limbs=[];
+ for(const x of [-1,1]){const limb=shadow(add(g,new THREE.CapsuleGeometry(m.boss?.48:.2,m.boss?2.0:.75,4,7),x*(m.boss?2.0:.95),m.boss?2.4:1.2,0));limb.material=bodyMat;limbs.push(limb);}
+ if(s.kind==="dragon"){for(const x of [-1,1]){const wing=shadow(add(g,new THREE.ConeGeometry(m.boss?3.3:1.7,m.boss?5:2.6,3),x*(m.boss?3.1:1.8),m.boss?4.1:2.6,-.7));wing.material=dark;wing.rotation.z=x*.65;}}
+ if(s.kind==="wolf"){for(const x of [-1,1]){const ear=shadow(add(g,new THREE.ConeGeometry(.38,.95,5),x*.52,3.35,0));ear.material=dark;}}
+ if(s.kind==="wraith"){const shroud=shadow(add(g,new THREE.ConeGeometry(1.35,2.6,7),0,.8,-.25));shroud.material=dark;}
+ if(s.kind==="golem"){for(const x of [-1,1]){const plate=shadow(add(g,new THREE.DodecahedronGeometry(.85,0),x*1.05,2.5,.25));plate.material=dark;}}
+ const aura=add(g,new THREE.TorusGeometry(m.boss?4.3:1.7,.06,6,40),0,.1,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:m.boss?.8:.38});
+ g.userData={bodyMat,limbs,aura,phase:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1};g.scale.setScalar(g.userData.baseScale);return g;
+}
+function createZoneScene(zoneKey){
+ const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(...z.center.map((v)=>v));zoneGroups[zoneKey]=g;
+ const ground=shadow(add(g,new THREE.CircleGeometry(76,64),0,.06,0));ground.rotation.x=-Math.PI/2;ground.material=mat(z.ground);
+ const ring=add(g,new THREE.TorusGeometry(76,.8,5,96),0,.35,0);ring.rotation.x=Math.PI/2;ring.material=mat(z.accent,.48,.1,z.accent);
+ const path=shadow(add(g,new THREE.RingGeometry(76,88,64),0,.025,0));path.rotation.x=-Math.PI/2;path.material=mat("#403a32");
+ if(z.kind==="forest"){for(let i=0;i<32;i++){const a=i/32*Math.PI*2;makeTree(g,Math.cos(a)*(55+(i%3)*8),Math.sin(a)*(55+(i%3)*8),.9+(i%4)*.13,i%2);}}
+ if(z.kind==="ash"||z.kind==="dragon"){for(let i=0;i<25;i++){const a=i*2.4,r=28+(i%5)*10;makeRock(g,Math.cos(a)*r,Math.sin(a)*r,1+(i%3)*.3,z.kind==="dragon"?"#79604c":"#78604e");}}
+ if(z.kind==="ruins"){for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=Math.cos(a)*57,zz=Math.sin(a)*57;const pillar=shadow(add(g,new THREE.CylinderGeometry(1.4,1.9,13,7),x,6.5,zz));pillar.material=mat("#8d8778");const cap=add(g,new THREE.BoxGeometry(4,1,4),x,13.2,zz);cap.material=mat("#b4a78d");}}
+ if(z.kind==="swamp"){for(let i=0;i<16;i++){const a=i*2.4,r=25+(i%4)*9;const stump=shadow(add(g,new THREE.CylinderGeometry(.5,1.3,7,6),Math.cos(a)*r,3.5,Math.sin(a)*r));stump.material=mat("#40352e");const pool=add(g,new THREE.CircleGeometry(4+(i%3),16),Math.cos(a)*r, .12,Math.sin(a)*r);pool.rotation.x=-Math.PI/2;pool.material=mat("#367f68",.25,0,"#145f4a");}}
+ if(z.kind==="frozen"){for(let i=0;i<20;i++){const a=i*2.4,r=25+(i%4)*10;const ice=shadow(add(g,new THREE.ConeGeometry(2.2+(i%3),9+(i%4)*2,6),Math.cos(a)*r,5,Math.sin(a)*r));ice.material=mat("#a8dce8",.2,.15,"#5caac3");}}
+ if(z.kind==="abyss"||z.kind==="demon"){for(let i=0;i<14;i++){const a=i*2.4,r=27+(i%4)*10;const spire=shadow(add(g,new THREE.ConeGeometry(2.3,10+(i%4)*3,5),Math.cos(a)*r,5,Math.sin(a)*r));spire.material=mat("#3d294d",.4,.2,z.accent);const crystal=add(g,new THREE.OctahedronGeometry(1.2,1),Math.cos(a)*r,11,Math.sin(a)*r);crystal.material=mat(z.accent,.18,.1,z.accent);}}
+ scene.add(g);
+}
+function createWorld(){
+ scene=new THREE.Scene();scene.background=new THREE.Color("#17231f");scene.fog=new THREE.FogExp2("#17231f",.00165);
+ const hemi=new THREE.HemisphereLight("#c6d8ed","#45392d",1.25);scene.add(hemi);
+ const sun=new THREE.DirectionalLight("#ffe1b0",2.4);sun.position.set(-110,180,100);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-320;sun.shadow.camera.right=320;sun.shadow.camera.top=320;sun.shadow.camera.bottom=-320;scene.add(sun);
+ const fill=new THREE.DirectionalLight("#9dbbda",.55);fill.position.set(100,65,-130);scene.add(fill);
+ const ground=shadow(add(scene,new THREE.PlaneGeometry(680,680),0,-.15,0));ground.rotation.x=-Math.PI/2;ground.material=mat("#354b36");
+ const plaza=shadow(add(scene,new THREE.CylinderGeometry(82,86,1.2,64),0,.45,0));plaza.material=mat("#777267");
+ const inner=add(scene,new THREE.CylinderGeometry(62,64,.12,64),0,1.08,0);inner.material=mat("#9a927c");
+ const fountain=shadow(add(scene,new THREE.CylinderGeometry(5.5,6.5,2.4,20),0,2,0));fountain.material=mat("#7e918e",.32,.4);
+ const water=add(scene,new THREE.CylinderGeometry(4.8,4.8,.16,24),0,3.28,0);water.material=mat("#4ab9ca",.2,.15,"#1d98b5");
+ const spire=shadow(add(scene,new THREE.CylinderGeometry(.7,1.1,7,8),0,6.8,0));spire.material=mat("#c1b38f",.3,.4);
+ const roads=Array.from({length:8},(_,i)=>i*Math.PI/4);
+ for(const a of roads){const road=shadow(add(scene,new THREE.BoxGeometry(18,.22,118),Math.sin(a)*116,.16,-Math.cos(a)*116));road.rotation.y=-a;road.material=mat("#8a806d");}
+ for(const [id,p] of Object.entries({hall:[0,-43],restaurant:[-38,-23],infirmary:[38,-23],inn:[-38,28],tavern:[38,28],forge:[0,47],training:[-67,0],library:[67,0],academy:[0,75],warehouse:[-68,43],exchange:[68,43],bounty:[0,-78],bank:[-78,-43],fountain:[0,0]})){
+  const fake={width:2.4,height:2.2};const b=makeBuilding(id,fake,1);b.position.set(p[0],0,p[1]);scene.add(b);buildingMeshes.set(id,b);
+ }
+ for(const [id] of Object.entries(ZONES))createZoneScene(id);
+ const stones=mat("#a49a80");for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=88;const lamp=shadow(add(scene,new THREE.CylinderGeometry(.4,.6,5,7),Math.cos(a)*r,2.5,Math.sin(a)*r));lamp.material=mat("#5b4632");const light=add(scene,new THREE.SphereGeometry(.65,8,8),Math.cos(a)*r,5.2,Math.sin(a)*r);light.material=mat("#ffd58a",.2,0,"#ffae45");}
+}
+function setup(container){
+ mount=container;
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+ renderer.domElement.className="three-world-canvas";container.appendChild(renderer.domElement);
+ camera=new THREE.PerspectiveCamera(48,1,.5,1400);camera.position.set(0,165,245);
+ controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI/2-.06;controls.minDistance=42;controls.maxDistance=520;controls.target.set(0,0,0);
+ createWorld();resize();
+ window.addEventListener("resize",resize);
+ animate();
+}
+function resize(){
+ if(!renderer||!mount)return;const w=Math.max(1,mount.clientWidth),h=Math.max(1,mount.clientHeight);
+ if(w===lastSize.w&&h===lastSize.h)return;lastSize={w,h};renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+function positionForHunter(h){return {x:(Number(h.x||300)-300)*.34,z:(Number(h.y||270)-270)*.34};}
+function positionForMonster(m,index,state){
+ const zone=ZONES[state.zoneId]||ZONES.corruptedForest;const x=(Number(m.x||700)-700)*.16+(index%4-1.5)*5;const z=(Number(m.y||220)-220)*.16+(Math.floor(index/4)-.5)*6;
+ return {x:zone.center[0]+x,z:zone.center[1]+z};
+}
+function syncGroup(map,items,make,key,place,kind){
+ const keep=new Set();
+ for(let i=0;i<items.length;i++){const item=items[i];if(item.alive===false)continue;const id=key(item,i);keep.add(id);let g=map.get(id);if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){g.rotation.y=(item.action==="attack"?Math.sin((lastState?.tick||0)*.2)*.45:0);const u=g.userData;u.leftArm.rotation.x=item.action==="attack"?-1.1:Math.sin((lastState?.tick||0)*.08)*.08;u.rightArm.rotation.x=item.action==="attack"?-1.25:Math.sin((lastState?.tick||0)*.08)*.08;u.aura.rotation.z=(lastState?.tick||0)*.012;}else{const u=g.userData;g.position.y=Math.sin((lastState?.tick||0)*.09+u.phase)*.3;u.aura.rotation.z=(lastState?.tick||0)*.015;u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin((lastState?.tick||0)*.08+u.phase+j)*.18);const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc);}}
+ for(const [id,g] of map)if(!keep.has(id)){scene.remove(g);map.delete(id);}
+}
+function syncState(state){
+ lastState=state;const placements=state.worldGrid?.placements||{};
+ for(const [id,b] of Object.entries(placements)){let g=buildingMeshes.get(id);if(!g){g=makeBuilding(id,b,state.buildings?.[id]?.level||1);buildingMeshes.set(id,g);scene.add(g);}const x=(b.x-12)*7.4,z=(b.y-7)*7.4;g.position.set(x,0,z);g.rotation.y=(b.x+b.y)%2?.08:0;g.scale.setScalar(1+Math.max(0,(state.buildings?.[id]?.level||1)-1)*.055);}
+ for(const [id,g] of buildingMeshes)if(!placements[id]&&!["fountain"].includes(id)){scene.remove(g);buildingMeshes.delete(id);}
+ syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,positionForHunter,"hunter");
+ syncGroup(monsterMeshes,state.monsters||[],(m,i)=>makeMonster(m,i),m=>m.id,(m,i)=>positionForMonster(m,i,state),"monster");
+}
+function animate(){
+ if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;u.legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(t*5+i*Math.PI)*.12);}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of zoneGroups.entries()){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
+}
+export function renderWorld(container,state){
+ if(!container)return;
+ if(!renderer)setup(container);else if(mount!==container){mount=container;if(renderer.domElement.parentElement!==container)container.appendChild(renderer.domElement);lastSize={w:0,h:0};}
+ syncState(state);resize();
+}
+export function get3DVisualProfile(){return {engine:"Three.js WebGL",projection:"perspective 3D",camera:"orbit + zoom + pan",zones:Object.keys(ZONES),classes:Object.keys(CLASS_STYLE),materials:"PBR with shadows and fog"};}
