@@ -136,3 +136,18 @@ test("3D lighting has a continuous day-night intensity cycle",()=>{
  assert.match(source,/const daylight=\(Math\.sin\(t\*\.035-Math\.PI\/2\)\+1\)\*\.5/);
  assert.match(source,/sunLight\.intensity=1\.05\+daylight\*1\.4/);
 });
+
+test("3D hunters use pivoted head and leg joints for continuous skeletal posing",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const headPivot=new THREE\.Group\(\)/);
+ assert.match(source,/const pivot=new THREE\.Group\(\);pivot\.position\.set\(x,1\.25,0\)/);
+ assert.match(source,/headPivot,weapon,offhand,shield/);
+ assert.match(source,/t=clock\.getElapsedTime\(\)\+u\.phase/);
+});
+test("3D hunter combat animation has class-specific attacks, guard and spell poses",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const id of ["berserker","ranger","paladin","wizard","darkknight"])assert.ok(source.includes('classId==="'+id+'"'),"missing class animation "+id);
+ assert.match(source,/if\(u\.shield\)/);
+ assert.match(source,/if\(u\.weapon&&classId==="ranger"\)/);
+ assert.match(source,/u\.cape\.rotation\.x/);
+});
