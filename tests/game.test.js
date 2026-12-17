@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS, DIFFICULTY_MODES, setWorldDifficulty } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier, getHunterLifeStatus } from "../src/hunter-life.js";
-import { getMonsterCombatProfile, resolveMonsterAttack } from "../src/combat.js";
 import { getHunterAttackRange, getHunterEngagementPoint } from "../src/hunter-ai.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -336,7 +335,7 @@ test("old saves receive production and shop stock ledgers without resetting play
  assert.equal(s.shopStock.ironSword,0);assert.equal(s.productionLedger.itemsMade,0);
 });
 
-import {CLASS_COMBAT,resolveHunterAttack,resolveMonsterAttack,tickCombatStatuses,rollLootRarity} from "../src/combat.js";
+import {CLASS_COMBAT,resolveHunterAttack,resolveMonsterAttack,tickCombatStatuses,rollLootRarity,getMonsterCombatProfile} from "../src/combat.js";
 test("five classes have unique combat passives and ranger critical cadence",()=>{const s=createInitialState(),h=s.hunters.find(x=>x.classId==="ranger"),m={id:"m",hp:500,armor:0};const hits=[];for(let i=0;i<4;i++)hits.push(resolveHunterAttack(h,m,s).damage);assert.ok(hits[3]>hits[0]);assert.equal(h.combatCounters.crits,1);assert.equal(Object.keys(CLASS_COMBAT).length,5);});
 test("berserker rage, paladin shield and dark knight life steal activate",()=>{const s=createInitialState(),m={id:"m",hp:500,armor:0};const b=s.hunters.find(h=>h.classId==="berserker");b.hp=1;assert.ok(resolveHunterAttack(b,m,s).damage>b.attack);const p=s.hunters.find(h=>h.classId==="paladin");for(let i=0;i<5;i++)resolveHunterAttack(p,m,s);assert.ok(p.shieldTicks>0);const d=s.hunters[0];d.classId="darkknight";assert.ok(resolveHunterAttack(d,m,s).heal>0);});
 test("wizard arcane chain damages another living monster",()=>{const s=createInitialState(),w=s.hunters.find(h=>h.classId==="wizard"),m={id:"a",hp:500,armor:0},other={id:"b",hp:500,alive:true};s.monsters=[m,other];for(let i=0;i<5;i++)resolveHunterAttack(w,m,s);assert.ok(other.hp<500);});
