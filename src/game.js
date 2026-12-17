@@ -426,7 +426,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; }
     }
   }
 

@@ -10,7 +10,7 @@ export function selectMonsterAggroTarget(monster, hunters = [], preferred = null
   return candidates.map(h => {
     const distance = Math.hypot((h.x || 0) - (monster.x || 0), (h.y || 0) - (monster.y || 0));
     const threat = monster.threatByHunter?.[h.id] || 0;
-    const frontlineBonus = h.classId === "paladin" ? 38 : h.classId === "darkknight" ? 12 : 0;
+    const frontlineBonus = h.classId === "paladin" ? 65 : h.classId === "darkknight" ? 12 : 0;
     const focusBonus = preferred?.id === h.id ? 8 : 0;
     const woundedPenalty = h.hp / Math.max(1, h.maxHp) < .22 ? 24 : 0;
     return { hunter: h, score: threat * .42 + frontlineBonus + focusBonus - distance * .2 - woundedPenalty };
