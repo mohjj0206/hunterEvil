@@ -163,6 +163,7 @@ test("bank and village buff buildings have active simulation effects", () => {
   const state = createInitialState();
   state.buildings.bank.level = 1; state.buildings.fountain.level = 1; state.buildings.courage.level = 1;
   state.hunters.forEach(h => h.hp = 0);
+  state.monsters = []; // isolate passive village regeneration from wilderness combat
   const hunter = state.hunters[0]; hunter.hp = 50; hunter.mood = 50;
   const gold = state.gold;
   for (let i=0;i<60;i++) simulateTick(state);
@@ -618,4 +619,29 @@ test("expedition damage taken uses hunter defensive modifiers and effective heal
  const h=s.hunters[0];h.maxHp=200;h.hp=65;h.equipmentAffixes={weapon:null,armor:{quality:"rare",hp:.3,defense:10},accessory:null};
  assert.equal(startExpedition(s,"shadowMine",ids).ok,false);h.hp=100;assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
  const run=s.expedition;run.bossAttackCooldown=0;run.elapsedTicks=1;run.bossHp=run.bossMaxHp*.9;updateExpeditionTick(s);assert.ok(run.damageTaken>=0);
+});
+
+test("living monsters attack independently of hunter attack cooldowns",()=>{
+ const s=createInitialState(),h=s.hunters[0],m={id:"independent-mob",type:"魔狼",hp:100,maxHp:100,attack:18,armor:0,trait:"wolf",alive:true,boss:false,elite:false,x:h.x,y:h.y,attackCooldown:0};
+ s.hunters=s.hunters.slice(0,1);h.cooldown=99;h.target=m.id;h.action="hunt";s.monsters=[m];s.tick=7;
+ const before=h.hp;simulateTick(s);
+ assert.equal(s.tick,8);assert.equal(m.lastAttackTick,8);assert.ok(h.hp<before);
+});
+test("one monster can retaliate only once per simulation tick against a focus-fire party",()=>{
+ const s=createInitialState(),h=s.hunters[0],m={id:"single-strike-mob",type:"魔狼",hp:500,maxHp:500,attack:20,armor:0,trait:"wolf",alive:true,boss:false,elite:false,x:h.x,y:h.y,attackCooldown:0};
+ s.hunters.forEach(x=>{x.x=h.x;x.y=h.y;x.cooldown=99;x.target=m.id;x.action="hunt";});
+ s.monsters=[m];s.tick=7;const before=s.hunters.map(x=>x.hp);
+ simulateTick(s);
+ const losses=s.hunters.reduce((n,x,i)=>n+(before[i]-x.hp),0);
+ assert.ok(losses>0);assert.equal(m.lastAttackTick,s.tick);
+ assert.ok(s.hunters.filter(x=>x.hp<before[s.hunters.indexOf(x)]).length<=1);
+});
+test("boss attack cadence accelerates across its second and third phases",()=>{
+ const s=createInitialState(),h=s.hunters[0],m={id:"phase-boss",type:"測試首領",hp:100,maxHp:100,attack:20,armor:0,trait:"berserk",alive:true,boss:true,elite:true,x:h.x,y:h.y,attackCooldown:0,nextSpecialAtTick:999};
+ s.hunters=[h];h.cooldown=999;h.x=m.x;h.y=m.y;s.monsters=[m];s.tick=7;simulateTick(s);
+ assert.equal(m.lastAttackTick,8);assert.equal(m.nextAttackAtTick,16);
+ m.hp=60;m.nextAttackAtTick=s.tick+1;simulateTick(s);
+ assert.equal(m.nextAttackAtTick,s.tick+6);
+ m.hp=20;m.nextAttackAtTick=s.tick+1;simulateTick(s);
+ assert.equal(m.nextAttackAtTick,s.tick+4);
 });

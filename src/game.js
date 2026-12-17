@@ -499,18 +499,32 @@ export function simulateTick(state) {
           const levels = gainExperience(hunter, 18);
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
           addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料（背包 ${Object.values(hunter.bag||{}).reduce((a,b)=>a+b,0)}/${hunter.bagCapacity||18}）。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
-        } else if (state.tick % 8 === 0) {
-          const effectiveStats = getHunterStatModifiers(hunter);
-          const defender = selectMonsterAggroTarget(target, state.hunters, hunter) || hunter;
-          const defenderStats = getHunterStatModifiers(defender);
-          const incoming = resolveMonsterAttack(target, defender, {...defenderStats,tick:state.tick});
-          defender.hp = Math.max(1, defender.hp - incoming.damage);
-          if (incoming.status) defender[incoming.status] = Math.max(defender[incoming.status] || 0, incoming.duration);
-          if (incoming.secondaryStatus) defender[incoming.secondaryStatus] = Math.max(defender[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
-          if (incoming.log) addLog(state, defender.id === hunter.id ? incoming.log : `${incoming.log} ${defender.name} 挺身承受攻擊！`);
-          defender.mood = Math.max(0, defender.mood - 0.4);
         }
       }
     }
   }
+  // Monsters act independently of hunter attack events. Each living monster gets
+  // one scheduled attack, so a party focus-firing the same target cannot multiply
+  // its retaliation count within a single simulation tick.
+  for (const monster of state.monsters) {
+    if (!monster.alive || monster.hp <= 0) continue;
+    const ratio = monster.hp / Math.max(1, monster.maxHp || monster.hp);
+    const phase = monster.boss ? (ratio <= 0.30 ? 3 : ratio <= 0.65 ? 2 : 1) : 1;
+    const interval = phase === 3 ? 4 : phase === 2 ? 6 : 8;
+    if (state.tick < (monster.nextAttackAtTick || interval)) continue;
+    const candidates = state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id));
+    if (!candidates.length) continue;
+    const defender = selectMonsterAggroTarget(monster, candidates) || candidates[0];
+    const defenderStats = getHunterStatModifiers(defender);
+    if (!Number.isFinite(monster.nextSpecialAtTick)) monster.nextSpecialAtTick = state.tick + (monster.elite ? 24 : 0);
+    const incoming = resolveMonsterAttack(monster, defender, { ...defenderStats, tick: state.tick });
+    defender.hp = Math.max(1, defender.hp - incoming.damage);
+    if (incoming.status) defender[incoming.status] = Math.max(defender[incoming.status] || 0, incoming.duration);
+    if (incoming.secondaryStatus) defender[incoming.secondaryStatus] = Math.max(defender[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
+    defender.mood = Math.max(0, defender.mood - 0.4);
+    monster.nextAttackAtTick = state.tick + interval;
+    monster.lastAttackTick = state.tick;
+    if (incoming.log) addLog(state, `${incoming.log} ${defender.name} 承受了 ${incoming.damage} 點傷害。`);
+  }
+
 }
