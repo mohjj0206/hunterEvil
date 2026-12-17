@@ -92,10 +92,20 @@ function makeBuilding(id,b,level=1){
 }
 function makeHunter(h){
  const s=CLASS_STYLE[h.classId]||CLASS_STYLE.berserker,g=new THREE.Group();
- const armor=mat(s.armor,.38,.48),cloth=mat(s.cloth),metal=mat(s.metal,.28,.72),skin=mat("#e8bd98"),dark=mat("#302b30");
- const cape=shadow(add(g,new THREE.ConeGeometry(1.35,3.5,5),0,2.5,-.85));cape.material=cloth;cape.rotation.x=-.25;
+ const gearTier=Math.max(0,Math.min(5,Number(h.gearLevel||h.gear||0))),enhance=Number(h.enhanceLv)||0;
+ const armor=mat(s.armor,.34,.5+gearTier*.07,gearTier>=3?s.glow:null),cloth=mat(s.cloth),metal=mat(s.metal,.22,.72+gearTier*.045,gearTier>=2?s.glow:null),skin=mat("#e8bd98"),dark=mat("#302b30");
+ const cape=shadow(add(g,new THREE.ConeGeometry(1.35+gearTier*.12,3.5+gearTier*.18,5),0,2.5,-.85));cape.material=cloth;cape.rotation.x=-.25;
+ const capeTrim=add(g,new THREE.TorusGeometry(1.05+gearTier*.08,.055,5,18),0,1.15,-1.25);capeTrim.material=mat(s.metal,.3,.6,gearTier>=3?s.glow:null);capeTrim.rotation.x=Math.PI/2;
  const torso=shadow(add(g,new THREE.CapsuleGeometry(.72,.95,5,9),0,2.55,0));torso.material=armor;torso.rotation.z=.02;
  const chest=shadow(add(g,new THREE.BoxGeometry(1.35,.9,.28),0,2.7,.62));chest.material=metal;
+ const crest=shadow(add(g,new THREE.OctahedronGeometry(.34+gearTier*.035,1),0,2.75,.84));crest.material=mat(s.glow,.22,.35,s.glow);
+ const shoulders=[];
+ for(const x of [-1,1]){
+  const pad=shadow(add(g,new THREE.DodecahedronGeometry(.52+gearTier*.07,1),x*.92,3.02,.03));pad.material=metal;shoulders.push(pad);
+  const rivet=add(g,new THREE.SphereGeometry(.13,8,8),x*.92,3.08,.48);rivet.material=mat(s.glow,.2,.2,s.glow);
+ }
+ const pouch=shadow(add(g,new THREE.BoxGeometry(.48,.55,.42),-.72,1.82,.22));pouch.material=mat("#765037");
+ const beltBuckle=add(g,new THREE.BoxGeometry(.38,.38,.14),0,1.95,.69);beltBuckle.material=metal;
  const head=shadow(add(g,new THREE.SphereGeometry(.55,12,10),0,3.8,.05));head.material=skin;
  const helm=shadow(add(g,new THREE.ConeGeometry(.66,.85,7),0,4.35,-.03));helm.material=metal;
  const belt=add(g,new THREE.TorusGeometry(.68,.09,6,14),0,1.95,0);belt.material=mat("#a87a45");
@@ -109,8 +119,11 @@ function makeHunter(h){
  else if(s.weapon==="bow"){weapon=add(leftArm,new THREE.TorusGeometry(.88,.09,7,18,Math.PI),0,-.45,.3);weapon.material=mat("#a77b4b");weapon.rotation.y=Math.PI/2;const string=add(leftArm,new THREE.CylinderGeometry(.025,.025,1.7,5),0,-.45,.35);string.material=mat("#eee0bd");}
  else if(s.weapon==="staff"){weapon=shadow(add(rightArm,new THREE.CylinderGeometry(.07,.11,2.5,8),0,-.4,.28));weapon.material=mat("#76502e");const orb=add(rightArm,new THREE.OctahedronGeometry(.42,1),0,.95,.28);orb.material=mat(s.glow,.22,.1,s.glow);}
  else {weapon=shadow(add(rightArm,new THREE.BoxGeometry(.2,2.5,.35),0,-.45,.35));weapon.material=metal;const guard=add(rightArm,new THREE.BoxGeometry(1.1,.16,.25),0,-1.2,.35);guard.material=mat("#b98a47");}
- const aura=add(g,new THREE.TorusGeometry(1.25,.045,5,32),0,.08,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.65});
- g.userData={leftArm,rightArm,legs,aura,baseY:0};return g;
+ const aura=add(g,new THREE.TorusGeometry(1.25+gearTier*.08,.045+gearTier*.008,5,32),0,.08,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.45+gearTier*.07});
+ let legendRing=null,pet=null;
+ if(gearTier>=3||enhance>=5){legendRing=add(g,new THREE.TorusGeometry(1.55,.055,5,36),0,.12,0);legendRing.rotation.x=Math.PI/2;legendRing.material=new THREE.MeshBasicMaterial({color:gearTier>=4?"#fbbf24":s.glow,transparent:true,opacity:.72});}
+ if(gearTier>=2||enhance>=4){pet=new THREE.Group();pet.position.set(-1.55,2.15,-1.05);g.add(pet);const petColor=gearTier>=4?"#fbbf24":s.glow;const spirit=add(pet,new THREE.OctahedronGeometry(.36+gearTier*.045,1),0,0,0);spirit.material=mat(petColor,.2,.15,petColor);for(let k=0;k<3;k++){const shard=add(pet,new THREE.TetrahedronGeometry(.16,0),Math.cos(k*2.1)*.48,Math.sin(k*2.1)*.48,0);shard.material=mat(petColor,.2,.1,petColor);}}
+ g.userData={leftArm,rightArm,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape};return g;
 }
 function makeMonster(m,index=0){
  const type=String(m.type||"");
