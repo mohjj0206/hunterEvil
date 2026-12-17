@@ -298,10 +298,10 @@ function spawnClassSkillEffect(hunter,target){
  }else if(hunter.classId==="wizard"){
   const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.9,2),glow);orb.position.y=.7;g.add(orb);
   for(let i=0;i<3;i++){const orbit=new THREE.Mesh(new THREE.TorusGeometry(1.35+i*.35,.055,5,28),dark);orbit.rotation.set(i*.8,0,i*.65);g.add(orbit);}
- }else{
+ }else if(hunter.classId==="darkknight"){
   const core=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),dark);core.position.y=.5;g.add(core);
   for(let i=0;i<4;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.2,1.45,5),glow);spike.position.set(Math.cos(i*Math.PI/2)*1.2,.2,Math.sin(i*Math.PI/2)*1.2);spike.rotation.z=Math.PI/2;g.add(spike);}
- }
+ }else{const fallback=new THREE.Mesh(new THREE.SphereGeometry(.8,12,10),glow);g.add(fallback);}
  scene.add(g);
  combatEffects.push({kind:"skill",visual:g,life:.62,max:.62,from:new THREE.Vector3(from.x,4.2,from.z),to:new THREE.Vector3(to.x,4.2,to.z),classId:hunter.classId});
 }
