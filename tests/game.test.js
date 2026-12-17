@@ -331,3 +331,35 @@ test("old saves receive production and shop stock ledgers without resetting play
  ensureEconomyState(s);assert.equal(s.iron,7);assert.equal(s.inventory.ironSword,2);
  assert.equal(s.shopStock.ironSword,0);assert.equal(s.productionLedger.itemsMade,0);
 });
+
+
+import {CLASS_COMBAT,getCombatProfile,resolveHunterAttack,resolveMonsterAttack,rollMonsterLoot,ensureCombatState} from "../src/combat.js";
+test("five classes have distinct combat roles and attack profiles",()=>{
+ const s=createInitialState();const profiles=s.hunters.map(h=>getCombatProfile(h));
+ assert.equal(Object.keys(CLASS_COMBAT).length,5);
+ assert.ok(profiles.some(p=>p.criticalChance>=.2));assert.ok(profiles.some(p=>p.defenseMultiplier<.8));
+ assert.notEqual(getCombatProfile({...s.hunters[0],classId:"wizard"}).damageMultiplier,getCombatProfile({...s.hunters[0],classId:"paladin"}).damageMultiplier);
+});
+test("class combat resolves criticals, class abilities, healing and wizard splash damage",()=>{
+ const s=createInitialState();const dark={...s.hunters[0],classId:"darkknight",hp:20,maxHp:100,attack:25,combatHits:0};
+ const target={id:"target",hp:500,x:100,y:100,alive:true},near={id:"near",hp:500,x:140,y:120,alive:true};s.monsters=[target,near];
+ const drain=resolveHunterAttack(dark,target,s);assert.ok(drain.damage>=2);assert.ok(dark.hp>20);
+ const wizard={...dark,classId:"wizard",hp:20};const splash=resolveHunterAttack(wizard,target,s);assert.ok(splash.splash>0);assert.ok(near.hp<500);
+ const berserker={...dark,classId:"berserker",hp:20,combatHits:0};const rage=resolveHunterAttack(berserker,target,s);assert.ok(rage.damage>berserker.attack);
+});
+test("monster counterattacks apply class mitigation and can knock down hunters",()=>{
+ const s=createInitialState(),h=s.hunters[0];h.classId="paladin";h.hp=3;
+ const m={attack:15};const damage=resolveMonsterAttack(m,h);
+ assert.ok(damage>0);assert.equal(h.hp,0);
+});
+test("monster loot rolls persist rarity and material drops in hunter inventory",()=>{
+ const s=createInitialState();ensureCombatState(s);
+ const loot=rollMonsterLoot("demonFrontier",{type:"Demon"},s);
+ assert.ok(["common","uncommon","rare","epic"].includes(loot.rarity));
+ assert.ok(Array.isArray(loot.drops));assert.ok(s.inventory);
+ for(const drop of loot.drops)assert.ok(s.inventory[drop.item]>=drop.amount);
+});
+test("zone monsters include an elite target with stronger combat and reward attributes",()=>{
+ const s=createInitialState();const elite=s.monsters.find(m=>m.elite);
+ assert.ok(elite);assert.ok(elite.maxHp>s.monsters[0].maxHp);assert.ok(elite.attack>s.monsters[0].attack);assert.equal(elite.lootBonus,2);
+});
