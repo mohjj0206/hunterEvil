@@ -48,7 +48,9 @@ export function advanceMonsterBehavior(monster,hunters=[],tick=0,pack=[]){
     }
   }
   let dx=0,dy=0,state="patrol",desired=profile.preferredRange;
-  if(target){
+  const fleeing=Number.isFinite(monster.packRetreatUntilTick)&&tick>=Number(monster.packRageUntilTick||0)&&tick<monster.packRetreatUntilTick;
+  if(fleeing){dx=monster.homeX-monster.x;dy=monster.homeY-monster.y;state="flee";target=null;}
+  else if(target){
     dx=target.x-monster.x;dy=target.y-monster.y;
     const distance=Math.hypot(dx,dy)||1;
     if(profile.style==="ranged"&&distance<desired*.62){dx=-dx;dy=-dy;state="retreat";}

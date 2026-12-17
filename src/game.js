@@ -7,6 +7,7 @@ import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLoot
 import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
 import { advanceMonsterBehavior } from "./monster-ai.js";
 import { advanceMonsterSkill } from "./monster-skills.js";
+import { advanceMonsterPackTactics, getPackCombatMultiplier } from "./monster-pack.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -436,6 +437,8 @@ export function simulateTick(state) {
       if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.packTargetId = null; monster.packAlertUntilTick = 0; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; monster.nextSkillAtTick = state.tick + 18; }
     }
   }
+  const packEvents = advanceMonsterPackTactics(state.monsters, state.tick);
+  for (const event of packEvents) addLog(state, "⚠️ 魔物群體 " + event.packId + " 的首領倒下，殘黨陷入狂暴並準備撤退！");
 
   for (const hunter of state.hunters) {
     tickCombatStatuses(hunter);
@@ -559,14 +562,15 @@ export function simulateTick(state) {
     const defenderStats = getHunterStatModifiers(defender);
     if (!Number.isFinite(monster.nextSpecialAtTick)) monster.nextSpecialAtTick = state.tick + (monster.elite ? 24 : 0);
     const incoming = resolveMonsterAttack(monster, defender, { ...defenderStats, tick: state.tick });
-    defender.hp = Math.max(1, defender.hp - incoming.damage);
+    const packDamage = Math.max(1, Math.round(incoming.damage * getPackCombatMultiplier(monster)));
+    defender.hp = Math.max(1, defender.hp - packDamage);
     if (incoming.status) defender[incoming.status] = Math.max(defender[incoming.status] || 0, incoming.duration);
     if (incoming.secondaryStatus) defender[incoming.secondaryStatus] = Math.max(defender[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
     defender.mood = Math.max(0, defender.mood - 0.4);
     monster.nextAttackAtTick = state.tick + interval;
     monster.lastAttackTick = state.tick;
     monster.lastAttackedHunterId = defender.id;
-    if (incoming.log) addLog(state, `${incoming.log} ${defender.name} 承受了 ${incoming.damage} 點傷害。`);
+    if (incoming.log) addLog(state, `${incoming.log} ${defender.name} 承受了 ${packDamage} 點傷害。`);
   }
 
 }

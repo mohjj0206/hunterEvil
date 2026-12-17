@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { advanceMonsterPackTactics, getPackCombatMultiplier } from "../src/monster-pack.js";
+import { advanceMonsterBehavior } from "../src/monster-ai.js";
+const m=(id,role,x)=>({id,packId:"wolf-pack",packRole:role,x,y:0,hp:50,alive:true});
+test("living alpha leader inspires nearby pack members but not distant members",()=>{const a=m("alpha","alpha",0),n=m("near","member",80),f=m("far","member",240);advanceMonsterPackTactics([a,n,f],10);assert.equal(getPackCombatMultiplier(a),1.05);assert.equal(getPackCombatMultiplier(n),1.14);assert.equal(getPackCombatMultiplier(f),1);assert.equal(n.packMorale,"confident");});
+test("leader death enrages survivors then breaks morale and triggers retreat",()=>{const a=m("alpha","alpha",0),n=m("member","member",30);a.alive=false;a.hp=0;const events=advanceMonsterPackTactics([a,n],100);assert.equal(events.length,1);assert.equal(events[0].type,"leader-fallen");assert.equal(n.packMorale,"enraged");assert.equal(getPackCombatMultiplier(n),1.28);advanceMonsterPackTactics([a,n],119);assert.equal(n.packMorale,"broken");assert.equal(getPackCombatMultiplier(n),.72);advanceMonsterPackTactics([a,n],150);assert.equal(n.packMorale,"scattered");assert.equal(getPackCombatMultiplier(n),1);});
+test("respawned alpha restores pack morale and removes retreat timers",()=>{const a=m("alpha","alpha",0),n=m("member","member",40);a.alive=false;a.hp=0;advanceMonsterPackTactics([a,n],50);a.alive=true;a.hp=50;advanceMonsterPackTactics([a,n],70);assert.equal(n.packMorale,"confident");assert.equal(n.packAttackMultiplier,1.14);assert.equal(n.packRetreatUntilTick,undefined);});
+
+test("leaderless broken pack switches to a visible flee behavior",()=>{const a=m("alpha","alpha",0),n=m("member","member",80);a.alive=false;a.hp=0;advanceMonsterPackTactics([a,n],100);advanceMonsterPackTactics([a,n],120);const result=advanceMonsterBehavior(n,[{id:"hunter",x:100,y:0,hp:100}],121,[a,n]);assert.equal(result.state,"flee");assert.equal(n.behaviorTargetId,null);});
