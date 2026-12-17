@@ -302,3 +302,18 @@ test("hunter healing aura opacity returns to its gear-tier baseline after servic
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/u\.aura\.material\.opacity=\.45\+u\.gearTier\*\.07/);
 });
+
+test("five hunter classes have distinct 3D head silhouettes and gear-tier armor details",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const id of ["wizard","ranger","paladin","darkknight"])assert.ok(source.includes('h.classId==="'+id+'"'));
+ assert.match(source,/classHeadpiece/);
+ assert.match(source,/chestTrim/);
+ assert.match(source,/gearTier>=4/);
+ assert.match(source,/lastHp:Number\(h.hp\)/);
+});
+test("hunter damage causes a short state-driven recoil animation",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/hitPulse=hitAge>=0&&hitAge<\.24/);
+ assert.match(source,/g\.position\.y=hitPulse\*\.18/);
+ assert.match(source,/g\.rotation\.z=.*hitPulse\*\.12/);
+});
