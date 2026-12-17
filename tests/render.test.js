@@ -103,3 +103,9 @@ test("3D hunter movement and attack animation plus impact effects are state-driv
  assert.match(source,/item\.hp<old/);
  assert.match(source,/e\.line\.geometry\.dispose\(\)/);
 });
+
+test("3D syncGroup closes the unit update loop and keeps action-based animation active",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function syncGroup\([\s\S]*?for\(const \[id,g\] of map\)/);
+ assert.doesNotMatch(source,/u\.legs\?\.forEach\(\(leg,i\)=>Math\.sin/);
+});

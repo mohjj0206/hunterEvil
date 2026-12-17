@@ -274,7 +274,7 @@ function syncState(state){
  syncUnitHud(state);
 }
 function animate(){
- if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();updateCombatEffects(.016);for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;u.legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(t*5+i*Math.PI)*.12);}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of Object.entries(zoneGroups)){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
+ if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();updateCombatEffects(.016);for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of Object.entries(zoneGroups)){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
 }
 export function renderWorld(container,state){
  if(!container)return;
