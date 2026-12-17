@@ -461,19 +461,19 @@ test("hunters return to the 3D village while using services and stay in the biom
 
 test("hunters targeting the same monster form melee and ranged combat rows",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
- const start=source.indexOf("function positionForHunter("),end=source.indexOf("\\nfunction positionForMonster(",start);
+ const start=source.indexOf("function positionForHunter("),end=source.indexOf("\nfunction positionForMonster(",start);
  const transform=source.slice(start,end);
  assert.ok(start>=0&&end>start,"hunter transform must be independently testable");
- assert.match(transform,/h\.action!==\\"attack\\"\|\|!h\.target/);
+ assert.match(transform,/h\.action!=="attack"\|\|!h\.target/);
  assert.match(transform,/party=\(state\?\.hunters\|\|\[\]\)\.filter/);
- assert.match(transform,/const ranged=h\.classId===\\"ranger\\"\|\|h\.classId===\\"wizard\\"/);
+ assert.match(transform,/const ranged=h\.classId==="ranger"\|\|h\.classId==="wizard"/);
  assert.match(transform,/const radius=ranged\?7\.1:3\.25/);
  assert.match(transform,/roleSlot\/roleCount/);
 });
 
 test("boss attack telegraphs have a larger arena-wide danger ring and longer warning window",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
- const start=source.indexOf("function spawnMonsterTelegraph("),end=source.indexOf("\\nfunction spawnMonsterStrike(",start);
+ const start=source.indexOf("function spawnMonsterTelegraph("),end=source.indexOf("\nfunction spawnMonsterStrike(",start);
  const telegraph=source.slice(start,end);
  assert.ok(start>=0&&end>start,"monster telegraph factory must exist");
  assert.match(telegraph,/const boss=!!monster\.boss/);
