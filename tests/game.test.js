@@ -175,7 +175,6 @@ test("class skill points are granted on level-up and spent on class skills",()=>
 test("hunter commands can pause hunting, sell drops, and protect the last villager",()=>{const s=createInitialState(),h=s.hunters[0];h.kills=10;assert.equal(setHunterCommand(s,h.id,"rest").ok,true);assert.equal(h.command,"rest");const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"sell").ok,true);simulateTick(s);assert.equal(s.gold,gold+20);for(const x of [...s.hunters.slice(1)])setHunterCommand(s,x.id,"dismiss");assert.equal(setHunterCommand(s,h.id,"dismiss").ok,false);});
 test("old saves receive defaults for the hunter progression systems",()=>{const s=createInitialState();delete s.inventory;delete s.hunters[0].equipment;ensureHunterProgression(s);assert.deepEqual(s.hunters[0].equipment,{weapon:null,armor:null,accessory:null});assert.deepEqual(s.inventory,{});});
 
-import { EXPEDITIONS, startExpedition, updateExpeditionTick, isHunterOnExpedition } from "../src/expedition.js";
 test("expedition requires three unique living hunters and kill progression unlock",()=>{
  const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
  assert.equal(startExpedition(s,"shadowMine",ids).ok,false);
@@ -590,7 +589,7 @@ test("expedition validates readiness and handles full party defeat without award
 });
 test("expedition UI exposes boss phase, raid log and individual party health",()=>{
  const ui=readFileSync(new URL("../src/ui.js",import.meta.url),"utf8");
- assert.match(ui,/raid-party/);assert.match(ui,/首領階段 P/);assert.match(ui,/damageByHunter/);
+ assert.match(ui,/raid-party/);assert.match(ui,/首領階段 P/);assert.match(ui,/lastEvent/);
 });
 test("expedition visual event stream is connected to the Three.js renderer",()=>{
  const renderer=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
