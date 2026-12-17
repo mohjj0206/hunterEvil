@@ -386,6 +386,22 @@ test("village residents attach to the active scene and animate between built fac
  assert.match(source,/building\.userData\.footprintD/);
 });
 
+test("hunters face their live monster target while approaching and attacking",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/targetPosition=target\?positionForMonster\(target,Math\.max\(0,targetIndex\),lastState\):null/);
+ assert.match(source,/g\.rotation\.y=facing!==null\?facing\+\(attack\?Math\.sin\(cycle\*\.5\)\*\.055:0\)/);
+});
+
+test("monsters show a live target ring and recoil when their health decreases",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const targetRing=new THREE\.Mesh\(new THREE\.RingGeometry/);
+ assert.match(source,/targetRing\.visible=focused/);
+ assert.match(source,/focused=\(lastState\?\.hunters\|\|\[\]\)\.some\(h=>h\.target===item\.id/);
+ assert.match(source,/if\(Number\(item\.hp\)<\(u\.lastHp\?\?Number\(item\.hp\)\)\)u\.hitAt=now/);
+ assert.match(source,/g\.scale\.setScalar\(sc\*\(1\+hitPulse\*\.09\)\)/);
+ assert.match(source,/g\.rotation\.z=.*hitPulse\*\.12/);
+});
+
 test("hunters return to the 3D village while using services and stay in the biome while hunting",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  const start=source.indexOf("function positionForHunter(");
