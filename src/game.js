@@ -75,7 +75,9 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
   const zone = HUNTING_ZONES[zoneId] || HUNTING_ZONES.corruptedForest;
   return Array.from({ length: 7 }, (_, i) => {
     const hp = zone.hp + (i % 3) * Math.round(zone.hp * 0.28);
-    return { id: `m-${zoneId}-${i}`, type: zone.monsterNames[i % zone.monsterNames.length], hp, maxHp: hp,
+    const elite=i===6, monsterHp=elite?Math.round(hp*2.4):hp;
+    return { id: `m-${zoneId}-${i}`, type: zone.monsterNames[i % zone.monsterNames.length], hp:monsterHp, maxHp:monsterHp,
+      attack:Math.round((5+zone.reward*3)*(elite?1.65:1)), attackCooldown:Math.floor(Math.random()*8), elite, lootBonus:elite?2:1,
       x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0 };
   });
 }
