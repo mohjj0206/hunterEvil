@@ -428,8 +428,8 @@ test("training ground grants experience and research boosts the training reward"
 });
 test("supply-chain and alchemy research increase actual production output",()=>{
  const s=createInitialState();s.buildings.library.level=1;s.buildings.refinery.level=1;s.buildings.alchemist.level=1;
- s.iron=8;s.herbs=4;s.essence=20;s.gold=5000;s.rareEssence=5;
- researchVillage(s,"fieldManual");researchVillage(s,"supplyChain");researchVillage(s,"monsterLore");researchVillage(s,"alchemy");
+ s.iron=8;s.herbs=4;s.essence=20;s.processedGoods=2;s.gold=5000;s.rareEssence=5;
+ assert.equal(researchVillage(s,"fieldManual").ok,true);assert.equal(researchVillage(s,"supplyChain").ok,true);assert.equal(researchVillage(s,"monsterLore").ok,true);assert.equal(researchVillage(s,"alchemy").ok,true);
  const made=processVillageProduction(s);
  assert.equal(made.refinedIron,2);assert.equal(made.potions,3);
 });
