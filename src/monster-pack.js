@@ -10,8 +10,9 @@ export function advanceMonsterPackTactics(monsters=[],tick=0){
    for(const member of living){member.packAttackMultiplier=member===leader?1.05:(distance(member,leader)<=155?1.14:1);member.packMorale="confident";delete member.packLeaderLostAtTick;delete member.packRageUntilTick;delete member.packRetreatUntilTick;}
    continue;
   }
+  let announced=false;
   for(const member of living){
-   if(!Number.isFinite(member.packLeaderLostAtTick)){member.packLeaderLostAtTick=tick;member.packRageUntilTick=tick+18;member.packRetreatUntilTick=tick+46;events.push({type:"leader-fallen",packId,monsterId:member.id});}
+   if(!Number.isFinite(member.packLeaderLostAtTick)){member.packLeaderLostAtTick=tick;member.packRageUntilTick=tick+18;member.packRetreatUntilTick=tick+46;if(!announced){events.push({type:"leader-fallen",packId,monsterId:member.id});announced=true;}}
    if(tick<member.packRageUntilTick){member.packAttackMultiplier=1.28;member.packMorale="enraged";}
    else if(tick<member.packRetreatUntilTick){member.packAttackMultiplier=.72;member.packMorale="broken";}
    else{member.packAttackMultiplier=1;member.packMorale="scattered";}

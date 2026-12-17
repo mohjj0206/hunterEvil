@@ -702,6 +702,7 @@ function syncGroup(map,items,make,key,place,kind){
  const strike=elapsed>=0&&elapsed<.28?Math.sin(elapsed/.28*Math.PI):0;
  if(item.behaviorState==="pursue")g.rotation.z=-.055;
  else if(item.behaviorState==="retreat")g.rotation.z=.045;
+ else if(item.behaviorState==="flee")g.rotation.z=.12;
  else if(item.behaviorState==="stalk"||item.behaviorState==="kite")g.rotation.z=Math.sin(t*2.1)*.025;
  else g.rotation.z=Math.sin(t*.7+u.phase)*.012;
  if(u.kind==="wolf"){g.rotation.x=-strike*.18;if(u.tail)u.tail.rotation.x=Math.sin(t*2.3)*.28+strike*.22;}
