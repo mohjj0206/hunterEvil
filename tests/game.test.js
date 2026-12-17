@@ -5,6 +5,7 @@ import { createInitialState, loadState, saveState, getHunterNeeds, gainExperienc
 import { projectIso } from "../src/render.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier, getHunterLifeStatus } from "../src/hunter-life.js";
 import { getHunterAttackRange, getHunterEngagementPoint } from "../src/hunter-ai.js";
+import { advanceMonsterBehavior, getMonsterBehaviorProfile } from "../src/monster-ai.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
   const state = createInitialState();
@@ -719,4 +720,34 @@ test("drain monster elites recover health from special attacks",()=>{
  const m={trait:"drain",elite:true,hp:40,maxHp:100,attack:20,nextSpecialAtTick:0},h={classId:"berserker",defense:0};
  const result=resolveMonsterAttack(m,h,{tick:1});
  assert.ok(result.special);assert.ok(result.selfHeal>0);assert.ok(m.hp>40);
+});
+
+test("melee monsters detect and pursue hunters with species-specific speed",()=>{
+ const fast={id:"wolf",trait:"wolf",x:100,y:100,hp:40,alive:true};
+ const slow={id:"slime",trait:"slime",x:100,y:100,hp:40,alive:true};
+ const hunter={id:"h1",x:220,y:100,hp:100};
+ const a=advanceMonsterBehavior(fast,[hunter],10),b=advanceMonsterBehavior(slow,[hunter],10);
+ assert.equal(a.state,"pursue");assert.equal(b.state,"pursue");
+ assert.ok(fast.x-slow.x>0);
+ assert.equal(fast.aggroTargetId,"h1");
+});
+test("ranged monsters retreat when hunters enter their personal space and keep distance",()=>{
+ const m={id:"caster",trait:"poison",x:100,y:100,hp:50,alive:true};
+ const h={id:"h1",x:130,y:100,hp:100};
+ const before=Math.hypot(h.x-m.x,h.y-m.y);
+ const result=advanceMonsterBehavior(m,[h],20);
+ assert.equal(result.state,"retreat");
+ assert.ok(Math.hypot(h.x-m.x,h.y-m.y)>before);
+});
+test("monsters patrol home when no hunter is detected and forget targets after disengaging",()=>{
+ const m={id:"guard",trait:"armored",x:100,y:100,hp:50,alive:true,homeX:100,homeY:100,aggroTargetId:"h1"};
+ const far={id:"h1",x:900,y:500,hp:100};
+ const result=advanceMonsterBehavior(m,[far],120);
+ assert.equal(result.state,"patrol");assert.equal(m.aggroTargetId,null);
+ assert.ok(Math.hypot(m.x-100,m.y-100)<30);
+});
+test("bosses have wider detection and a slower movement profile",()=>{
+ const normal=getMonsterBehaviorProfile({trait:"wolf"});
+ const boss=getMonsterBehaviorProfile({trait:"wolf",boss:true});
+ assert.ok(boss.detect>normal.detect);assert.ok(boss.speed<normal.speed);
 });

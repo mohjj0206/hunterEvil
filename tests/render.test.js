@@ -526,3 +526,9 @@ test("monster 3D attack animation is driven by simulation attack ticks and speci
  assert.match(source,/item\.lastAttackTick!==u\.lastAttackTick/);
  for(const kind of ["wolf","golem","dragon","wraith","slime"])assert.ok(source.includes(`u.kind==="${kind}"`),"missing "+kind+" attack animation");
 });
+
+test("3D monster rendering consumes wilderness behavior state",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/item\.behaviorState/);
+ assert.match(source,/behaviorState==="pursue"/);
+});

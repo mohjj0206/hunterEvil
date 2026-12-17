@@ -5,6 +5,7 @@ import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade, ge
 import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } from "./party-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity, getMonsterCombatProfile } from "./combat.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
+import { advanceMonsterBehavior } from "./monster-ai.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -430,7 +431,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.nextAttackAtTick = state.tick + 8; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; }
     }
   }
 
@@ -519,6 +520,14 @@ export function simulateTick(state) {
       }
     }
   }
+  // Wilderness ecology: monsters patrol their home territory, detect nearby hunters,
+  // pursue melee targets, and kite at range instead of remaining as static props.
+  for (const monster of state.monsters) {
+    if (!monster.alive || monster.hp <= 0) continue;
+    const nearbyHunters = state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id));
+    advanceMonsterBehavior(monster, nearbyHunters, state.tick);
+  }
+
   // Monsters act independently of hunter attack events. Each living monster gets
   // one scheduled attack, so a party focus-firing the same target cannot multiply
   // its retaliation count within a single simulation tick.
