@@ -594,15 +594,32 @@ function resize(){
 }
 function positionForHunter(h,state=lastState){
  // Service actions are simulated on the village grid (40 logical units per tile).
- // Render them at the matching village coordinates instead of leaving the hunter
- // stranded in the selected hunting biome while eating, healing, trading or resting.
  const villageServices=["heal","eat","sleep","relax","trade","store"];
  if(villageServices.includes(h.action)){
   return {x:(Number(h.x??480)-480)*.185,z:(Number(h.y??280)-280)*.185};
  }
  const zone=ZONES[state?.zoneId]||ZONES.corruptedForest;
- // Hunters and monsters share the same logical transform while hunting.
- return {x:zone.center[0]+(Number(h.x??300)-700)*.16,z:zone.center[1]+(Number(h.y??220)-220)*.16};
+ const base={x:zone.center[0]+(Number(h.x??300)-700)*.16,z:zone.center[1]+(Number(h.y??220)-220)*.16};
+ // Once the party reaches melee range, render a deliberate front/back formation
+ // around the shared target. The simulation coordinates remain authoritative.
+ if(h.action!=="attack"||!h.target)return base;
+ const target=(state?.monsters||[]).find(m=>m.id===h.target&&m.alive!==false);
+ if(!target)return base;
+ const targetIndex=(state?.monsters||[]).findIndex(m=>m.id===target.id);
+ const center=positionForMonster(target,Math.max(0,targetIndex),state);
+ const party=(state?.hunters||[]).filter(member=>member.action==="attack"&&member.target===h.target&&member.hp>0)
+  .slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+ if(party.length<2)return base;
+ const slot=Math.max(0,party.findIndex(member=>member.id===h.id));
+ const ranged=h.classId==="ranger"||h.classId==="wizard";
+ const sameRole=party.filter(member=>(member.classId==="ranger"||member.classId==="wizard")===ranged);
+ const roleSlot=Math.max(0,sameRole.findIndex(member=>member.id===h.id));
+ const roleCount=Math.max(1,sameRole.length);
+ const angle=(roleSlot/roleCount)*Math.PI*2+(ranged?Math.PI/roleCount:0);
+ const radius=ranged?7.1:3.25;
+ // A tiny deterministic slot offset prevents same-role models from overlapping.
+ const stagger=(slot%2)*.35;
+ return {x:center.x+Math.cos(angle)*(radius+stagger),z:center.z+Math.sin(angle)*(radius+stagger)};
 }
 function positionForMonster(m,index,state){
  const zone=ZONES[state.zoneId]||ZONES.corruptedForest;const x=(Number(m.x||700)-700)*.16+(index%4-1.5)*5;const z=(Number(m.y||220)-220)*.16+(Math.floor(index/4)-.5)*6;
@@ -724,12 +741,20 @@ function spawnBossPhaseBurst(monster){
 }
 function spawnMonsterTelegraph(monster){
  const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.22,p.z);
- const color=monster.trait==="poison"?"#7de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":"#fb654f";
+ const boss=!!monster.boss,color=monster.trait==="poison"?"#7de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":boss?"#ff3f78":"#fb654f";
+ const radius=boss?5.25:2.1;
  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.82,side:THREE.DoubleSide,depthWrite:false});
- const ring=new THREE.Mesh(new THREE.RingGeometry(2.1,2.42,40),material);ring.rotation.x=-Math.PI/2;g.add(ring);
- const inner=new THREE.Mesh(new THREE.RingGeometry(1.45,1.58,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.04;g.add(inner);
- for(let i=0;i<8;i++){const mark=new THREE.Mesh(new THREE.ConeGeometry(.16,.8,4),material);const angle=i*Math.PI/4;mark.position.set(Math.cos(angle)*2.65,.12,Math.sin(angle)*2.65);mark.rotation.z=Math.PI/2;mark.rotation.y=-angle;g.add(mark);}
- scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:.72,max:.72});
+ const ring=new THREE.Mesh(new THREE.RingGeometry(radius,radius+(boss?.42:.32),boss?64:40),material);ring.rotation.x=-Math.PI/2;g.add(ring);
+ const innerRadius=boss?3.25:1.45;
+ const inner=new THREE.Mesh(new THREE.RingGeometry(innerRadius,innerRadius+(boss?.2:.13),boss?56:32),new THREE.MeshBasicMaterial({color:boss?"#fbbf24":color,transparent:true,opacity:.62,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.04;g.add(inner);
+ const marks=boss?16:8;
+ for(let i=0;i<marks;i++){const angle=i*Math.PI*2/marks,reach=radius+(boss?.55:.55),mark=new THREE.Mesh(new THREE.ConeGeometry(boss?.22:.16,boss?1.25:.8,4),material);mark.position.set(Math.cos(angle)*reach,.12,Math.sin(angle)*reach);mark.rotation.z=Math.PI/2;mark.rotation.y=-angle;g.add(mark);}
+ if(boss){
+  const spokes=new THREE.Group();
+  for(let i=0;i<4;i++){const blade=new THREE.Mesh(new THREE.BoxGeometry(.22,.08,radius*1.65),new THREE.MeshBasicMaterial({color:"#ffd166",transparent:true,opacity:.62}));blade.position.y=.08;blade.rotation.y=i*Math.PI/4;spokes.add(blade);}
+  g.add(spokes);
+ }
+ scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:boss?1.15:.72,max:boss?1.15:.72});
 }
 function spawnMonsterStrike(monster,hunter,state){
  const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter,state);
