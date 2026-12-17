@@ -375,9 +375,24 @@ test("village residents follow schedules to real built facilities rather than wa
 
 test("village residents attach to the active scene and animate between built facilities",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
- assert.match(source,/function makeVillageActor\([\s\S]*?scene\.add\(g\);villageActors\.push\(g\);return g;/);
- assert.doesNotMatch(source,/tool\};group\.add\(g\);villageActors/);
+ const start=source.indexOf("function makeVillageActor(");
+ const end=source.indexOf("\nfunction makeBuilding(",start);
+ const actorFactory=source.slice(start,end);
+ assert.ok(start>=0&&end>start,"makeVillageActor must be a complete, independently testable function");
+ assert.match(actorFactory,/scene\.add\(g\);villageActors\.push\(g\);return g;/);
+ assert.doesNotMatch(actorFactory,/\bgroup\.add\(g\)/);
  assert.match(source,/const route=\[null,\.\.\.stops,null\]/);
  assert.match(source,/const working=!travel&&!!route\[slot\]/);
  assert.match(source,/building\.userData\.footprintD/);
+});
+
+test("hunters return to the 3D village while using services and stay in the biome while hunting",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ const start=source.indexOf("function positionForHunter(");
+ const end=source.indexOf("\nfunction positionForMonster(",start);
+ const transform=source.slice(start,end);
+ assert.ok(start>=0&&end>start,"hunter world transform must exist");
+ for(const action of ["heal","eat","sleep","relax","trade","store"])assert.ok(transform.includes('"'+action+'"'),"missing village service action "+action);
+ assert.match(transform,/\(Number\(h\.x\?\?480\)-480\)\*\.185/);
+ assert.match(transform,/zone\.center\[0\]\+\(Number\(h\.x\?\?300\)-700\)\*\.16/);
 });
