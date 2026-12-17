@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS, DIFFICULTY_MODES, setWorldDifficulty } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier, getHunterLifeStatus } from "../src/hunter-life.js";
+import { getHunterAttackRange, getHunterEngagementPoint } from "../src/hunter-ai.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
   const state = createInitialState();
@@ -675,4 +676,30 @@ test("resting restores stamina and prevents hunger from increasing",()=>{
  assert.ok(h.energy>12);
  assert.ok(h.mood>30);
  assert.ok(h.hunger<40);
+});
+
+test("hunters wait for missing critical services instead of returning to dangerous hunting",()=>{
+ const s=createInitialState(),h=s.hunters[0];
+ h.hp=1;s.buildings.infirmary.level=0;
+ assert.equal(getHunterNeeds(h,s),"等待補給");
+ h.hp=h.maxHp;h.hunger=8;s.buildings.restaurant.level=0;s.food=0;
+ assert.equal(getHunterNeeds(h,s),"等待補給");
+});
+test("hunters consume emergency rations only at critical hunger when food exists",()=>{
+ const s=createInitialState(),h=s.hunters[0];
+ s.buildings.restaurant.level=0;h.hunger=10;s.tick=29;
+ const food=s.food;simulateTick(s);
+ assert.equal(s.food,food-1);
+ assert.ok(h.hunger>10);
+});
+test("class roles use distinct melee and ranged engagement distances",()=>{
+ assert.ok(getHunterAttackRange({classId:"ranger"})>getHunterAttackRange({classId:"berserker"}));
+ assert.ok(getHunterAttackRange({classId:"wizard"})>getHunterAttackRange({classId:"paladin"}));
+ assert.equal(getHunterAttackRange({classId:"darkknight"}),44);
+});
+test("ranged hunters approach to a preferred standoff point rather than standing on the monster",()=>{
+ const h={classId:"ranger",x:0,y:0},m={x:100,y:0};
+ const p=getHunterEngagementPoint(h,m);
+ assert.ok(p.x<100);
+ assert.ok(Math.hypot(p.x-m.x,p.y-m.y)>40);
 });

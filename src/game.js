@@ -1,7 +1,7 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
 import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, processHunterDeposit, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp, ensureVillageResearch, getVillageResearchModifiers, processTrainingGround } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
-import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
+import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade, getHunterAttackRange, getHunterEngagementPoint } from "./hunter-ai.js";
 import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } from "./party-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
@@ -140,13 +140,16 @@ export function getHunterNeeds(hunter, state = null) {
     [hunter.energy < 20, "休息", "inn"],
     [hunter.mood < 22, "放鬆", "tavern"]
   ];
-  for (const [needed, label, building] of services) {
+  let blockedNeed = null;
+  for (const [needed, label] of services) {
     if (!needed) continue;
     if (!state || canHunterUseService(state,hunter,label)) return label;
+    blockedNeed ||= label;
   }
   if(state&&hunter.command==="store"&&Object.values(hunter.bag||{}).some(n=>n>0)&&state.buildings?.warehouse?.level)return "存放戰利品";
   if(state&&hunter.command==="store"&&!Object.values(hunter.bag||{}).some(n=>n>0))hunter.command="auto";
   if(state&&shouldReturnToTrade(hunter,state))return "出售戰利品";
+  if(blockedNeed)return "等待補給";
   return "狩獵";
 }
 
@@ -447,10 +450,17 @@ export function simulateTick(state) {
     if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.55); hunter.mood = Math.min(100, hunter.mood + 0.035); hunter.hp = Math.min(getEffectiveMaxHp(hunter), hunter.hp + 0.08); continue; }
     if (hunter.command === "donate") { const donation = Math.min(hunter.goldEarned, Math.max(1, Math.floor(hunter.goldEarned * 0.1))); hunter.goldEarned -= donation; state.gold += donation; hunter.command = "auto"; addLog(state, `${hunter.name} 將 ${donation} 金幣捐獻給村莊。`); }
     if (hunter.command === "sell") { const value = hunter.kills * 2; if (value > 0) { state.gold += value; hunter.kills = 0; addLog(state, `${hunter.name} 出售狩獵戰利品，獲得 ${value} 金幣。`); } hunter.command = "auto"; }
-    if(state.tick%30===0)processHunterShopping(state,hunter);
+    if(state.tick%30===0){
+      processHunterShopping(state,hunter);
+      // Emergency rations keep hunters alive when the restaurant is unavailable;
+      // normal restaurant service still triggers first at the higher hunger threshold.
+      if(hunter.hunger<14&&state.food>0){state.food--;hunter.hunger=Math.min(100,hunter.hunger+36);hunter.mood=Math.min(100,hunter.mood+1);addLog(state,`${hunter.name} 領取一份村莊口糧，暫時緩解飢餓。`);}
+    }
     const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
-      hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax", "出售戰利品":"trade", "存放戰利品":"store" })[need];
+      hunter.waitingForService = need === "等待補給" ? getHunterNeeds(hunter,state) : null;
+      hunter.action = need === "等待補給" ? "idle" : ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax", "出售戰利品":"trade", "存放戰利品":"store" })[need];
+      if(need === "等待補給"){hunter.target=null;continue;}
       if (hunter.serviceCooldown > 0) continue;
       const arrived = moveHunterToService(hunter, state, need);
       if (arrived) {
@@ -462,12 +472,15 @@ export function simulateTick(state) {
     }
 
     if (hunter.command === "hunt" || hunter.command === "auto") { /* continue autonomous hunting */ }
+    hunter.waitingForService = null;
     const target = selectMonsterTarget(hunter,state.monsters);
     if (!target) { hunter.action = "idle"; continue; }
     hunter.target = target.id;
-    if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > 38) {
+    const attackRange = getHunterAttackRange(hunter);
+    if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > attackRange) {
       hunter.action = "hunt";
-      moveToward(hunter, target.x - 22 + (hunter.id.charCodeAt(2) % 20), target.y + 12, hunter.slowTicks > 0 ? 0.8 : 1.45);
+      const approach = getHunterEngagementPoint(hunter,target);
+      moveToward(hunter, approach.x, approach.y, hunter.slowTicks > 0 ? 0.8 : 1.45);
     } else {
       hunter.action = "attack";
       if (hunter.cooldown === 0) {
