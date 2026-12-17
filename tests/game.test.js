@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS, DIFFICULTY_MODES, setWorldDifficulty } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier, getHunterLifeStatus } from "../src/hunter-life.js";
+import { getMonsterCombatProfile, resolveMonsterAttack } from "../src/combat.js";
 import { getHunterAttackRange, getHunterEngagementPoint } from "../src/hunter-ai.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -702,4 +703,21 @@ test("ranged hunters approach to a preferred standoff point rather than standing
  const p=getHunterEngagementPoint(h,m);
  assert.ok(p.x<100);
  assert.ok(Math.hypot(p.x-m.x,p.y-m.y)>40);
+});
+
+test("monster archetypes have distinct attack cadence and boss phase pressure",()=>{
+ assert.ok(getMonsterCombatProfile({trait:"berserk"}).interval<getMonsterCombatProfile({trait:"armored"}).interval);
+ assert.ok(getMonsterCombatProfile({trait:"frost"}).interval>getMonsterCombatProfile({trait:"poison"}).interval);
+ assert.equal(getMonsterCombatProfile({trait:"armored",boss:true}).interval,8);
+});
+test("frost and poison monsters apply signature effects on deterministic attack cycles",()=>{
+ const frost={trait:"frost",hp:100,maxHp:100,attack:10,attackCount:2};
+ const poison={trait:"poison",hp:100,maxHp:100,attack:10,attackCount:3},h={classId:"berserker",defense:0};
+ assert.equal(resolveMonsterAttack(frost,h,{tick:1}).secondaryStatus,"slowTicks");
+ assert.equal(resolveMonsterAttack(poison,h,{tick:1}).secondaryStatus,"poisonTicks");
+});
+test("drain monster elites recover health from special attacks",()=>{
+ const m={trait:"drain",elite:true,hp:40,maxHp:100,attack:20,nextSpecialAtTick:0},h={classId:"berserker",defense:0};
+ const result=resolveMonsterAttack(m,h,{tick:1});
+ assert.ok(result.special);assert.ok(result.selfHeal>0);assert.ok(m.hp>40);
 });
