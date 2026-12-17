@@ -667,7 +667,7 @@ function syncGroup(map,items,make,key,place,kind){
  else if(item.action==="down"){u.leftArm.rotation.x=-.9;u.rightArm.rotation.x=-.9;u.headPivot.rotation.x=.65;u.legs.forEach((leg,j)=>leg.rotation.x=j===0?-.55:.25);g.rotation.z=.48;}
  const attacks=item.combatCounters?.attacks||0;
  if(attacks>u.lastAttacks){const target=(lastState?.monsters||[]).find(m=>m.id===item.target);spawnClassSkillEffect(item,target);u.lastAttacks=attacks;}
- const shieldTicks=item.shieldTicks||0;if(shieldTicks>u.lastShieldTicks&&item.classId==="paladin")spawnClassSkillEffect({...item,classId:"paladin"},null);
+ const shieldTicks=item.shieldTicks||0;if(shieldTicks>u.lastShieldTicks)spawnClassSkillEffect({...item,classId:"paladin"},null);
  u.lastShieldTicks=shieldTicks;u.lastAction=item.action;
 }else{
  const u=g.userData,now=clock.getElapsedTime(),t=now*.9+u.phase;
