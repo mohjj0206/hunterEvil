@@ -302,8 +302,8 @@ function syncGroup(map,items,make,key,place,kind){
  const shieldTicks=item.shieldTicks||0;if(shieldTicks>u.lastShieldTicks&&item.classId==="paladin")spawnClassSkillEffect({...item,classId:"paladin"},null);
  u.lastShieldTicks=shieldTicks;u.lastAction=item.action;
 }else{
- const u=g.userData,t=clock.getElapsedTime()*.9+u.phase;
- const elapsed=t/0.9-(u.attackAt??-10),lunge=elapsed>=0&&elapsed<.28?Math.sin((elapsed/.28)*Math.PI):0;
+ const u=g.userData,now=clock.getElapsedTime(),t=now*.9+u.phase;
+ const elapsed=now-(u.attackAt??-10),lunge=elapsed>=0&&elapsed<.28?Math.sin((elapsed/.28)*Math.PI):0;
  if(u.attackDir&&lunge>0){g.position.x=p.x+u.attackDir.x*lunge*2.8;g.position.z=p.z+u.attackDir.z*lunge*2.8;g.rotation.x=-lunge*.12;}else{g.position.x=p.x;g.position.z=p.z;g.rotation.x=0;}
  const attackCooldown=item.attackCooldown||0;
  if(item.elite&&attackCooldown===5&&u.lastAttackCooldown!==5)spawnMonsterTelegraph(item);
