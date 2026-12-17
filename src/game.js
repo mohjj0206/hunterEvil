@@ -514,7 +514,8 @@ export function simulateTick(state) {
     if (state.tick < (monster.nextAttackAtTick || interval)) continue;
     const candidates = state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id));
     if (!candidates.length) continue;
-    const defender = selectMonsterAggroTarget(monster, candidates) || candidates[0];
+    const defender = selectMonsterAggroTarget(monster, candidates);
+    if (!defender) continue;
     const defenderStats = getHunterStatModifiers(defender);
     if (!Number.isFinite(monster.nextSpecialAtTick)) monster.nextSpecialAtTick = state.tick + (monster.elite ? 24 : 0);
     const incoming = resolveMonsterAttack(monster, defender, { ...defenderStats, tick: state.tick });
