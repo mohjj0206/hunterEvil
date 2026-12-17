@@ -277,7 +277,7 @@ test("bosses enter a visible enraged second phase at 65 percent health",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/ratio<=\.30\?3:ratio<=\.65\?2:1/);
  assert.match(source,/phaseAura\.visible=phase>1/);
- assert.match(source,/spawnBossPhaseBurst\(item\)/);
+ assert.match(source,/spawnBossPhaseBurst\(\{\.\.\.item,phase\}\)/);
  assert.match(source,/function spawnBossPhaseBurst\(monster\)/);
  assert.match(source,/phaseEffectPlayed<phase/);
 });
