@@ -151,3 +151,39 @@ test("3D hunter combat animation has class-specific attacks, guard and spell pos
  assert.match(source,/if\(u\.weapon&&classId==="ranger"\)/);
  assert.match(source,/u\.cape\.rotation\.x/);
 });
+
+test("3D renderer emits distinct class skill VFX from real combat attack counters",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function spawnClassSkillEffect\(hunter,target\)/);
+ for(const id of ["berserker","ranger","paladin","wizard","darkknight"])assert.ok(source.includes('hunter.classId==="'+id+'"'),"missing class skill visual "+id);
+ assert.match(source,/attacks>u\.lastAttacks/);
+ assert.match(source,/lastAttacks:Number\(h\.combatCounters\?\.attacks\)/);
+ assert.match(source,/combatEffects\.push\(\{kind:"skill"/);
+});
+test("elite monsters telegraph special attacks with trait-colored 3D warning rings",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function spawnMonsterTelegraph\(monster\)/);
+ for(const trait of ["poison","frost","curse"])assert.ok(source.includes('monster.trait==="'+trait+'"'),"missing "+trait+" telegraph color");
+ assert.match(source,/item\.elite&&attackCooldown===5/);
+ assert.match(source,/combatEffects\.push\(\{kind:"telegraph"/);
+});
+test("skill and telegraph visual resources are disposed when their effects expire",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/e\.visual\.traverse\(o=>\{o\.geometry\?\.dispose\(\)/);
+ assert.match(source,/scene\.remove\(e\.visual\)/);
+});
+
+test("3D renderer creates rarity-colored loot bursts when monsters are defeated",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function spawnLootBurst\(monster,index,state\)/);
+ assert.match(source,/monster\.boss\?"#fbbf24":rare\?"#c084fc":"#8fe3c2"/);
+ assert.match(source,/oldHp>0&&monster\.hp<=0/);
+ assert.match(source,/combatEffects\.push\(\{kind:"loot"/);
+ assert.match(source,/e\.visual\.position\.y=\.7\+Math\.sin\(p\*Math\.PI\)\*1\.45/);
+});
+test("loot, class skills and telegraphs share deterministic visual cleanup",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/e\.visual\.traverse\(o=>\{o\.geometry\?\.dispose\(\)/);
+ assert.match(source,/combatEffects\.splice\(i,1\)/);
+ assert.match(source,/previousMonsterHealth=new Map\(\)/);
+});
