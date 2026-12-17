@@ -9,6 +9,7 @@ import { advanceMonsterBehavior } from "./monster-ai.js";
 import { advanceMonsterSkill } from "./monster-skills.js";
 import { advanceMonsterPackTactics, getPackCombatMultiplier } from "./monster-pack.js";
 import { advanceBossSummons } from "./boss-mechanics.js";
+import { advanceBossAbilities } from "./boss-abilities.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -447,6 +448,12 @@ export function simulateTick(state) {
       state.combatEvents.push(event);
       addLog(state, `☠️ ${event.bossType} 開啟第 ${event.phase} 階段召喚儀式，召來 ${event.count} 隻增援魔物！`);
     }
+  }
+  const bossAbilityEvents = advanceBossAbilities(state.monsters, state.hunters.filter(h => h.hp > 0 && !isHunterOnExpedition(state, h.id)), state.tick);
+  for (const event of bossAbilityEvents) {
+    state.combatEvents.push(event);
+    if (event.eventType === "boss-telegraph") addLog(state, `⚠️ ${event.bossType} 正在蓄力「${event.name}」！請留意地面警示區域。`);
+    if (event.eventType === "boss-impact") addLog(state, `💥 ${event.bossType} 施展「${event.name}」，命中 ${event.results.length} 名獵人，造成 ${event.totalDamage} 點傷害。`);
   }
   if (state.combatEvents.length > 24) state.combatEvents.splice(0, state.combatEvents.length - 24);
 
