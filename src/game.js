@@ -4,6 +4,7 @@ import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } from "./party-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
+import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -436,13 +437,14 @@ export function simulateTick(state) {
     hunter.serviceCooldown = Math.max(0, (hunter.serviceCooldown || 0) - 1);
     hunter.cooldown = Math.max(0, hunter.cooldown - 1);
     const hunterSkills = getSkillModifiers(hunter);
-    hunter.energy = Math.max(0, hunter.energy - 0.045 * Math.max(0.1, 1 - getHunterStatModifiers(hunter).energy));
-    if (hunter.action === "hunt" || hunter.action === "attack") hunter.hunger = Math.max(0, hunter.hunger - 0.14);
+    const activeWork = hunter.action === "hunt" || hunter.action === "attack" || hunter.action === "heal" || hunter.action === "eat" || hunter.action === "relax" || hunter.action === "trade" || hunter.action === "store";
+    advanceHunterNeeds(hunter,{active:activeWork,combat:hunter.action === "hunt" || hunter.action === "attack",resting:hunter.command === "rest"});
+    hunter.energy = Math.min(100, hunter.energy + (getHunterStatModifiers(hunter).energy > 0 && !activeWork ? getHunterStatModifiers(hunter).energy * .02 : 0));
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
     const support = tickPaladinSupport(hunter, state.hunters);
     if (support) addLog(state, `${hunter.name} 施展聖光守護，治療 ${support.target.name} ${support.heal} 點生命並賦予護盾！`);
 
-    if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(getEffectiveMaxHp(hunter), hunter.hp + 0.08); continue; }
+    if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.55); hunter.mood = Math.min(100, hunter.mood + 0.035); hunter.hp = Math.min(getEffectiveMaxHp(hunter), hunter.hp + 0.08); continue; }
     if (hunter.command === "donate") { const donation = Math.min(hunter.goldEarned, Math.max(1, Math.floor(hunter.goldEarned * 0.1))); hunter.goldEarned -= donation; state.gold += donation; hunter.command = "auto"; addLog(state, `${hunter.name} 將 ${donation} 金幣捐獻給村莊。`); }
     if (hunter.command === "sell") { const value = hunter.kills * 2; if (value > 0) { state.gold += value; hunter.kills = 0; addLog(state, `${hunter.name} 出售狩獵戰利品，獲得 ${value} 金幣。`); } hunter.command = "auto"; }
     if(state.tick%30===0)processHunterShopping(state,hunter);
@@ -472,11 +474,12 @@ export function simulateTick(state) {
         const skillMods = getSkillModifiers(hunter);
         const equipmentMods = getEquipmentModifiers(hunter);
         const combat = resolveHunterAttack(hunter, target, state, {attack:skillMods.attack+equipmentMods.attack,hp:skillMods.hp+equipmentMods.hp});
-        const damage = Math.max(1, Math.round(combat.damage * (1 + skillMods.attack + equipmentMods.attack)));
+        const lifeFactor = getHunterPerformanceMultiplier(hunter);
+        const damage = Math.max(1, Math.round(combat.damage * (1 + skillMods.attack + equipmentMods.attack) * lifeFactor));
         target.hp -= damage;
         recordMonsterThreat(target, hunter, damage);
         updateMonsterPhase(state, target);
-        hunter.cooldown = combat.cooldown;
+        hunter.cooldown = Math.max(1, Math.ceil(combat.cooldown / lifeFactor));
         if (combat.heal > 0) hunter.hp = Math.min(hunter.maxHp, hunter.hp + combat.heal);
         if (combat.log) addLog(state, combat.log);
         if (target.hp <= 0) {

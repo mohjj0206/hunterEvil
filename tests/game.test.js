@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS, DIFFICULTY_MODES, setWorldDifficulty } from "../src/game.js";
 import { projectIso } from "../src/render.js";
+import { advanceHunterNeeds, getHunterPerformanceMultiplier, getHunterLifeStatus } from "../src/hunter-life.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
   const state = createInitialState();
@@ -651,4 +652,27 @@ test("wilderness monsters cannot attack hunters outside their engagement radius"
  s.hunters=[h];s.monsters=[m];h.cooldown=999;h.target=m.id;h.action="hunt";s.tick=7;
  const before=h.hp;simulateTick(s);
  assert.equal(h.hp,before);assert.equal(m.lastAttackTick,undefined);
+});
+
+test("active hunter needs decay faster than idle village recovery",()=>{
+ const active={hp:100,energy:80,hunger:80,mood:80},idle={hp:100,energy:80,hunger:80,mood:80};
+ advanceHunterNeeds(active,{active:true,combat:true});
+ advanceHunterNeeds(idle,{active:false});
+ assert.ok(active.hunger<idle.hunger);
+ assert.ok(active.energy<idle.energy);
+ assert.ok(idle.mood>=80);
+});
+test("low hunger, fatigue and morale reduce real combat performance",()=>{
+ const healthy={hp:100,energy:100,hunger:100,mood:100};
+ const exhausted={hp:100,energy:8,hunger:8,mood:8};
+ assert.equal(getHunterPerformanceMultiplier(healthy),1);
+ assert.ok(getHunterPerformanceMultiplier(exhausted)<.6);
+ assert.equal(getHunterLifeStatus(exhausted),"疲憊");
+});
+test("resting restores stamina and prevents hunger from increasing",()=>{
+ const h={hp:80,energy:12,hunger:40,mood:30};
+ advanceHunterNeeds(h,{resting:true});
+ assert.ok(h.energy>12);
+ assert.ok(h.mood>30);
+ assert.ok(h.hunger<40);
 });

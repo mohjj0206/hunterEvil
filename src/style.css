@@ -88,3 +88,6 @@ button:active:not(:disabled){transform:translateY(1px);box-shadow:0 0 0 #33291e}
 .raid-party i{height:7px!important;margin-top:6px!important}
 .raid-party em{background:linear-gradient(90deg,#3c9d71,#a5d58b)!important}
 @media(max-width:640px){.raid-party{grid-template-columns:1fr}.raid-party>span{display:grid;grid-template-columns:1fr 1fr;align-items:center}.raid-party i{grid-column:1/-1}}
+
+/* Hunter life-cycle condition indicators */
+.hunter-card .hunter-stats{line-height:1.55}.hunter-card .life-status{display:inline-flex;align-items:center;padding:2px 7px;border:1px solid #7d916b;border-radius:999px;background:#26382b;color:#d9e9c7;font-size:11px;font-weight:700}
