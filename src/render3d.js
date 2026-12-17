@@ -293,7 +293,8 @@ function makeMonster(m,index=0){
   const backHalo=add(g,new THREE.TorusGeometry(2.8,.12,6,32),0,4.25,-1.25);backHalo.material=mat(s.glow,.2,.1,s.glow);
  }
  const aura=add(g,new THREE.TorusGeometry(m.boss?4.3:1.7,.06,6,40),0,.1,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:m.boss?.8:.38});
- g.userData={bodyMat,limbs,aura,phase:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body,bossCore,bossCrown,bossSpikes};g.scale.setScalar(g.userData.baseScale);return g;
+ let phaseAura=null;if(m.boss){phaseAura=add(g,new THREE.TorusGeometry(5.15,.16,7,48),0,.16,0);phaseAura.rotation.x=Math.PI/2;phaseAura.material=new THREE.MeshBasicMaterial({color:"#ff526d",transparent:true,opacity:.85});phaseAura.visible=false;}
+ g.userData={bodyMat,limbs,aura,phaseAura,phase:0,phaseEffectPlayed:false,phaseSeed:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body,bossCore,bossCrown,bossSpikes};g.scale.setScalar(g.userData.baseScale);return g;
 }
 function createZoneScene(zoneKey){
  const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(z.center[0],0,z.center[1]);zoneGroups[zoneKey]=g;
@@ -416,6 +417,7 @@ function syncGroup(map,items,make,key,place,kind){
  const attackCooldown=item.attackCooldown||0;
  if(item.elite&&attackCooldown===5&&u.lastAttackCooldown!==5)spawnMonsterTelegraph(item);
  u.lastAttackCooldown=attackCooldown;
+ if(item.boss){const ratio=Math.max(0,Number(item.hp||0)/Math.max(1,Number(item.maxHp||1))),phase=ratio<=.65?2:1;if(u.phase!==phase){u.phase=phase;if(phase===2&&!u.phaseEffectPlayed){spawnBossPhaseBurst(item);u.phaseEffectPlayed=true;}}if(u.phaseAura)u.phaseAura.visible=phase===2;if(u.phaseAura)u.phaseAura.material.opacity=.58+Math.sin(t*4)*.2;if(u.aura.material?.color)u.aura.material.color.set(phase===2?"#ff526d":"#f0abfc");if(u.bossCore?.material?.emissive)u.bossCore.material.emissive.set(phase===2?"#ff3158":"#c026d3");}
  g.position.y=Math.sin(t*1.7)*(u.kind==="wraith"?.72:.3);u.aura.rotation.z=t*.12;
  u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin(t*1.8+j*Math.PI)*.3);
  u.wings?.forEach((wing,j)=>{wing.rotation.z=(j===0?-1:1)*(.12+Math.sin(t*3.4)*.48);});
@@ -463,6 +465,14 @@ function spawnLootBurst(monster,index,state){
  for(let i=0;i<(rare?5:3);i++){const shard=new THREE.Mesh(new THREE.TetrahedronGeometry(rare?.22:.14,0),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));const a=i*Math.PI*2/(rare?5:3);shard.position.set(Math.cos(a)*(rare?1.15:.72),.7+Math.sin(a*.8)*.35,Math.sin(a)*(rare?1.15:.72));g.add(shard);}
  const halo=new THREE.Mesh(new THREE.TorusGeometry(rare?1.45:.9,.055,5,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85}));halo.rotation.x=Math.PI/2;g.add(halo);
  scene.add(g);combatEffects.push({kind:"loot",visual:g,life:rare?3.2:2.2,max:rare?3.2:2.2,rare});
+}
+function spawnBossPhaseBurst(monster){
+ const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.28,p.z);
+ const color="#ff526d",material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
+ const outer=new THREE.Mesh(new THREE.RingGeometry(4.2,4.55,56),material);outer.rotation.x=-Math.PI/2;g.add(outer);
+ const inner=new THREE.Mesh(new THREE.RingGeometry(2.7,2.9,48),new THREE.MeshBasicMaterial({color:"#fbbf24",transparent:true,opacity:.8,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.05;g.add(inner);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6,spike=new THREE.Mesh(new THREE.ConeGeometry(.22,1.6,5),material);spike.position.set(Math.cos(a)*4.7,1.1,Math.sin(a)*4.7);spike.rotation.z=Math.PI;spike.rotation.y=-a;g.add(spike);}
+ scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:1.05,max:1.05});
 }
 function spawnMonsterTelegraph(monster){
  const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.22,p.z);
