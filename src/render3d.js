@@ -393,7 +393,7 @@ function makeHunter(h){
  }
  if(armorId){
   equippedArmor=new THREE.Group();g.add(equippedArmor);
-  const color=armorId==="abyssArmor"?"#563d78":armorId==="relicPlate"?"#a8b4c4":armorId==="demonMail"?"#773e49":"#aab3bf";
+  const color=armorId==="guardianArmor"?"#aab3bf":armorId==="abyssArmor"?"#563d78":armorId==="relicPlate"?"#a8b4c4":armorId==="demonMail"?"#773e49":"#aab3bf";
   const quality=qualityFor("armor"),plate=mat(color,.28,.78,affixes.armor?.quality==="legendary"?quality:null);
   const breast=shadow(add(equippedArmor,new THREE.BoxGeometry(1.62,1.12,.2),0,2.65,.78));breast.material=plate;
   const crest=shadow(add(equippedArmor,new THREE.OctahedronGeometry(armorId==="abyssArmor"?.48:.34,1),0,2.7,.94));crest.material=mat(quality,.18,.55,affixes.armor?.quality==="epic"||affixes.armor?.quality==="legendary"?quality:null);
