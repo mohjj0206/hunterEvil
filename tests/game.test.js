@@ -331,3 +331,9 @@ test("old saves receive production and shop stock ledgers without resetting play
  ensureEconomyState(s);assert.equal(s.iron,7);assert.equal(s.inventory.ironSword,2);
  assert.equal(s.shopStock.ironSword,0);assert.equal(s.productionLedger.itemsMade,0);
 });
+
+import {CLASS_COMBAT,resolveHunterAttack,resolveMonsterAttack,tickCombatStatuses,rollLootRarity} from "../src/combat.js";
+test("five classes have unique combat passives and ranger critical cadence",()=>{const s=createInitialState(),h=s.hunters.find(x=>x.classId==="ranger"),m={id:"m",hp:500,armor:0};const hits=[];for(let i=0;i<4;i++)hits.push(resolveHunterAttack(h,m,s).damage);assert.ok(hits[3]>hits[0]);assert.equal(h.combatCounters.crits,1);assert.equal(Object.keys(CLASS_COMBAT).length,5);});
+test("berserker rage, paladin shield and dark knight life steal activate",()=>{const s=createInitialState(),m={id:"m",hp:500,armor:0};const b=s.hunters.find(h=>h.classId==="berserker");b.hp=1;assert.ok(resolveHunterAttack(b,m,s).damage>b.attack);const p=s.hunters.find(h=>h.classId==="paladin");for(let i=0;i<5;i++)resolveHunterAttack(p,m,s);assert.ok(p.shieldTicks>0);const d=s.hunters.find(h=>h.classId==="darkknight");assert.ok(resolveHunterAttack(d,m,s).heal>0);});
+test("wizard arcane chain damages another living monster",()=>{const s=createInitialState(),w=s.hunters.find(h=>h.classId==="wizard"),m={id:"a",hp:500,armor:0},other={id:"b",hp:500,alive:true};s.monsters=[m,other];for(let i=0;i<5;i++)resolveHunterAttack(w,m,s);assert.ok(other.hp<500);});
+test("elite monster special attacks apply bleeding and rare loot can be rolled",()=>{const s=createInitialState(),h=s.hunters[0],m={elite:true,attack:20,attackCooldown:0,type:"精英"};const r=resolveMonsterAttack(m,h);assert.equal(r.status,"bleedTicks");h.bleedTicks=2;const hp=h.hp;tickCombatStatuses(h);assert.equal(h.hp,hp-1);const old=Math.random;Math.random=()=>0;try{assert.equal(rollLootRarity(m,h),"rare");}finally{Math.random=old;}});
