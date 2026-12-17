@@ -402,6 +402,27 @@ test("monsters show a live target ring and recoil when their health decreases",(
  assert.match(source,/g\.rotation\.z=.*hitPulse\*\.12/);
 });
 
+test("each of the eight hunting biomes has a navigable gate and a distinct crest",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ const start=source.indexOf("function createZoneScene("),end=source.indexOf("\nfunction createWorld(",start);
+ const zone=source.slice(start,end);
+ assert.ok(start>=0&&end>start,"zone scene factory must exist");
+ assert.match(zone,/new THREE\.BoxGeometry\(8,\.14,64\)/);
+ assert.match(zone,/new THREE\.TorusGeometry\(7\.15,\.72,9,40,Math\.PI\)/);
+ assert.match(zone,/const gateSigil=/);
+ for(const kind of ["forest","ash","ruins","demon","frozen","swamp","abyss","dragon"])assert.ok(zone.includes('z.kind==="'+kind+'"'),"missing distinct gate identity for "+kind);
+ assert.match(zone,/emissiveIntensity:1\.2/);
+});
+
+test("world-projected unit HUD communicates hunter class and current activity",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const action of ["idle","hunt","attack","heal","eat","sleep","relax","trade","store","down"])assert.ok(source.includes(action+':"'),"missing HUD action label "+action);
+ for(const cls of ["berserker","ranger","paladin","wizard","darkknight"])assert.ok(source.includes(cls+':"'),"missing HUD class label "+cls);
+ assert.match(source,/classLabels\[item\.classId\]/);
+ assert.match(source,/actionLabels\[item\.action\]/);
+ assert.match(source,/item\.elite\?"精英魔物"/);
+});
+
 test("hunters return to the 3D village while using services and stay in the biome while hunting",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  const start=source.indexOf("function positionForHunter(");
