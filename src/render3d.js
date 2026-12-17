@@ -454,6 +454,21 @@ function createZoneScene(zoneKey){
  const ground=shadow(add(g,new THREE.CircleGeometry(76,64),0,.06,0));ground.rotation.x=-Math.PI/2;ground.material=textured(z.kind==="forest"||z.kind==="swamp"?"grass":z.kind==="ash"||z.kind==="dragon"?"dirt":"stone",.96);ground.material.color.set(z.ground);
  const ring=add(g,new THREE.TorusGeometry(76,.8,5,96),0,.35,0);ring.rotation.x=Math.PI/2;ring.material=mat(z.accent,.48,.1,z.accent);
  const path=shadow(add(g,new THREE.RingGeometry(76,88,64),0,.025,0));path.rotation.x=-Math.PI/2;path.material=textured("dirt",.98);
+ // A clear, traversable approach and a monumental gate give every hunting field a recognizable arrival point.
+ const approach=shadow(add(g,new THREE.BoxGeometry(8,.14,64),0,.12,-34));approach.material=textured("dirt",.92);
+ const gateStone=mat(z.kind==="frozen"?"#a9c8d1":z.kind==="abyss"||z.kind==="demon"?"#49384f":z.kind==="dragon"||z.kind==="ash"?"#75604d":"#827d6b",.72,.18);
+ const gateMetal=mat(z.accent,.28,.62,z.accent);
+ for(const x of [-7.2,7.2]){
+  const footing=shadow(add(g,new THREE.BoxGeometry(4,1.5,4),x,.8,-67));footing.material=gateStone;
+  const pillar=shadow(add(g,new THREE.BoxGeometry(2.25,12,2.4),x,7,-67));pillar.material=gateStone;
+  const capital=shadow(add(g,new THREE.BoxGeometry(3.5,1.1,3.5),x,13.2,-67));capital.material=gateMetal;
+  const banner=shadow(add(g,new THREE.BoxGeometry(.16,4.8,.12),x*1.48,9.5,-67));banner.material=mat(z.accent,.72,.05,z.accent);
+  const torch=add(g,new THREE.OctahedronGeometry(.58,1),x*1.42,5.4,-62);torch.material=new THREE.MeshBasicMaterial({color:z.accent});
+ }
+ const arch=shadow(add(g,new THREE.TorusGeometry(7.15,.72,9,40,Math.PI),0,12.2,-67));arch.material=gateMetal;
+ const lintel=shadow(add(g,new THREE.BoxGeometry(17,1.15,2.8),0,12.4,-67));lintel.material=gateStone;
+ const crest=add(g,new THREE.OctahedronGeometry(1.8,1),0,15,-67);crest.material=new THREE.MeshStandardMaterial({color:z.accent,metalness:.38,roughness:.2,emissive:z.accent,emissiveIntensity:.7});
+ const gateSigil=add(g,new THREE.TorusGeometry(2.45,.14,7,36),0,15,-67);gateSigil.material=new THREE.MeshBasicMaterial({color:z.accent,transparent:true,opacity:.86});
  if(z.kind==="forest"){for(let i=0;i<32;i++){const a=i/32*Math.PI*2;makeTree(g,Math.cos(a)*(55+(i%3)*8),Math.sin(a)*(55+(i%3)*8),.9+(i%4)*.13,i%2);}for(let i=0;i<34;i++){const a=i*2.399,r=18+(i%7)*6;makeGrassPatch(g,Math.cos(a)*r,Math.sin(a)*r,.7+(i%3)*.25,i%2?"#71894c":"#536f3e");}for(let i=0;i<12;i++){const a=i*2.4,r=15+(i%4)*8;makeMushroom(g,Math.cos(a)*r,Math.sin(a)*r,.75+(i%3)*.2,i%2?"#c76c56":"#d3a04f");}}
  if(z.kind==="ash"||z.kind==="dragon"){for(let i=0;i<25;i++){const a=i*2.4,r=28+(i%5)*10;makeRock(g,Math.cos(a)*r,Math.sin(a)*r,1+(i%3)*.3,z.kind==="dragon"?"#79604c":"#78604e");}for(let i=0;i<8;i++){const a=i*2.4,r=22+(i%4)*9;makeDeadTree(g,Math.cos(a)*r,Math.sin(a)*r,.75+(i%3)*.22);}}
  if(z.kind==="ruins"){for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=Math.cos(a)*57,zz=Math.sin(a)*57;const pillar=shadow(add(g,new THREE.CylinderGeometry(1.4,1.9,13,7),x,6.5,zz));pillar.material=mat("#8d8778");const cap=add(g,new THREE.BoxGeometry(4,1,4),x,13.2,zz);cap.material=mat("#b4a78d");}}
@@ -475,6 +490,15 @@ function createZoneScene(zoneKey){
  const particleGeo=new THREE.BufferGeometry();particleGeo.setAttribute("position",new THREE.BufferAttribute(positions,3));
  const particleMat=new THREE.PointsMaterial({color:z.accent,size:z.kind==="frozen"?1.25:1.05,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending});
  const particles=new THREE.Points(particleGeo,particleMat);g.add(particles);biomeAtmospheres.push({particles,velocities,kind:z.kind,count});
+ // Each biome receives a different crest silhouette above the same navigable gate frame.
+ if(z.kind==="forest"){const crown=shadow(add(g,new THREE.ConeGeometry(2.1,4.8,7),0,17.5,-67));crown.material=mat("#7da85c",.6,.1);}
+ else if(z.kind==="ash"){const skull=shadow(add(g,new THREE.SphereGeometry(1.75,10,8),0,16.4,-67));skull.material=mat("#c1a58a",.7,.08);for(const x of [-.8,.8]){const horn=add(g,new THREE.ConeGeometry(.45,2.3,6),x,17.5,-67);horn.material=gateStone;}}
+ else if(z.kind==="ruins"){const rune=add(g,new THREE.BoxGeometry(.45,3.2,.3),0,15,-65.4);rune.material=new THREE.MeshBasicMaterial({color:"#fff0b0"});}
+ else if(z.kind==="demon"){for(const x of [-1.4,1.4]){const horn=shadow(add(g,new THREE.ConeGeometry(.8,3.6,6),x,17,-67));horn.material=gateStone;horn.rotation.z=x*.18;}}
+ else if(z.kind==="frozen"){const ice=shadow(add(g,new THREE.ConeGeometry(1.5,4.8,6),0,17.4,-67));ice.material=mat("#c4f3ff",.12,.25,"#6ed9ff");}
+ else if(z.kind==="swamp"){const eye=add(g,new THREE.SphereGeometry(.55,10,8),0,15,-65.6);eye.material=new THREE.MeshBasicMaterial({color:"#b7ed79"});}
+ else if(z.kind==="abyss"){const core=add(g,new THREE.IcosahedronGeometry(2.1,1),0,16,-67);core.material=new THREE.MeshStandardMaterial({color:"#c18bff",emissive:"#923cff",emissiveIntensity:1.2,metalness:.3,roughness:.18});}
+ else if(z.kind==="dragon"){const bone=shadow(add(g,new THREE.ConeGeometry(1.9,4.5,5),0,17.2,-67));bone.material=mat("#d7c3a6",.72,.12);bone.rotation.z=Math.PI;}
  scene.add(g);
 }
 function createWorld(){
@@ -728,7 +752,9 @@ function syncUnitHud(state){
   node.querySelector(".unit-name").textContent=label;
   node.querySelector(".unit-hp i").style.width=(ratio*100)+"%";
   node.querySelector(".unit-hp i").style.background=kind==="hunter"?"linear-gradient(90deg,#16a36b,#7ee0a4)":kind==="boss"?"linear-gradient(90deg,#9333ea,#f0abfc)":"linear-gradient(90deg,#b42332,#fb7185)";
-  node.querySelector(".unit-level").textContent=kind==="hunter"?"Lv."+Math.max(1,item.level||1):(item.boss?"首領":"");
+  const actionLabels={idle:"待命",hunt:"移動中",attack:"戰鬥",heal:"治療",eat:"用餐",sleep:"休息",relax:"放鬆",trade:"出售",store:"存放",down:"倒地"};
+  const classLabels={berserker:"狂戰士",ranger:"遊俠",paladin:"聖騎士",wizard:"法師",darkknight:"暗黑騎士"};
+  node.querySelector(".unit-level").textContent=kind==="hunter"?"Lv."+Math.max(1,item.level||1)+" · "+(classLabels[item.classId]||"獵人")+" · "+(actionLabels[item.action]||"行動中"):(item.boss?"首領":item.elite?"精英魔物":"魔物");
   const world=new THREE.Vector3(position.x,kind==="hunter"?5.5:item.boss?9:5,position.z).project(camera);
   const visible=world.z>=-1&&world.z<=1&&world.x>=-1.15&&world.x<=1.15&&world.y>=-1.15&&world.y<=1.15;
   node.style.display=visible?"flex":"none";
