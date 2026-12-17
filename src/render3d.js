@@ -73,6 +73,19 @@ function makeBuilding(id,b,level=1){
  const lintel=add(root,new THREE.BoxGeometry(.5,.35,2.1),0,3.9,d/2+.15);lintel.material=trim;
  const sign=add(root,new THREE.BoxGeometry(2.8,.85,.22),0,5.1,d/2+.25);sign.material=mat("#35291e");
  const signText=add(root,new THREE.BoxGeometry(1.9,.12,.08),0,5.1,d/2+.39);signText.material=trim;
+ const timber=mat("#49352a",.88),stone=mat("#777064",.92);
+ for(const x of [-w/2+.32,w/2-.32])for(const z of [-d/2+.32,d/2-.32]){
+  const post=shadow(add(root,new THREE.BoxGeometry(.42,h+.35,.42),x,.8+h/2,z));post.material=timber;
+  const foot=add(root,new THREE.BoxGeometry(.62,.38,.62),x,.62,z);foot.material=stone;
+ }
+ const eave=shadow(add(root,new THREE.BoxGeometry(w+2.1,.42,d+2.1),0,h+.35,0));eave.material=trim;
+ for(const x of [-w*.27,w*.27]){
+  const window=shadow(add(root,new THREE.BoxGeometry(1.15,1.75,.16),x,3.25,d/2+.2));window.material=mat("#f8d58a",.22,.08,"#f59e0b");
+  const sill=add(root,new THREE.BoxGeometry(1.65,.18,.35),x,2.32,d/2+.28);sill.material=trim;
+  const lantern=add(root,new THREE.SphereGeometry(.28,8,8),x,5.15,d/2+.42);lantern.material=mat("#ffd58a",.2,0,"#ffad42");
+ }
+ const banner=shadow(add(root,new THREE.BoxGeometry(.16,2.7,.12),-w*.38,h+1.8,d/2+.35));banner.material=timber;
+ const clothBanner=shadow(add(root,new THREE.ConeGeometry(.9,1.55,4),-w*.38,h+.65,d/2+.42));clothBanner.material=mat(s[2]);clothBanner.rotation.z=Math.PI;
  if(id==="forge"){const chimney=shadow(add(root,new THREE.BoxGeometry(1.5,5,1.5),w*.28,h+3,d*.18));chimney.material=dark;const fire=add(root,new THREE.SphereGeometry(.75,8,8),w*.28,h+5.5,d*.18);fire.material=mat("#ff8b3d",.3,0,"#ff4b1e");}
  if(id==="fountain"){const basin=shadow(add(root,new THREE.CylinderGeometry(4.2,4.8,1.1,16),0,1,d+3));basin.material=mat("#788d91",.35,.35);const water=add(root,new THREE.CylinderGeometry(3.8,3.8,.18,20),0,1.65,d+3);water.material=mat("#45b8c5",.2,.2,"#1c9cb8");}
  root.userData={id,level:lv};return root;
