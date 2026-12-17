@@ -243,3 +243,41 @@ test("placed building meshes rebuild when actual footprint differs from preview 
  assert.match(source,/g\.userData\.footprintD!==\(b\.height\|\|2\)/);
  assert.match(source,/footprintW:b\.width\|\|2,footprintD:b\.height\|\|2/);
 });
+
+test("3D biomes contain layered natural scenery instead of only primitive arena props",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const helper of ["function makeGrassPatch","function makeMushroom","function makeDeadTree","function makeCrystalCluster","function makeFence","function makeLantern"])assert.ok(source.includes(helper),helper);
+ assert.match(source,/new THREE\.IcosahedronGeometry\(r,1\)/);
+ assert.match(source,/makeGrassPatch\(g/);
+ assert.match(source,/makeMushroom\(g/);
+ assert.match(source,/makeDeadTree\(g/);
+ assert.match(source,/makeCrystalCluster\(g/);
+});
+test("village 3D scene adds perimeter fencing, lamps and usable-looking benches",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/for\(let i=0;i<14;i\+\+\)\{const a=i\/14\*Math\.PI\*2,r=82;makeFence/);
+ assert.match(source,/makeLantern\(scene/);
+ assert.match(source,/new THREE\.BoxGeometry\(5,\.35,1\.4\)/);
+});
+test("hunters display distinct 3D symbols and poses while using village services",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const action of ["heal","eat","sleep","relax","trade","store"])assert.match(source,new RegExp('symbol\\("'+action+'"'));
+ assert.match(source,/activityBadge,activitySymbols/);
+ assert.match(source,/const service=\["heal","eat","sleep","relax","trade","store"\]/);
+ assert.match(source,/item\.action==="eat"/);
+ assert.match(source,/item\.action==="sleep"/);
+ assert.match(source,/item\.action==="trade"\|\|item\.action==="store"/);
+});
+test("fallen hunters receive a distinct downed pose instead of the idle stance",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/item\.action==="down"/);
+ assert.match(source,/g\.rotation\.z=\.48/);
+});
+test("bosses enter a visible enraged second phase at 65 percent health",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/ratio<=\.65\?2:1/);
+ assert.match(source,/phaseAura\.visible=phase===2/);
+ assert.match(source,/spawnBossPhaseBurst\(item\)/);
+ assert.match(source,/function spawnBossPhaseBurst\(monster\)/);
+ assert.match(source,/phaseEffectPlayed=true/);
+});
