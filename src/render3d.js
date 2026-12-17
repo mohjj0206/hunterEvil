@@ -132,7 +132,7 @@ function makeHunter(h){
  let legendRing=null,pet=null;
  if(gearTier>=3||enhance>=5){legendRing=add(g,new THREE.TorusGeometry(1.55,.055,5,36),0,.12,0);legendRing.rotation.x=Math.PI/2;legendRing.material=new THREE.MeshBasicMaterial({color:gearTier>=4?"#fbbf24":s.glow,transparent:true,opacity:.72});}
  if(gearTier>=2||enhance>=4){pet=new THREE.Group();pet.position.set(-1.55,2.15,-1.05);g.add(pet);const petColor=gearTier>=4?"#fbbf24":s.glow;const spirit=add(pet,new THREE.OctahedronGeometry(.36+gearTier*.045,1),0,0,0);spirit.material=mat(petColor,.2,.15,petColor);for(let k=0;k<3;k++){const shard=add(pet,new THREE.TetrahedronGeometry(.16,0),Math.cos(k*2.1)*.48,Math.sin(k*2.1)*.48,0);shard.material=mat(petColor,.2,.1,petColor);}}
- g.userData={leftArm,rightArm,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape,headPivot,weapon,offhand,shield,phase:(String(h.id).charCodeAt(2)||0)*.13,lastAction:"idle"};return g;
+ g.userData={leftArm,rightArm,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape,headPivot,weapon,offhand,shield,phase:(String(h.id).charCodeAt(2)||0)*.13,lastAction:"idle",lastAttacks:Number(h.combatCounters?.attacks)||0,lastShieldTicks:Number(h.shieldTicks)||0};return g;
 }
 function makeMonster(m,index=0){
  const type=String(m.type||"");
