@@ -446,7 +446,8 @@ function makeMonster(m,index=0){
  }
  const aura=add(g,new THREE.TorusGeometry(m.boss?4.3:1.7,.06,6,40),0,.1,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:m.boss?.8:.38});
  let phaseAura=null;if(m.boss){phaseAura=add(g,new THREE.TorusGeometry(5.15,.16,7,48),0,.16,0);phaseAura.rotation.x=Math.PI/2;phaseAura.material=new THREE.MeshBasicMaterial({color:"#ff526d",transparent:true,opacity:.85});phaseAura.visible=false;}
- g.userData={bodyMat,limbs,aura,phaseAura,phase:0,phaseEffectPlayed:false,phaseSeed:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body,bossCore,bossCrown,bossSpikes};g.scale.setScalar(g.userData.baseScale);return g;
+ const targetRing=new THREE.Mesh(new THREE.RingGeometry(m.boss?4.8:m.elite?3.1:2.25,m.boss?5.05:m.elite?3.28:2.4,48),new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));targetRing.rotation.x=-Math.PI/2;targetRing.position.y=.18;targetRing.visible=false;g.add(targetRing);
+ g.userData={bodyMat,limbs,aura,phaseAura,phase:0,phaseEffectPlayed:false,phaseSeed:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1,kind:s.kind,wings,tail,wisps,body,bossCore,bossCrown,bossSpikes,targetRing,lastHp:Number(m.hp)||0,hitAt:-10};g.scale.setScalar(g.userData.baseScale);return g;
 }
 function createZoneScene(zoneKey){
  const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(z.center[0],0,z.center[1]);zoneGroups[zoneKey]=g;
@@ -548,7 +549,9 @@ function syncGroup(map,items,make,key,place,kind){
  const hitAge=t-(u.hitAt??-10),hitPulse=hitAge>=0&&hitAge<.24?Math.sin(hitAge/.24*Math.PI):0;
  g.scale.setScalar((u.baseScale||1.28)*(1-hitPulse*.07));g.position.y=hitPulse*.18;
  const classId=item.classId||"berserker";
- g.rotation.y=attack?Math.sin(cycle*.5)*.22:walk?Math.sin(t*3+u.phase)*.08:Math.sin(t*.45+u.phase)*.012;
+ const target=(lastState?.monsters||[]).find(m=>m.id===item.target&&m.alive!==false),targetIndex=target?(lastState?.monsters||[]).findIndex(m=>m.id===target.id):-1,targetPosition=target?positionForMonster(target,Math.max(0,targetIndex),lastState):null;
+ const facing=targetPosition?Math.atan2(targetPosition.x-p.x,targetPosition.z-p.z):null;
+ g.rotation.y=facing!==null?facing+(attack?Math.sin(cycle*.5)*.055:0):walk?Math.sin(t*3+u.phase)*.08:Math.sin(t*.45+u.phase)*.012;
  g.rotation.z=(attack?-.035-Math.max(0,pulse)*.045:walk?Math.sin(cycle)*.018:0)+hitPulse*.12;
  u.leftArm.rotation.x=attack?(classId==="wizard"?-.65+Math.sin(cycle)*.35:classId==="ranger"?-.35+Math.sin(cycle)*.18:classId==="paladin"?-.25+Math.max(0,pulse)*.18:Math.sin(cycle)*.72):walk?Math.sin(cycle)*.34:Math.sin(t*1.3+u.phase)*.025;
  u.rightArm.rotation.x=attack?(classId==="wizard"?-1.05+Math.sin(cycle)*.48:classId==="ranger"?-.95+Math.max(0,pulse)*.35:-1.25+Math.sin(cycle)*.95):walk?Math.sin(cycle+Math.PI)*.34:Math.sin(t*1.2+u.phase)*.025;
@@ -579,6 +582,12 @@ function syncGroup(map,items,make,key,place,kind){
  u.lastShieldTicks=shieldTicks;u.lastAction=item.action;
 }else{
  const u=g.userData,now=clock.getElapsedTime(),t=now*.9+u.phase;
+ if(Number(item.hp)<(u.lastHp??Number(item.hp)))u.hitAt=now;u.lastHp=Number(item.hp)||0;
+ const hitAge=now-(u.hitAt??-10),hitPulse=hitAge>=0&&hitAge<.22?Math.sin(hitAge/.22*Math.PI):0;
+ const focused=(lastState?.hunters||[]).some(h=>h.target===item.id&&(h.action==="hunt"||h.action==="attack"));
+ if(u.targetRing){u.targetRing.visible=focused;u.targetRing.scale.setScalar(1+Math.sin(t*3.8+u.phaseSeed)*.045);u.targetRing.material.opacity=.42+Math.sin(t*3.8+u.phaseSeed)*.12;}
+ const attacker=(lastState?.hunters||[]).find(h=>h.target===item.id),attackerIndex=attacker?(lastState?.hunters||[]).findIndex(h=>h.id===attacker.id):-1,attackerPosition=attacker?positionForHunter(attacker,lastState):null;
+ if(attackerPosition)g.rotation.y=Math.atan2(attackerPosition.x-p.x,attackerPosition.z-p.z);
  const elapsed=now-(u.attackAt??-10),lunge=elapsed>=0&&elapsed<.28?Math.sin((elapsed/.28)*Math.PI):0;
  if(u.attackDir&&lunge>0){g.position.x=p.x+u.attackDir.x*lunge*2.8;g.position.z=p.z+u.attackDir.z*lunge*2.8;g.rotation.x=-lunge*.12;}else{g.position.x=p.x;g.position.z=p.z;g.rotation.x=0;}
  const attackCooldown=item.attackCooldown||0;
@@ -593,7 +602,7 @@ function syncGroup(map,items,make,key,place,kind){
  if(u.kind==="slime"&&u.body){u.body.scale.y=.72+Math.sin(t*2.8)*.09;u.body.scale.x=1.35-Math.sin(t*2.8)*.07;}
  if(u.kind==="golem")g.rotation.z=Math.sin(t*.7)*.025;
  if(u.bossCore){u.bossCore.rotation.y=t*1.8;u.bossCore.rotation.x=t*.7;u.bossCore.scale.setScalar(1+Math.sin(t*3.2)*.13);u.bossSpikes?.forEach((spike,j)=>spike.rotation.z=-(j===0?-1:1)*(.28+Math.sin(t*1.5)*.08));}
- const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc);
+ const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc*(1+hitPulse*.09));g.rotation.z=(u.kind==="golem"?Math.sin(t*.7)*.025:0)+hitPulse*.12;
 }
  }
  for(const [id,g] of map)if(!keep.has(id)){scene.remove(g);map.delete(id);}
