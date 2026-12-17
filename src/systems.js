@@ -159,9 +159,10 @@ export function ensureEconomyState(state){
 export function processVillageProduction(state){
   ensureEconomyState(state);
   const made={refinedIron:0,processedGoods:0,potions:0};
-  const refinery=state.buildings.refinery?.level||0;
-  const processing=state.buildings.processing?.level||0;
-  const alchemist=state.buildings.alchemist?.level||0;
+  const research=getVillageResearchModifiers(state);
+  const refinery=(state.buildings.refinery?.level||0)+research.productionBatches;
+  const processing=(state.buildings.processing?.level||0)+research.productionBatches;
+  const alchemist=(state.buildings.alchemist?.level||0)+research.productionBatches+(state.research?.alchemy?1:0);
   for(let i=0;i<refinery&&state.iron>=2;i++){state.iron-=2;state.refinedIron++;made.refinedIron++;}
   for(let i=0;i<processing&&state.wood>=2&&state.stone>=1;i++){state.wood-=2;state.stone--;state.processedGoods++;made.processedGoods++;}
   for(let i=0;i<alchemist&&state.herbs>=1&&state.essence>=1;i++){state.herbs--;state.essence--;state.potions++;made.potions++;}
