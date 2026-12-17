@@ -423,6 +423,31 @@ test("world-projected unit HUD communicates hunter class and current activity",(
  assert.match(source,/item\.elite\?"精英魔物"/);
 });
 
+test("equipped weapon, armor and accessory IDs produce distinct 3D hunter models",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const equipped=h\.equipment\|\|\{\}/);
+ for(const id of ["ironSword","hunterBow","demonBlade","relicBlade","abyssEdge"])assert.ok(source.includes(id),"missing weapon model "+id);
+ for(const id of ["guardianArmor","demonMail","relicPlate","abyssArmor"])assert.ok(source.includes(id),"missing armor model "+id);
+ for(const id of ["lifeCharm","demonPendant","relicRing","abyssCore"])assert.ok(source.includes(id),"missing accessory model "+id);
+ assert.match(source,/equippedWeapon/);
+ assert.match(source,/equippedArmor/);
+ assert.match(source,/equippedAccessory/);
+});
+
+test("equipment quality and legendary affixes affect 3D equipment appearance",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const quality of ["common","uncommon","rare","epic","legendary"])assert.ok(source.includes(quality+':"'),"missing quality palette "+quality);
+ assert.match(source,/affixes\.weapon\?\.quality==="legendary"/);
+ assert.match(source,/affixes\.armor\?\.quality==="epic"\|\|affixes\.armor\?\.quality==="legendary"/);
+});
+
+test("3D hunter models rebuild when equipped items, reforges or enhancement level change",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/equipmentSignature:JSON\.stringify\(\[equipped,affixes,h\.gearLevel\|\|h\.gear\|\|0\]\)/);
+ assert.match(source,/signature!==g\.userData\.equipmentSignature/);
+ assert.match(source,/map\.delete\(id\);g=null/);
+});
+
 test("hunters return to the 3D village while using services and stay in the biome while hunting",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  const start=source.indexOf("function positionForHunter(");
