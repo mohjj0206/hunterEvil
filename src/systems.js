@@ -1,9 +1,91 @@
-export function ensureHunterProgression(state){state.inventory ||= {};for(const h of state.hunters||[]){h.equipment ||= {weapon:null,armor:null,accessory:null};h.skillPoints ||= 0;h.skills ||= [];h.traits ||= [];h.traitPoints ||= 0;h.command ||= "auto";h.gearLevel ??= h.gear||0;h.bag ||= {};h.bagCapacity ||= 18;h.combatHits ||= 0;}}
+export function ensureHunterProgression(state){state.inventory ||= {};for(const h of state.hunters||[]){h.equipment ||= {weapon:null,armor:null,accessory:null};h.equipmentAffixes ||= {weapon:null,armor:null,accessory:null};h.skillPoints ||= 0;h.skills ||= [];h.traits ||= [];h.traitPoints ||= 0;h.command ||= "auto";h.gearLevel ??= h.gear||0;h.bag ||= {};h.bagCapacity ||= 18;h.combatHits ||= 0;}}
 const SKILLS={rage:{name:"狂怒",classId:"berserker",attack:.18},precision:{name:"精準射擊",classId:"ranger",attack:.16},bulwark:{name:"神聖壁壘",classId:"paladin",defense:.2},arcane:{name:"奧術專精",classId:"wizard",attack:.2},drain:{name:"暗影汲取",classId:"darkknight",attack:.14,energy:.05}};
-export function getSkillModifiers(h){const m={attack:0,defense:0,loot:0,energy:0};for(const id of h.skills||[]){const s=SKILLS[id];if(s){m.attack+=s.attack||0;m.defense+=s.defense||0;m.loot+=s.loot||0;m.energy+=s.energy||0;}}return m;}
+export function getSkillModifiers(h){const m={attack:0,defense:0,loot:0,energy:0};for(const id of h.skills||[]){const s=SKILLS[id];if(s){m.attack+=s.attack||0;m.defense+=s.defense||0;m.loot+=s.loot||0;m.energy+=s.energy||0;}}for(const skill of SKILL_TREES[h.classId]||[]){if((h.treeSkills||[]).includes(skill.id)){for(const key of ["attack","defense","loot","energy"])m[key]+=skill[key]||0;}}return m;}
+export const SKILL_TREES = {
+ berserker:[
+  {id:"blood_oath",name:"血之誓約",level:5,attack:.08,desc:"攻擊 +8%"},
+  {id:"war_cry",name:"戰吼",level:15,requires:"blood_oath",attack:.08,defense:.05,desc:"攻擊 +8%、防禦 +5%"},
+  {id:"executioner",name:"處決者",level:30,requires:"war_cry",attack:.18,loot:.08,desc:"攻擊 +18%、稀有掉落 +8%"}
+ ],
+ ranger:[
+  {id:"eagle_eye",name:"鷹眼",level:5,attack:.07,loot:.05,desc:"攻擊 +7%、掉落 +5%"},
+  {id:"rapid_shot",name:"連射",level:15,requires:"eagle_eye",attack:.12,energy:.08,desc:"攻擊 +12%、精力效率 +8%"},
+  {id:"deadly_aim",name:"致命瞄準",level:30,requires:"rapid_shot",attack:.2,loot:.1,desc:"攻擊 +20%、掉落 +10%"}
+ ],
+ paladin:[
+  {id:"holy_guard",name:"聖光守護",level:5,defense:.1,hp:.05,desc:"防禦 +10%、生命 +5%"},
+  {id:"sanctuary",name:"庇護領域",level:15,requires:"holy_guard",defense:.12,energy:.08,desc:"防禦 +12%、精力效率 +8%"},
+  {id:"divine_wall",name:"神聖壁壘",level:30,requires:"sanctuary",defense:.22,hp:.12,desc:"防禦 +22%、生命 +12%"}
+ ],
+ wizard:[
+  {id:"mana_well",name:"魔力泉源",level:5,attack:.08,energy:.12,desc:"攻擊 +8%、精力效率 +12%"},
+  {id:"elemental_mastery",name:"元素精通",level:15,requires:"mana_well",attack:.14,loot:.04,desc:"攻擊 +14%、掉落 +4%"},
+  {id:"arcane_overload",name:"奧術超載",level:30,requires:"elemental_mastery",attack:.24,energy:.1,desc:"攻擊 +24%、精力效率 +10%"}
+ ],
+ darkknight:[
+  {id:"soul_harvest",name:"靈魂收割",level:5,attack:.07,loot:.06,desc:"攻擊 +7%、掉落 +6%"},
+  {id:"blood_drain",name:"鮮血汲取",level:15,requires:"soul_harvest",attack:.1,hp:.08,desc:"攻擊 +10%、生命 +8%"},
+  {id:"abyss_king",name:"深淵君王",level:30,requires:"blood_drain",attack:.18,defense:.12,desc:"攻擊 +18%、防禦 +12%"}
+ ]
+};
+export function learnHunterTreeSkill(state,hunterId,skillId){
+ const hunter=state.hunters.find(h=>h.id===hunterId);
+ if(!hunter)return {ok:false,reason:"找不到獵人。"};
+ const skill=(SKILL_TREES[hunter.classId]||[]).find(x=>x.id===skillId);
+ if(!skill)return {ok:false,reason:"此職業沒有這項技能。"};
+ hunter.treeSkills ||= [];
+ if(hunter.treeSkills.includes(skillId))return {ok:false,reason:"已學會此技能。"};
+ if(hunter.level<skill.level)return {ok:false,reason:`需要達到 Lv.${skill.level}。`};
+ if(skill.requires&&!hunter.treeSkills.includes(skill.requires))return {ok:false,reason:"必須先學會前置技能。"};
+ if((hunter.skillPoints||0)<1)return {ok:false,reason:"技能點數不足。"};
+ hunter.skillPoints--;hunter.treeSkills.push(skillId);
+ return {ok:true,message:`${hunter.name} 學會技能「${skill.name}」。`};
+}
+
 export const GEAR_RECIPES={ironSword:{name:"精鋼長劍",slot:"weapon",cost:{gold:180,iron:3},attack:8},hunterBow:{name:"獵魔長弓",slot:"weapon",cost:{gold:220,wood:4,leather:2},attack:10},guardianArmor:{name:"守護者鎧甲",slot:"armor",cost:{gold:200,iron:3},defense:8},lifeCharm:{name:"生命護符",slot:"accessory",cost:{gold:240,essence:3},hp:20}};
 export function craftGear(state,id){const r=GEAR_RECIPES[id];if(!r)return {ok:false,reason:"未知配方。"};if(!state.buildings.forge?.level)return {ok:false,reason:"請先建造強化精煉所。"};for(const [k,v] of Object.entries(r.cost))if((state[k]||0)<v)return {ok:false,reason:"製作材料不足。"};for(const [k,v] of Object.entries(r.cost))state[k]-=v;state.inventory[id]=(state.inventory[id]||0)+1;return {ok:true,message:`已製作 ${r.name}。`};}
 export function equipGear(state,hunterId,id){const h=state.hunters.find(x=>x.id===hunterId),r=GEAR_RECIPES[id];if(!h||!r||(state.inventory[id]||0)<1)return {ok:false,reason:"獵人或裝備不存在。"};const old=h.equipment[r.slot];if(old===id)return {ok:false,reason:"已經穿戴這件裝備。"};if(old){const previous=GEAR_RECIPES[old];if(previous){h.attack-=previous.attack||0;h.defense-=previous.defense||0;h.maxHp-=previous.hp||0;h.hp=Math.min(h.hp,h.maxHp);}state.inventory[old]=(state.inventory[old]||0)+1;}state.inventory[id]--;h.equipment[r.slot]=id;h.attack+=r.attack||0;h.defense+=r.defense||0;h.maxHp+=r.hp||0;h.hp=Math.min(h.maxHp,h.hp+(r.hp||0));return {ok:true,message:`${h.name} 已裝備 ${r.name}。`};}
+
+export const EQUIPMENT_QUALITIES = [
+ {id:"common",name:"普通",multiplier:1,weight:48},
+ {id:"uncommon",name:"優良",multiplier:1.08,weight:27},
+ {id:"rare",name:"稀有",multiplier:1.18,weight:16},
+ {id:"epic",name:"史詩",multiplier:1.34,weight:7},
+ {id:"legendary",name:"傳說",multiplier:1.55,weight:2}
+];
+export const EQUIPMENT_AFFIXES = [
+ {id:"might",name:"強攻",attack:.06},{id:"slayer",name:"屠魔",attack:.1},
+ {id:"ward",name:"守護",defense:2},{id:"fortitude",name:"堅毅",hp:.06},
+ {id:"fortune",name:"尋寶",loot:.1},{id:"vitality",name:"活力",energy:.12},
+ {id:"balanced",name:"均衡",attack:.04,defense:1},{id:"ancient",name:"遠古",attack:.08,loot:.05},
+ {id:"guardian",name:"壁壘",defense:3,hp:.04},{id:"swift",name:"迅捷",attack:.05,energy:.08}
+];
+export function getEquipmentModifiers(hunter){
+ const result={attack:0,defense:0,hp:0,loot:0,energy:0};
+ for(const data of Object.values(hunter?.equipmentAffixes||{})){
+  if(!data)continue;
+  const quality=EQUIPMENT_QUALITIES.find(q=>q.id===data.quality)?.multiplier||1;
+  for(const key of Object.keys(result))result[key]+=(data[key]||0)*(key==="attack"||key==="loot"||key==="energy"||key==="hp"?quality:1);
+ }
+ return result;
+}
+export function reforgeHunterEquipment(state,hunterId,slot){
+ const hunter=state.hunters.find(h=>h.id===hunterId);
+ if(!hunter||!["weapon","armor","accessory"].includes(slot)||!hunter.equipment?.[slot])return {ok:false,reason:"請先裝備對應欄位的裝備。"};
+ if(!state.buildings.forge?.level)return {ok:false,reason:"請先建造強化精煉所。"};
+ const cost={gold:320+Math.max(0,hunter.reincarnations||0)*80,monsterCores:2,rareEssence:1};
+ for(const [key,value] of Object.entries(cost))if((state[key]||0)<value)return {ok:false,reason:"重鑄需要 320 金幣、2 個魔物核心與 1 個稀有精華。"};
+ for(const [key,value] of Object.entries(cost))state[key]-=value;
+ const zoneBonus=Math.min(.12,(state.totalKills||0)/10000);
+ const roll=Math.random()*(100+zoneBonus*100);
+ let cursor=0,quality=EQUIPMENT_QUALITIES[0];
+ for(const item of EQUIPMENT_QUALITIES){cursor+=item.weight;if(roll<=cursor){quality=item;break;}}
+ const affix=EQUIPMENT_AFFIXES[Math.floor(Math.random()*EQUIPMENT_AFFIXES.length)];
+ const data={quality:quality.id,affix:affix.id,name:affix.name,...affix};
+ hunter.equipmentAffixes ||= {weapon:null,armor:null,accessory:null};
+ hunter.equipmentAffixes[slot]=data;
+ return {ok:true,data,message:`${hunter.name} 的${slot==="weapon"?"武器":slot==="armor"?"防具":"飾品"}重鑄為「${quality.name}・${affix.name}」！`};
+}
 export function learnClassSkill(state,hunterId,skillId){const h=state.hunters.find(x=>x.id===hunterId),s=SKILLS[skillId];if(!h||!s||h.classId!==s.classId)return {ok:false,reason:"職業不符合技能條件。"};if((h.skillPoints||0)<1)return {ok:false,reason:"技能點數不足。"};if(h.skills.includes(skillId))return {ok:false,reason:"已學會此技能。"};h.skillPoints--;h.skills.push(skillId);return {ok:true,message:`學會技能：${s.name}`};}
 export function setHunterCommand(state,id,command){const h=state.hunters.find(x=>x.id===id);if(!h)return {ok:false,reason:"找不到獵人。"};if(command==="dismiss"){if(state.hunters.length<=1)return {ok:false,reason:"至少保留一名獵人。"};state.hunters=state.hunters.filter(x=>x.id!==id);return {ok:true};}if(!["auto","hunt","rest","sell","donate"].includes(command))return {ok:false,reason:"未知指令。"};if(command==="sell"||command==="donate"){h.command=command;return {ok:true,message:command==="sell"?"已要求獵人回村出售戰利品。":"已要求獵人捐獻部分收入。"};}h.command=command;return {ok:true};}
 
