@@ -16,8 +16,8 @@ export function advanceHunterNeeds(hunter,{active=false,combat=false,resting=fal
     hunter.energy=clamp((hunter.energy??0)+.075);
     if(hunter.hunger>35&&hunter.energy>35)hunter.mood=clamp((hunter.mood??50)+.012);
   }
-  if(hunter.hunger<20)hunter.mood=clamp((hunter.mood??50)-.045);
-  if(hunter.energy<18)hunter.mood=clamp((hunter.mood??50)-.055);
+  if(!resting&&hunter.hunger<20)hunter.mood=clamp((hunter.mood??50)-.045);
+  if(!resting&&hunter.energy<18)hunter.mood=clamp((hunter.mood??50)-.055);
   if(hunter.hunger>65&&hunter.energy>65&&hunter.hp>0&&!active&&!resting){
     hunter.mood=clamp((hunter.mood??50)+.008);
   }
