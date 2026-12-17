@@ -293,3 +293,41 @@ test("bounty, gear enhancement, reincarnation and trait actions remain callable"
  h.level=100;assert.equal(reincarnateAgain(s,h.id).ok,true);
  assert.equal(learnTraitAgain(s,h.id,"power").ok,true);
 });
+
+
+import {ensureEconomyState,processVillageProduction,restockShopStock,processHunterShopping} from "../src/systems.js";
+test("production buildings consume the correct raw materials and record refined goods",()=>{
+ const s=createInitialState();s.buildings.refinery.level=2;s.buildings.processing.level=1;s.buildings.alchemist.level=1;
+ s.iron=4;s.wood=2;s.stone=1;s.herbs=1;s.essence=1;
+ const made=processVillageProduction(s);
+ assert.deepEqual(made,{refinedIron:2,processedGoods:1,potions:1});
+ assert.equal(s.iron,0);assert.equal(s.wood,0);assert.equal(s.stone,0);
+ assert.equal(s.refinedIron,2);assert.equal(s.processedGoods,1);assert.equal(s.potions,1);
+ assert.equal(s.productionLedger.refinedIron,2);
+});
+test("shops manufacture stock from village materials and respect building capacity",()=>{
+ const s=createInitialState();s.buildings.weaponShop.level=1;s.buildings.armorShop.level=1;s.buildings.accessoryShop.level=1;s.buildings.potionShop.level=1;
+ s.iron=3;s.wood=4;s.leather=2;s.essence=1;s.potions=4;
+ const made=restockShopStock(s);
+ assert.equal(s.shopStock.ironSword,1);assert.equal(s.shopStock.hunterBow,1);
+ assert.equal(s.shopStock.guardianArmor,1);assert.equal(s.shopStock.lifeCharm,1);
+ assert.equal(s.shopStock.potion,2);assert.equal(s.potions,2);
+ assert.equal(made.ironSword,1);assert.equal(made.potion,2);
+});
+test("hunters automatically buy class-appropriate gear and healing potions from available shops",()=>{
+ const s=createInitialState(),h=s.hunters[0];ensureEconomyState(s);
+ s.gold=1000;s.buildings.weaponShop.level=1;s.buildings.armorShop.level=1;s.buildings.accessoryShop.level=1;
+ s.shopStock.ironSword=1;s.shopStock.guardianArmor=1;s.shopStock.lifeCharm=1;s.shopStock.potion=1;
+ h.hp=Math.round(h.maxHp*.4);
+ const result=processHunterShopping(s,h);
+ assert.ok(result.bought.includes("potion"));assert.ok(result.bought.includes("ironSword"));
+ assert.ok(result.bought.includes("guardianArmor"));assert.ok(result.bought.includes("lifeCharm"));
+ assert.equal(h.equipment.weapon,"ironSword");assert.equal(h.equipment.armor,"guardianArmor");
+ assert.equal(h.equipment.accessory,"lifeCharm");assert.equal(s.shopStock.potion,0);
+ assert.ok(h.hp>Math.round(h.maxHp*.4));
+});
+test("old saves receive production and shop stock ledgers without resetting player inventory",()=>{
+ const s=createInitialState();delete s.shopStock;delete s.productionLedger;s.iron=7;s.inventory={ironSword:2};
+ ensureEconomyState(s);assert.equal(s.iron,7);assert.equal(s.inventory.ironSword,2);
+ assert.equal(s.shopStock.ironSword,0);assert.equal(s.productionLedger.itemsMade,0);
+});
