@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS } from "../src/game.js";
+import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS, DIFFICULTY_MODES, setWorldDifficulty, createZoneMonsters } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -465,3 +465,16 @@ test("simulation speed is clamped to supported 1x through 5x values and defaults
 test("warehouse stores hunting bag materials as crafting resources without converting them to gold",()=>{const s=createInitialState(),h=s.hunters[0];s.buildings.warehouse.level=1;h.bag={wood:4,ancientRelic:2,demonSigil:1};const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"store").ok,true);const r=processHunterDeposit(s,h);assert.equal(r.ok,true);assert.equal(s.wood,46);assert.equal(s.ancientRelic,2);assert.equal(s.demonSigil,1);assert.equal(s.gold,gold);assert.deepEqual(h.bag,{});assert.equal(h.command,"auto");assert.equal(getVillageStorageUsed(s),82);assert.equal(getVillageStorageCapacity(s),120);});
 test("warehouse capacity leaves overflow in hunter bag and can be expanded by upgrading",()=>{const s=createInitialState(),h=s.hunters[0];s.buildings.warehouse.level=1;s.wood=118;s.stone=0;s.iron=0;h.bag={wood:5,ancientRelic:3};const r=processHunterDeposit(s,h);assert.equal(r.ok,true);assert.equal(s.wood,120);assert.equal(h.bag.wood,3);assert.equal(h.bag.ancientRelic,3);assert.equal(h.command,"auto");s.buildings.warehouse.level=2;assert.equal(getVillageStorageCapacity(s),240);const next=processHunterDeposit(s,h);assert.equal(next.ok,true);assert.deepEqual(h.bag,{});});
 test("legacy saves without simulation speed and warehouse building migrate with safe defaults",()=>{const s=createInitialState();delete s.simulationSpeed;delete s.buildings.warehouse;const store={getItem(){return JSON.stringify(s);}};const loaded=loadState(store);assert.equal(loaded.simulationSpeed,1);assert.equal(loaded.buildings.warehouse.level,0);});
+
+test("world difficulty gates and scales monster attributes",()=>{
+ const s=createInitialState();assert.equal(s.difficultyId,"normal");assert.equal(setWorldDifficulty(s,"hard").ok,false);
+ s.totalKills=100;assert.equal(setWorldDifficulty(s,"hard").ok,true);
+ const hard=createZoneMonsters("corruptedForest","hard"),normal=createZoneMonsters("corruptedForest","normal");
+ assert.ok(hard[0].maxHp>normal[0].maxHp);assert.ok(hard[0].attack>normal[0].attack);assert.ok(hard[6].armor>=normal[6].armor);
+ assert.equal(s.monsters[0].maxHp,hard[0].maxHp);assert.equal(setWorldDifficulty(s,"unknown").ok,false);
+});
+test("five difficulty tiers unlock by lifetime kills and legacy saves default to normal",()=>{
+ const s=createInitialState();assert.deepEqual(Object.keys(DIFFICULTY_MODES),["normal","hard","expert","master","hell"]);
+ for(const [id,mode] of Object.entries(DIFFICULTY_MODES)){s.totalKills=mode.unlockKills;assert.equal(setWorldDifficulty(s,id).ok,true);assert.equal(s.difficultyId,id);}
+ const old=createInitialState();delete old.difficultyId;const store={getItem(){return JSON.stringify(old);}};assert.equal(loadState(store).difficultyId,"normal");
+});
