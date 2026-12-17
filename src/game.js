@@ -1,5 +1,5 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG, getEquipmentModifiers } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
@@ -407,7 +407,8 @@ export function simulateTick(state) {
       if (hunter.cooldown === 0) {
         const skillMods = getSkillModifiers(hunter);
         const combat = resolveHunterAttack(hunter, target, state);
-        const damage = combat.damage;
+        const equipmentMods = getEquipmentModifiers(hunter);
+        const damage = Math.max(1, Math.round(combat.damage * (1 + skillMods.attack + equipmentMods.attack)));
         target.hp -= damage;
         hunter.cooldown = combat.cooldown;
         if (combat.heal > 0) hunter.hp = Math.min(hunter.maxHp, hunter.hp + combat.heal);
@@ -418,7 +419,7 @@ export function simulateTick(state) {
           const zone = HUNTING_ZONES[state.zoneId] || HUNTING_ZONES.corruptedForest;
           const reward = zone.reward;
           state.gold += Math.round(gold * reward);
-          const lootBonus = 1 + skillMods.loot;
+          const lootBonus = 1 + skillMods.loot + equipmentMods.loot;
           const rarity = rollLootRarity(target, hunter);
           if (rarity === "rare") { collectHunterLoot(hunter,"monsterCores",1);collectHunterLoot(hunter,"rareEssence",1); }
           else if (rarity === "uncommon") collectHunterLoot(hunter,"monsterCores",1);
@@ -432,7 +433,8 @@ export function simulateTick(state) {
           addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料（背包 ${Object.values(hunter.bag||{}).reduce((a,b)=>a+b,0)}/${hunter.bagCapacity||18}）。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
         } else if (state.tick % 8 === 0) {
           const incoming = resolveMonsterAttack(target, hunter);
-          hunter.hp = Math.max(1, hunter.hp - incoming.damage);
+          const equipmentDefense = getEquipmentModifiers(hunter).defense;
+          hunter.hp = Math.max(1, hunter.hp - Math.max(1, incoming.damage - equipmentDefense));
           if (incoming.status) hunter[incoming.status] = Math.max(hunter[incoming.status] || 0, incoming.duration);
           if (incoming.secondaryStatus) hunter[incoming.secondaryStatus] = Math.max(hunter[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
           if (incoming.log) addLog(state, incoming.log);

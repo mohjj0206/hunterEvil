@@ -370,3 +370,39 @@ test("hunter combat readiness respects personality retreat and boss danger",()=>
  assert.equal(getHunterBagWeight(h),5);
  h.hp=90;assert.equal(getHunterCombatReadiness(h,{boss:true}),"ready");
 });
+
+import { SKILL_TREES, learnHunterTreeSkill, getSkillModifiers, reforgeHunterEquipment, getEquipmentModifiers } from "../src/systems.js";
+test("class skill trees enforce level, prerequisite and skill point gates",()=>{
+ const s=createInitialState(),h=s.hunters.find(x=>x.classId==="berserker");
+ h.level=30;h.skillPoints=3;
+ assert.equal(learnHunterTreeSkill(s,h.id,"executioner").ok,false);
+ assert.equal(learnHunterTreeSkill(s,h.id,"blood_oath").ok,true);
+ assert.equal(learnHunterTreeSkill(s,h.id,"war_cry").ok,true);
+ assert.equal(learnHunterTreeSkill(s,h.id,"executioner").ok,true);
+ assert.equal(h.skillPoints,0);
+ const mods=getSkillModifiers(h);
+ assert.ok(mods.attack>=.339);
+ assert.equal(SKILL_TREES.berserker.length,3);
+});
+test("equipment reforging consumes rare materials and stores a persistent quality affix",()=>{
+ const s=createInitialState(),h=s.hunters[0];
+ s.buildings.forge.level=1;s.gold=500;s.monsterCores=2;s.rareEssence=1;
+ h.equipment.weapon="ironSword";
+ const old=Math.random;Math.random=()=>0;
+ try{
+  const result=reforgeHunterEquipment(s,h.id,"weapon");
+  assert.equal(result.ok,true);
+  assert.equal(result.data.quality,"common");
+  assert.equal(h.equipmentAffixes.weapon.affix,"might");
+  assert.equal(s.gold,180);assert.equal(s.monsterCores,0);assert.equal(s.rareEssence,0);
+ }finally{Math.random=old;}
+ const mods=getEquipmentModifiers(h);
+ assert.ok(mods.attack>0);
+ assert.equal(reforgeHunterEquipment(s,h.id,"armor").ok,false);
+});
+test("equipment reforging rejects attempts without the forge or required materials",()=>{
+ const s=createInitialState(),h=s.hunters[0];h.equipment.weapon="ironSword";
+ assert.equal(reforgeHunterEquipment(s,h.id,"weapon").ok,false);
+ s.buildings.forge.level=1;s.gold=1000;
+ assert.equal(reforgeHunterEquipment(s,h.id,"weapon").ok,false);
+});
