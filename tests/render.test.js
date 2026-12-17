@@ -127,7 +127,7 @@ test("all eight hunting biomes have distinct landmark details and animated atmos
 });
 test("3D village buildings receive timber framing, eaves, lanterns and banners",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
- assert.match(source,/const timber=mat/);
+ assert.match(source,/const timber=textured\("wood",\.88\)/);
  assert.match(source,/const eave=/);
  assert.match(source,/const clothBanner=/);
 });
