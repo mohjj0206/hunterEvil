@@ -1,5 +1,5 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
@@ -161,6 +161,16 @@ export function upgradeBuilding(state, id) {
   if (!spendResources(state, cost)) return { ok: false, reason: "升級需要更多金幣或材料。" };
   building.level++;
   return { ok: true, message: `${def.name}升級至 Lv.${building.level}。` };
+}
+
+export function moveBuilding(state,id,dx,dy) {
+  const building=state.buildings?.[id],placement=state.worldGrid?.placements?.[id];
+  if(!building||building.level<1||!placement)return {ok:false,reason:"這項建築尚未建造，無法搬移。"};
+  const x=placement.x+Math.sign(dx||0),y=placement.y+Math.sign(dy||0);
+  const result=placeBuilding(state.worldGrid,id,x,y,placement.width||2,placement.height||2);
+  if(!result.ok)return result;
+  addLog(state,`${BUILDINGS[id].name}已搬遷至新位置。`);
+  return {ok:true,message:`${BUILDINGS[id].name}已搬遷。`};
 }
 
 export function recruitHunter(state, name = "新進獵人") {
