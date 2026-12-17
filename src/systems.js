@@ -159,9 +159,10 @@ export function ensureEconomyState(state){
 export function processVillageProduction(state){
   ensureEconomyState(state);
   const made={refinedIron:0,processedGoods:0,potions:0};
-  const refinery=state.buildings.refinery?.level||0;
-  const processing=state.buildings.processing?.level||0;
-  const alchemist=state.buildings.alchemist?.level||0;
+  const research=getVillageResearchModifiers(state);
+  const refinery=(state.buildings.refinery?.level||0)+research.productionBatches;
+  const processing=(state.buildings.processing?.level||0)+research.productionBatches;
+  const alchemist=(state.buildings.alchemist?.level||0)+research.productionBatches+(state.research?.alchemy?1:0);
   for(let i=0;i<refinery&&state.iron>=2;i++){state.iron-=2;state.refinedIron++;made.refinedIron++;}
   for(let i=0;i<processing&&state.wood>=2&&state.stone>=1;i++){state.wood-=2;state.stone--;state.processedGoods++;made.processedGoods++;}
   for(let i=0;i<alchemist&&state.herbs>=1&&state.essence>=1;i++){state.herbs--;state.essence--;state.potions++;made.potions++;}
@@ -233,3 +234,34 @@ export function processHunterTrade(state,hunter){
   hunter.bag={};hunter.command="auto";hunter.target=null;hunter.action="trade";
   return {ok:true,gold,items,hunterShare,villageShare,message:`${hunter.name} 在交易所出售 ${items} 件素材，村莊獲得 ${villageShare} 金幣。`};
 }
+
+// Permanent library research: each node changes an active simulation formula.
+export const VILLAGE_RESEARCH = {
+ fieldManual:{name:"獵人訓練手冊",desc:"修煉場經驗 +35%",cost:{gold:260,essence:2},requires:[]},
+ supplyChain:{name:"村莊物流",desc:"各生產設施每輪額外加工 1 批",cost:{gold:380,processedGoods:2},requires:["fieldManual"]},
+ monsterLore:{name:"魔物圖鑑",desc:"狩獵素材掉落率 +12%",cost:{gold:480,essence:4,monsterCores:1},requires:["fieldManual"]},
+ advancedTraining:{name:"精英訓練法",desc:"修煉場經驗再 +45%",cost:{gold:620,processedGoods:3,essence:3},requires:["supplyChain"]},
+ alchemy:{name:"高階煉金術",desc:"煉金工房每輪額外製作藥水",cost:{gold:760,essence:6,rareEssence:1},requires:["monsterLore"]},
+ expeditionTactics:{name:"遠征戰術",desc:"遠征隊對首領傷害 +20%",cost:{gold:900,monsterCores:3,rareEssence:2},requires:["advancedTraining","alchemy"]}
+};
+export function ensureVillageResearch(state){state.research ||= {};for(const id of Object.keys(VILLAGE_RESEARCH))state.research[id]=!!state.research[id];return state.research;}
+export function researchVillage(state,id){
+ ensureVillageResearch(state);const node=VILLAGE_RESEARCH[id];
+ if(!node)return {ok:false,reason:"找不到這項村莊研究。"};
+ if(!state.buildings?.library?.level)return {ok:false,reason:"請先建造知識圖書館。"};
+ if(state.research[id])return {ok:false,reason:"這項研究已完成。"};
+ if(node.requires.some(req=>!state.research[req]))return {ok:false,reason:"尚未完成前置研究。"};
+ const missing=Object.entries(node.cost).filter(([key,value])=>(state[key]||0)<value);
+ if(missing.length)return {ok:false,reason:"研究資源不足，需要："+missing.map(([key,value])=>key+" "+value).join("、")};
+ for(const [key,value] of Object.entries(node.cost))state[key]-=value;
+ state.research[id]=true;state.logs?.unshift("知識圖書館完成研究：「"+node.name+"」。");if(state.logs)state.logs=state.logs.slice(0,7);
+ return {ok:true,message:"研究完成："+node.name+"。效果已套用至村莊模擬。"};
+}
+export function getVillageResearchModifiers(state){const r=ensureVillageResearch(state);return {productionBatches:r.supplyChain?1:0,loot:r.monsterLore?0.12:0,trainingExp:(r.fieldManual?0.35:0)+(r.advancedTraining?0.45:0),expeditionDamage:r.expeditionTactics?0.20:0};}
+export function processTrainingGround(state){
+ const level=state.buildings?.training?.level||0;if(!level)return {trained:0,exp:0};
+ const bonus=getVillageResearchModifiers(state).trainingExp,expEach=Math.max(1,Math.round(4*level*(1+bonus)));let trained=0;
+ for(const hunter of state.hunters||[]){if(hunter.hp<=0||hunter.command==="rest")continue;gainTrainingExperience(hunter,expEach);trained++;}
+ return {trained,exp:trained*expEach};
+}
+function gainTrainingExperience(hunter,amount){hunter.exp=(hunter.exp||0)+amount;while(hunter.exp>=hunter.level*45){hunter.exp-=hunter.level*45;hunter.level++;hunter.skillPoints=(hunter.skillPoints||0)+1;hunter.maxHp+=5;hunter.hp=Math.min(hunter.maxHp,hunter.hp+12);hunter.attack+=2;hunter.defense+=1;}}
