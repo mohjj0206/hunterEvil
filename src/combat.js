@@ -5,21 +5,21 @@ export const CLASS_COMBAT = {
   wizard: { multiplier: 1.22, cooldown: 5, passive: "奧術連鎖" },
   darkknight: { multiplier: 1.04, cooldown: 4, passive: "生命汲取" }
 };
-export function resolveHunterAttack(hunter, target, state = {}) {
+export function resolveHunterAttack(hunter, target, state = {}, modifiers = {}) {
   const p = CLASS_COMBAT[hunter.classId] || CLASS_COMBAT.berserker;
   hunter.combatCounters ||= { attacks: 0, crits: 0 };
   hunter.combatCounters.attacks++;
   let multiplier = p.multiplier * (hunter.personalityData?.attack || 1), log = "";
-  if (hunter.classId === "berserker" && hunter.hp / hunter.maxHp < 0.35) { multiplier *= 1.65; log = `${hunter.name} 觸發血怒！`; }
+  if (hunter.classId === "berserker" && hunter.hp / (hunter.maxHp * (1 + (modifiers.hp || 0))) < 0.35) { multiplier *= 1.65; log = `${hunter.name} 觸發血怒！`; }
   if (hunter.classId === "ranger" && hunter.combatCounters.attacks % 4 === 0) { multiplier *= 1.8; hunter.combatCounters.crits++; log = `${hunter.name} 精準射擊暴擊！`; }
   if (hunter.classId === "paladin" && hunter.combatCounters.attacks % 5 === 0) { hunter.shieldTicks = 5; log = `${hunter.name} 展開神聖壁壘！`; }
-  if (hunter.classId === "wizard" && hunter.combatCounters.attacks % 5 === 0) { const other = (state.monsters || []).find(m => m.alive && m.id !== target.id); if (other) { other.hp -= Math.round(hunter.attack * multiplier * 0.45); log = `${hunter.name} 施放奧術連鎖！`; } }
+  if (hunter.classId === "wizard" && hunter.combatCounters.attacks % 5 === 0) { const other = (state.monsters || []).find(m => m.alive && m.id !== target.id); if (other) { other.hp -= Math.round(hunter.attack * (1 + (modifiers.attack || 0)) * multiplier * 0.45); log = `${hunter.name} 施放奧術連鎖！`; } }
   const damage = Math.max(2, Math.round(hunter.attack * multiplier) - (target.armor || 0));
   const heal = hunter.classId === "darkknight" ? Math.floor(damage * 0.09) : 0;
   if (heal) log = `${hunter.name} 生命汲取恢復 ${heal} 點生命。`;
   return { damage, heal, cooldown: p.cooldown, log };
 }
-export function resolveMonsterAttack(monster, hunter) {
+export function resolveMonsterAttack(monster, hunter, modifiers = {}) {
   monster.attackCooldown = Math.max(0, (monster.attackCooldown || 0) - 1);
   const special = !!monster.elite && monster.attackCooldown === 0;
   if (special) monster.attackCooldown = 5;
@@ -34,7 +34,7 @@ export function resolveMonsterAttack(monster, hunter) {
   if (special && trait === "drain") { multiplier = 1.9; }
   if (special && trait === "berserk") { multiplier = 2.15; }
   if (trait === "frost" && special) { secondaryStatus = "slowTicks"; secondaryDuration = 3; }
-  const damage = Math.max(1, Math.round(((monster.attack || 5) - hunter.defense * 0.16) * guard * shield * multiplier));
+  const damage = Math.max(1, Math.round(((monster.attack || 5) - (hunter.defense + (modifiers.defense || 0)) * 0.16) * guard * shield * multiplier));
   return { damage, status, duration, secondaryStatus, secondaryDuration, log: special ? `${monster.type} 發動${trait==="poison"?"腐毒":trait==="curse"?"詛咒":trait==="drain"?"汲取":trait==="berserk"?"狂暴":trait==="frost"?"冰封":"強力"}攻擊！` : "" };
 }
 export function tickCombatStatuses(hunter) {

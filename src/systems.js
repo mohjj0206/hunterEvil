@@ -1,6 +1,6 @@
 export function ensureHunterProgression(state){state.inventory ||= {};for(const h of state.hunters||[]){h.equipment ||= {weapon:null,armor:null,accessory:null};h.equipmentAffixes ||= {weapon:null,armor:null,accessory:null};h.skillPoints ||= 0;h.treeSkills ||= [];h.skills ||= [];h.traits ||= [];h.traitPoints ||= 0;h.command ||= "auto";h.gearLevel ??= h.gear||0;h.bag ||= {};h.bagCapacity ||= 18;h.combatHits ||= 0;}}
 const SKILLS={rage:{name:"狂怒",classId:"berserker",attack:.18},precision:{name:"精準射擊",classId:"ranger",attack:.16},bulwark:{name:"神聖壁壘",classId:"paladin",defense:.2},arcane:{name:"奧術專精",classId:"wizard",attack:.2},drain:{name:"暗影汲取",classId:"darkknight",attack:.14,energy:.05}};
-export function getSkillModifiers(h){const m={attack:0,defense:0,loot:0,energy:0};for(const id of h.skills||[]){const s=SKILLS[id];if(s){m.attack+=s.attack||0;m.defense+=s.defense||0;m.loot+=s.loot||0;m.energy+=s.energy||0;}}for(const skill of SKILL_TREES[h.classId]||[]){if((h.treeSkills||[]).includes(skill.id)){for(const key of ["attack","defense","loot","energy"])m[key]+=skill[key]||0;}}return m;}
+export function getSkillModifiers(h){const m={attack:0,defense:0,loot:0,energy:0,hp:0};for(const id of h.skills||[]){const s=SKILLS[id];if(s){for(const key of Object.keys(m))m[key]+=s[key]||0;}}for(const skill of SKILL_TREES[h.classId]||[]){if((h.treeSkills||[]).includes(skill.id)){for(const key of Object.keys(m))m[key]+=skill[key]||0;}}return m;}
 export const SKILL_TREES = {
  berserker:[
   {id:"blood_oath",name:"血之誓約",level:5,attack:.08,desc:"攻擊 +8%"},
@@ -69,6 +69,20 @@ export function getEquipmentModifiers(hunter){
  }
  return result;
 }
+export function getHunterStatModifiers(hunter){
+ const skill=getSkillModifiers(hunter),gear=getEquipmentModifiers(hunter);
+ return {
+  attack:(skill.attack||0)+(gear.attack||0),
+  defense:(skill.defense||0)+(gear.defense||0),
+  hp:(skill.hp||0)+(gear.hp||0),
+  loot:(skill.loot||0)+(gear.loot||0),
+  energy:(skill.energy||0)+(gear.energy||0)
+ };
+}
+export function getEffectiveMaxHp(hunter){
+ const mods=getHunterStatModifiers(hunter);
+ return Math.max(1,Math.round((hunter?.maxHp||1)*(1+mods.hp)));
+}
 export function reforgeHunterEquipment(state,hunterId,slot){
  const hunter=state.hunters.find(h=>h.id===hunterId);
  if(!hunter||!["weapon","armor","accessory"].includes(slot)||!hunter.equipment?.[slot])return {ok:false,reason:"請先裝備對應欄位的裝備。"};
@@ -104,11 +118,11 @@ export function canHunterUseService(state,hunter,need){
 export function processHunterService(state,hunter,need){
   const rule=SERVICE_RULES[need];if(!rule||!canHunterUseService(state,hunter,need))return {ok:false,reason:"服務設施或補給不足。"};
   for(const [key,value] of Object.entries(rule.cost))state[key]-=value;
-  if(rule.heal)hunter.hp=Math.min(hunter.maxHp,hunter.hp+rule.heal);
+  if(rule.heal)hunter.hp=Math.min(getEffectiveMaxHp(hunter),hunter.hp+rule.heal);
   if(rule.hunger)hunter.hunger=Math.min(100,hunter.hunger+rule.hunger);
   if(rule.energy)hunter.energy=Math.min(100,hunter.energy+rule.energy);
   if(rule.mood)hunter.mood=Math.min(100,hunter.mood+rule.mood);
-  if(rule.hp)hunter.hp=Math.min(hunter.maxHp,hunter.hp+rule.hp);
+  if(rule.hp)hunter.hp=Math.min(getEffectiveMaxHp(hunter),hunter.hp+rule.hp);
   hunter.serviceCooldown=rule.cooldown;
   hunter.action="idle";hunter.target=null;
   return {ok:true,message:`${hunter.name} 完成${need}服務。`};

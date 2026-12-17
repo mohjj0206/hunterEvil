@@ -15,3 +15,14 @@
 
 ## 開發狀態
 這是持續開發中的可玩原型，數值與部分系統仍屬復刻假設，尚未宣稱與原作完全一致。CI 使用 Node.js 執行遊戲邏輯測試與語法檢查。
+
+
+## Hunter progression stat integration
+
+Class skill-tree and reforged equipment bonuses are applied to the live simulation rather than shown as cosmetic values:
+- Health nodes and health affixes raise effective maximum HP used by retreat checks, healing, and village recovery.
+- Defense skill and equipment bonuses reduce incoming monster damage.
+- Weapon and class attack bonuses also affect class secondary attacks such as the wizard's arcane chain.
+- Loot bonuses affect regional drop chances, while energy efficiency from skills and affixes reduces ongoing energy consumption.
+- Hunter roster displays effective HP, attack, and defense values.
+- Existing saves keep their base progression stats; effective bonuses are calculated from learned skills and equipped affixes.
