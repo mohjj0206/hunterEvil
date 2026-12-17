@@ -70,3 +70,16 @@ test("active game viewport is a real Three.js perspective 3D world, not the lega
  assert.match(ui,/<div id="world" class="three-world"/);
  assert.match(main,/from "\.\/render3d\.js"/);
 });
+
+
+test("3D combat HUD projects unit nameplates, live health bars and damage feedback",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../src/style.css",import.meta.url),"utf8");
+ assert.match(source,/function syncUnitHud\(state\)/);
+ assert.match(source,/new THREE\.Vector3\(position\.x/);
+ assert.match(source,/function spawnDamageText/);
+ assert.match(source,/old-item\.hp/);
+ assert.match(source,/kind==="boss"/);
+ assert.match(css,/\.three-hud-layer/);
+ assert.match(css,/@keyframes damage-rise/);
+});

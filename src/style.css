@@ -61,3 +61,17 @@ button:active:not(:disabled){transform:translateY(1px);box-shadow:0 0 0 #33291e}
 .three-world canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
 .world-hint{position:absolute;right:12px;bottom:12px;padding:7px 11px;border:1px solid #c7a66b88;border-radius:4px;background:#101a1bd9;color:#f0d9aa;font-size:11px;pointer-events:none;box-shadow:0 3px 12px #0008}
 @media(max-width:760px){.three-world{height:58vh;min-height:360px}.world-hint{left:8px;right:8px;bottom:8px;text-align:center;font-size:10px}}
+
+
+/* 3D combat readability: world-projected nameplates, health bars and damage feedback */
+.three-hud-layer{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;font-family:system-ui,"Noto Sans TC",sans-serif}
+.unit-hud{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:54px;transform:translate(-50%,-100%);white-space:nowrap;filter:drop-shadow(0 2px 3px #000d)}
+.unit-name{max-width:130px;overflow:hidden;text-overflow:ellipsis;padding:2px 7px;border:1px solid #d7c28a88;border-radius:4px;background:#111a20e8;color:#f7e9c5;font-size:10px;font-weight:800;letter-spacing:.2px}
+.unit-hud.monster .unit-name{border-color:#e17b7b99;color:#ffd2d2}.unit-hud.boss .unit-name{border:1px solid #e6a4ff;color:#f6d6ff;background:#32133deF;font-size:13px;padding:3px 10px}
+.unit-hp{width:54px;height:6px;border:1px solid #e9e4d5aa;border-radius:5px;background:#111827;overflow:hidden}.unit-hud.boss .unit-hp{width:126px;height:9px}
+.unit-hp i{display:block;height:100%;width:100%;border-radius:4px;transition:width .16s linear}
+.unit-level{font-size:9px;font-weight:700;color:#f2d69c;text-shadow:0 1px 2px #000}
+.damage-float{position:absolute;transform:translate(-50%,-50%);font-size:17px;font-weight:1000;color:#fff1a8;text-shadow:0 2px 0 #6b1d1d,0 3px 6px #000;animation:damage-rise 1s ease-out forwards}
+.damage-float.boss{font-size:23px;color:#ffb4d6}.damage-float.hunter{color:#ff9c9c}
+@keyframes damage-rise{0%{opacity:0;transform:translate(-50%,-25%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.18)}100%{opacity:0;transform:translate(-50%,-175%) scale(.9)}}
+@media(max-width:760px){.unit-name{font-size:9px;max-width:96px;padding:1px 5px}.unit-hp{width:42px;height:5px}.unit-hud.boss .unit-hp{width:94px}.damage-float{font-size:15px}}

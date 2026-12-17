@@ -28,6 +28,7 @@ const MONSTER_STYLE = [
 ];
 let renderer=null,scene=null,camera=null,controls=null,mount=null,raf=0,lastState=null,lastZoneId=null;
 let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zoneGroups={};
+let hudLayer=null,hudNodes=new Map(),previousHp=new Map();
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 const mat=(color,roughness=.82,metalness=0,emissive=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,...(emissive?{emissive,emissiveIntensity:.42}:{})});
 const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
@@ -154,6 +155,8 @@ function setup(container){
  mount=container;
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
  renderer.domElement.className="three-world-canvas";container.appendChild(renderer.domElement);
+ container.style.position="relative";
+ hudLayer=document.createElement("div");hudLayer.className="three-hud-layer";hudLayer.setAttribute("aria-hidden","true");container.appendChild(hudLayer);
  camera=new THREE.PerspectiveCamera(48,1,.5,1400);camera.position.set(0,165,245);
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI/2-.06;controls.minDistance=42;controls.maxDistance=520;controls.target.set(0,0,0);
  createWorld();resize();
@@ -174,6 +177,50 @@ function syncGroup(map,items,make,key,place,kind){
  for(let i=0;i<items.length;i++){const item=items[i];if(item.alive===false)continue;const id=key(item,i);keep.add(id);let g=map.get(id);if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){g.rotation.y=(item.action==="attack"?Math.sin((lastState?.tick||0)*.2)*.45:0);const u=g.userData;u.leftArm.rotation.x=item.action==="attack"?-1.1:Math.sin((lastState?.tick||0)*.08)*.08;u.rightArm.rotation.x=item.action==="attack"?-1.25:Math.sin((lastState?.tick||0)*.08)*.08;u.aura.rotation.z=(lastState?.tick||0)*.012;}else{const u=g.userData;g.position.y=Math.sin((lastState?.tick||0)*.09+u.phase)*.3;u.aura.rotation.z=(lastState?.tick||0)*.015;u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin((lastState?.tick||0)*.08+u.phase+j)*.18);const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc);}}
  for(const [id,g] of map)if(!keep.has(id)){scene.remove(g);map.delete(id);}
 }
+function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function getHudNode(id,kind,boss){
+ let node=hudNodes.get(id);
+ if(!node){
+  node=document.createElement("div");node.className="unit-hud "+kind+(boss?" boss":"");
+  const name=document.createElement("div");name.className="unit-name";node.appendChild(name);
+  const bar=document.createElement("div");bar.className="unit-hp";const fill=document.createElement("i");bar.appendChild(fill);node.appendChild(bar);
+  const level=document.createElement("small");level.className="unit-level";node.appendChild(level);
+  hudLayer?.appendChild(node);hudNodes.set(id,node);
+ }
+ return node;
+}
+function spawnDamageText(id,position,amount,kind){
+ if(!hudLayer||!(amount>0))return;
+ const el=document.createElement("div");el.className="damage-float "+kind;el.textContent="-"+Math.round(amount).toLocaleString("zh-TW");
+ const p=new THREE.Vector3(position.x,position.y,position.z).project(camera);
+ if(p.z<-1||p.z>1)return;
+ el.style.left=((p.x*.5+.5)*lastSize.w)+"px";el.style.top=((-p.y*.5+.5)*lastSize.h)+"px";
+ hudLayer.appendChild(el);window.setTimeout(()=>el.remove(),1050);
+}
+function syncUnitHud(state){
+ if(!hudLayer||!camera)return;
+ const keep=new Set();
+ const units=[
+  ...(state.hunters||[]).filter(h=>h.hp>0).map(h=>({item:h,id:"hunter:"+h.id,kind:"hunter",position:positionForHunter(h),label:h.name||"獵人",max:h.maxHp||h.hp||1})),
+  ...(state.monsters||[]).filter(m=>m.alive!==false&&m.hp>0).map((m,i)=>({item:m,id:"monster:"+m.id,kind:m.boss?"boss":"monster",position:positionForMonster(m,i,state),label:m.type||"魔物",max:m.maxHp||m.hp||1}))
+ ];
+ for(const u of units){
+  keep.add(u.id);const {item,id,kind,position,label,max}=u;
+  const node=getHudNode(id,kind,kind==="boss"),ratio=Math.max(0,Math.min(1,(Number(item.hp)||0)/max));
+  node.querySelector(".unit-name").textContent=label;
+  node.querySelector(".unit-hp i").style.width=(ratio*100)+"%";
+  node.querySelector(".unit-hp i").style.background=kind==="hunter"?"linear-gradient(90deg,#16a36b,#7ee0a4)":kind==="boss"?"linear-gradient(90deg,#9333ea,#f0abfc)":"linear-gradient(90deg,#b42332,#fb7185)";
+  node.querySelector(".unit-level").textContent=kind==="hunter"?"Lv."+Math.max(1,item.level||1):(item.boss?"首領":"");
+  const world=new THREE.Vector3(position.x,kind==="hunter"?5.5:item.boss?9:5,position.z).project(camera);
+  const visible=world.z>=-1&&world.z<=1&&world.x>=-1.15&&world.x<=1.15&&world.y>=-1.15&&world.y<=1.15;
+  node.style.display=visible?"flex":"none";
+  if(visible){node.style.left=((world.x*.5+.5)*lastSize.w)+"px";node.style.top=((-world.y*.5+.5)*lastSize.h)+"px";}
+  const hpKey=id,old=previousHp.get(hpKey);
+  if(old!==undefined&&item.hp<old)spawnDamageText(hpKey,{x:position.x,y:kind==="hunter"?6:kind==="boss"?10:6,z:position.z},old-item.hp,kind);
+  previousHp.set(hpKey,item.hp);
+ }
+ for(const [id,node] of hudNodes)if(!keep.has(id)){node.remove();hudNodes.delete(id);previousHp.delete(id);}
+}
 function syncState(state){
  lastState=state;
  if(lastZoneId===null)lastZoneId=state.zoneId;
@@ -186,6 +233,7 @@ function syncState(state){
  for(const [id,g] of buildingMeshes)if(!placements[id]&&!["fountain"].includes(id)){scene.remove(g);buildingMeshes.delete(id);}
  syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,positionForHunter,"hunter");
  syncGroup(monsterMeshes,state.monsters||[],(m,i)=>makeMonster(m,i),m=>m.id,(m,i)=>positionForMonster(m,i,state),"monster");
+ syncUnitHud(state);
 }
 function animate(){
  if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;u.legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(t*5+i*Math.PI)*.12);}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of Object.entries(zoneGroups)){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
