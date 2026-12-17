@@ -101,11 +101,11 @@ export function getHunterNeeds(hunter, state = null) {
     [hunter.energy < 20, "休息", "inn"],
     [hunter.mood < 22, "放鬆", "tavern"]
   ];
-  if(state&&shouldReturnToTrade(hunter,state))return "出售戰利品";
   for (const [needed, label, building] of services) {
     if (!needed) continue;
     if (!state || canHunterUseService(state,hunter,label)) return label;
   }
+  if(state&&shouldReturnToTrade(hunter,state))return "出售戰利品";
   return "狩獵";
 }
 
@@ -359,9 +359,10 @@ export function simulateTick(state) {
     if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.08); continue; }
     if (hunter.command === "donate") { const donation = Math.min(hunter.goldEarned, Math.max(1, Math.floor(hunter.goldEarned * 0.1))); hunter.goldEarned -= donation; state.gold += donation; hunter.command = "auto"; addLog(state, `${hunter.name} 將 ${donation} 金幣捐獻給村莊。`); }
     if (hunter.command === "sell") { const value = hunter.kills * 2; if (value > 0) { state.gold += value; hunter.kills = 0; addLog(state, `${hunter.name} 出售狩獵戰利品，獲得 ${value} 金幣。`); } hunter.command = "auto"; }
+    if(state.tick%30===0)processHunterShopping(state,hunter);
     const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
-      hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
+      hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax", "出售戰利品":"trade" })[need];
       if (hunter.serviceCooldown > 0) continue;
       const arrived = moveHunterToService(hunter, state, need);
       if (arrived) { if(need==="出售戰利品"){const trade=processHunterTrade(state,hunter);if(trade.ok)addLog(state,trade.message);}else processHunterService(state,hunter,need); }
@@ -369,7 +370,6 @@ export function simulateTick(state) {
     }
 
     if (hunter.command === "hunt" || hunter.command === "auto") { /* continue autonomous hunting */ }
-    if(state.tick%30===0)processHunterShopping(state,hunter);
     const target = selectMonsterTarget(hunter,state.monsters);
     if (!target) { hunter.action = "idle"; continue; }
     hunter.target = target.id;
