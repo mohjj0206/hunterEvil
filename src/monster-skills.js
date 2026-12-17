@@ -23,7 +23,7 @@ export function advanceMonsterSkill(monster,hunters=[],tick=0){
  if(!targets.length)return null;
  const ratio=monster.hp/Math.max(1,monster.maxHp||monster.hp);
  const phase=monster.boss?(ratio<=.3?1.55:ratio<=.65?1.28:1):1;
- const results=targets.map(h=>({hunterId:h.id,damage:Math.max(1,Math.round((monster.attack||5)*profile.multiplier*phase-(h.defense||0)*.12)),status:profile.status,duration:profile.duration}));
+ const results=targets.map(h=>({hunterId:h.id,damage:Math.max(1,Math.round((monster.attack||5)*profile.multiplier*phase*(monster.packAttackMultiplier||1)-(h.defense||0)*.12)),status:profile.status,duration:profile.duration}));
  const totalDamage=results.reduce((sum,x)=>sum+x.damage,0);
  const heal=profile.lifesteal?Math.max(1,Math.round(totalDamage*profile.lifesteal)):0;
  if(heal)monster.hp=Math.min(monster.maxHp||monster.hp,monster.hp+heal);
