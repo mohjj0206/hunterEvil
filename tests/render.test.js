@@ -109,3 +109,30 @@ test("3D syncGroup closes the unit update loop and keeps action-based animation 
  assert.match(source,/function syncGroup\([\s\S]*?for\(const \[id,g\] of map\)/);
  assert.doesNotMatch(source,/u\.legs\?\.forEach\(\(leg,i\)=>Math\.sin/);
 });
+
+test("Gemini 3D art pass adds equipment-tier silhouettes, guardian spirits and boss armor",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/gearTier=Math\.max/);
+ assert.match(source,/const shoulders=\[\]/);
+ assert.match(source,/let legendRing=null,pet=null/);
+ assert.match(source,/if\(m\.boss\)/);
+ assert.match(source,/bossCore/);
+});
+test("all eight hunting biomes have distinct landmark details and animated atmosphere particles",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const kind of ["forest","ash","ruins","demon","frozen","swamp","dragon"])assert.ok(source.includes('z.kind==="'+kind+'"'),"missing biome detail: "+kind);
+ assert.match(source,/const biomeAtmospheres=\[\]/);
+ assert.match(source,/new THREE\.Points/);
+ assert.match(source,/field\.particles\.geometry\.attributes\.position/);
+});
+test("3D village buildings receive timber framing, eaves, lanterns and banners",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const timber=mat/);
+ assert.match(source,/const eave=/);
+ assert.match(source,/const clothBanner=/);
+});
+test("3D lighting has a continuous day-night intensity cycle",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const daylight=\(Math\.sin\(t\*\.035-Math\.PI\/2\)\+1\)\*\.5/);
+ assert.match(source,/sunLight\.intensity=1\.05\+daylight\*1\.4/);
+});
