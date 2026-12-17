@@ -151,3 +151,24 @@ test("3D hunter combat animation has class-specific attacks, guard and spell pos
  assert.match(source,/if\(u\.weapon&&classId==="ranger"\)/);
  assert.match(source,/u\.cape\.rotation\.x/);
 });
+
+test("3D renderer emits distinct class skill VFX from real combat attack counters",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function spawnClassSkillEffect\(hunter,target\)/);
+ for(const id of ["berserker","ranger","paladin","wizard","darkknight"])assert.ok(source.includes('hunter.classId==="'+id+'"'),"missing class skill visual "+id);
+ assert.match(source,/attacks>u\.lastAttacks/);
+ assert.match(source,/lastAttacks:Number\(h\.combatCounters\?\.attacks\)/);
+ assert.match(source,/combatEffects\.push\(\{kind:"skill"/);
+});
+test("elite monsters telegraph special attacks with trait-colored 3D warning rings",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function spawnMonsterTelegraph\(monster\)/);
+ for(const trait of ["poison","frost","curse"])assert.ok(source.includes('monster.trait==="'+trait+'"'),"missing "+trait+" telegraph color");
+ assert.match(source,/item\.elite&&attackCooldown===5/);
+ assert.match(source,/combatEffects\.push\(\{kind:"telegraph"/);
+});
+test("skill and telegraph visual resources are disposed when their effects expire",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/e\.visual\.traverse\(o=>\{o\.geometry\?\.dispose\(\)/);
+ assert.match(source,/scene\.remove\(e\.visual\)/);
+});
