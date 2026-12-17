@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding } from "../src/game.js";
+import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -343,7 +343,6 @@ test("shop production respects building level capacity and consumes recipe resou
 test("simulation invokes the village production chain on its scheduled cycle",()=>{const s=createInitialState();s.buildings.refinery.level=1;s.iron=4;s.tick=59;simulateTick(s);assert.equal(s.refinedIron,1);assert.equal(s.iron,2);});
 
 import { getHunterCombatReadiness, getHunterBagWeight } from "../src/hunter-ai.js";
-import { resolveMonsterAttack, tickCombatStatuses } from "../src/combat.js";
 test("eight hunting regions form a long-term kill progression with distinct drops and enemy traits",()=>{
  const s=createInitialState();
  assert.equal(Object.keys(HUNTING_ZONES).length,8);
