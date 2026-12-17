@@ -244,7 +244,18 @@ function makeHunter(h){
  let legendRing=null,pet=null;
  if(gearTier>=3||enhance>=5){legendRing=add(g,new THREE.TorusGeometry(1.55,.055,5,36),0,.12,0);legendRing.rotation.x=Math.PI/2;legendRing.material=new THREE.MeshBasicMaterial({color:gearTier>=4?"#fbbf24":s.glow,transparent:true,opacity:.72});}
  if(gearTier>=2||enhance>=4){pet=new THREE.Group();pet.position.set(-1.55,2.15,-1.05);g.add(pet);const petColor=gearTier>=4?"#fbbf24":s.glow;const spirit=add(pet,new THREE.OctahedronGeometry(.36+gearTier*.045,1),0,0,0);spirit.material=mat(petColor,.2,.15,petColor);for(let k=0;k<3;k++){const shard=add(pet,new THREE.TetrahedronGeometry(.16,0),Math.cos(k*2.1)*.48,Math.sin(k*2.1)*.48,0);shard.material=mat(petColor,.2,.1,petColor);}}
- g.userData={leftArm,rightArm,hands,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape,headPivot,weapon,offhand,shield,phase:(String(h.id).charCodeAt(2)||0)*.13,lastAction:"idle",lastAttacks:Number(h.combatCounters?.attacks)||0,lastShieldTicks:Number(h.shieldTicks)||0};return g;
+ // Service actions are visible above the hunter as diegetic 3D symbols.
+ const activityBadge=new THREE.Group();activityBadge.position.set(0,6.25,0);activityBadge.visible=false;g.add(activityBadge);
+ const badgeRing=add(activityBadge,new THREE.TorusGeometry(.72,.075,6,24),0,0,0);badgeRing.material=new THREE.MeshBasicMaterial({color:"#f4e7c2",transparent:true,opacity:.9});
+ const activitySymbols={};
+ const symbol=(name,color)=>{const group=new THREE.Group();group.visible=false;activityBadge.add(group);activitySymbols[name]=group;const material=mat(color,.28,.12,color);return {group,material};};
+ {const {group,material}=symbol("heal","#6ee7a0");const v=add(group,new THREE.BoxGeometry(.28,1.05,.2),0,0,0);v.material=material;const h=add(group,new THREE.BoxGeometry(1.05,.28,.2),0,0,0);h.material=material;}
+ {const {group,material}=symbol("eat","#f6c56b");const bowl=add(group,new THREE.CylinderGeometry(.58,.42,.3,12),0,-.22,0);bowl.material=material;const fruit=add(group,new THREE.SphereGeometry(.3,9,8),0,.18,.05);fruit.material=mat("#df704f",.3,0,"#a83d32");}
+ {const {group,material}=symbol("sleep","#a5b4fc");for(let i=0;i<3;i++){const star=add(group,new THREE.OctahedronGeometry(.24+i*.07,0),-.5+i*.5,.05+i*.25,0);star.material=material;}}
+ {const {group,material}=symbol("relax","#f0abfc");const note=add(group,new THREE.TorusGeometry(.25,.09,6,12),-.2,-.2,0);note.material=material;const stem=add(group,new THREE.BoxGeometry(.12,.95,.12),.08,.25,0);stem.material=material;const dot=add(group,new THREE.SphereGeometry(.16,8,7),.42,.55,0);dot.material=material;}
+ {const {group,material}=symbol("trade","#fbbf24");for(let i=0;i<3;i++){const coin=add(group,new THREE.CylinderGeometry(.3,.3,.12,12),-.35+i*.35,-.2+(i%2)*.25,0);coin.material=material;}}
+ {const {group,material}=symbol("store","#d6b98b");const chest=add(group,new THREE.BoxGeometry(1.05,.65,.72),0,-.12,0);chest.material=material;const lid=add(group,new THREE.BoxGeometry(1.12,.2,.78),0,.3,0);lid.material=mat("#8a633d",.5);}
+ g.userData={leftArm,rightArm,hands,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape,headPivot,weapon,offhand,shield,activityBadge,activitySymbols,phase:(String(h.id).charCodeAt(2)||0)*.13,lastAction:"idle",lastAttacks:Number(h.combatCounters?.attacks)||0,lastShieldTicks:Number(h.shieldTicks)||0};return g;
 }
 function makeMonster(m,index=0){
  const type=String(m.type||"");
@@ -386,6 +397,14 @@ function syncGroup(map,items,make,key,place,kind){
  if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}
  u.cape.rotation.x=-.25+Math.sin(t*3.1+u.phase)*.12+(walk?.12:attack?.2:0);
  u.shoulders?.forEach((pad,j)=>pad.rotation.z=Math.sin(t*1.1+j)*.035);
+ const service=["heal","eat","sleep","relax","trade","store"].includes(item.action),badge=u.activityBadge;
+ if(badge){badge.visible=service;badge.position.y=6.25+Math.sin(t*2.8)*.16;badge.rotation.y=Math.sin(t*1.2)*.18;for(const [name,symbol] of Object.entries(u.activitySymbols||{}))symbol.visible=name===item.action;}
+ if(item.action==="heal"){u.leftArm.rotation.x=-1.05+Math.sin(t*2)*.12;u.rightArm.rotation.x=-1.05-Math.sin(t*2)*.12;u.headPivot.rotation.x=-.08;u.aura.material.opacity=.68;}
+ else if(item.action==="eat"){u.rightArm.rotation.x=-1.25+Math.sin(t*5)*.42;u.leftArm.rotation.x=-.32;u.headPivot.rotation.x=.18+Math.max(0,Math.sin(t*5))*.12;}
+ else if(item.action==="sleep"){u.leftArm.rotation.x=.08;u.rightArm.rotation.x=.08;u.leftArm.rotation.z=-.12;u.rightArm.rotation.z=.12;u.headPivot.rotation.x=.32;u.legs.forEach((leg,j)=>leg.rotation.x=j===0?-.12:.12);g.rotation.z=Math.sin(t*1.1)*.018;}
+ else if(item.action==="relax"){u.leftArm.rotation.x=-.8+Math.sin(t*1.8)*.18;u.rightArm.rotation.x=-.8-Math.sin(t*1.8)*.18;g.rotation.y+=Math.sin(t*1.7)*.025;}
+ else if(item.action==="trade"||item.action==="store"){u.rightArm.rotation.x=-.95+Math.sin(t*3.2)*.28;u.leftArm.rotation.x=-.75-Math.sin(t*3.2)*.18;u.headPivot.rotation.x=-.12;}
+ else if(item.action==="down"){u.leftArm.rotation.x=-.9;u.rightArm.rotation.x=-.9;u.headPivot.rotation.x=.65;u.legs.forEach((leg,j)=>leg.rotation.x=j===0?-.55:.25);g.rotation.z=.48;}
  const attacks=item.combatCounters?.attacks||0;
  if(attacks>u.lastAttacks){const target=(lastState?.monsters||[]).find(m=>m.id===item.target);spawnClassSkillEffect(item,target);u.lastAttacks=attacks;}
  const shieldTicks=item.shieldTicks||0;if(shieldTicks>u.lastShieldTicks&&item.classId==="paladin")spawnClassSkillEffect({...item,classId:"paladin"},null);
@@ -577,7 +596,7 @@ function animate(){
  if(hemiLight)hemiLight.intensity=.68+daylight*.52;
  renderer.toneMappingExposure=.92+daylight*.24;
  for(const field of biomeAtmospheres){const attr=field.particles.geometry.attributes.position,array=attr.array;for(let i=0;i<field.count;i++){const k=i*3;array[k]+=field.velocities[k];array[k+1]+=field.velocities[k+1];array[k+2]+=field.velocities[k+2];if(array[k+1]>37){array[k+1]=1;array[k]=Math.sin(i*12.989)*62;array[k+2]=Math.cos(i*9.173)*62;}if(array[k+1]<1){array[k+1]=36;array[k]=Math.sin(i*7.31)*62;array[k+2]=Math.cos(i*5.17)*62;}}attr.needsUpdate=true;}
- for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;if(u.legendRing)u.legendRing.rotation.z=-t*.48;if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}}
+ for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;if(u.legendRing)u.legendRing.rotation.z=-t*.48;if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}if(u.activityBadge?.visible){u.activityBadge.position.y=6.25+Math.sin(t*2.8)*.16;u.activityBadge.rotation.y=t*.42;}}
  for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;if(g.userData.bossCore){g.userData.bossCore.rotation.y=t*1.8;g.userData.bossCore.scale.setScalar(1+Math.sin(t*3.2)*.13);}}
  for(const [id,g] of Object.entries(zoneGroups)){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
 }
