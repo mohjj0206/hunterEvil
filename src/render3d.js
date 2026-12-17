@@ -828,6 +828,17 @@ function spawnMonsterStrike(monster,hunter,state){
  const visual=monsterMeshes.get(monster.id);
  if(visual){visual.userData.attackAt=clock.getElapsedTime();const dx=to.x-from.x,dz=to.z-from.z,len=Math.hypot(dx,dz)||1;visual.userData.attackDir={x:dx/len,z:dz/len};}
 }
+function spawnBossTelegraph(event,state){
+ const zone=ZONES[state.zoneId]||ZONES.corruptedForest;
+ const x=zone.center[0]+(Number(event.targetX||0)-700)*.16,z=zone.center[1]+(Number(event.targetY||0)-220)*.16;
+ const radius=Math.max(4,(event.radius||80)*.16);
+ const geometry=event.shape==="cone"?new THREE.CircleGeometry(radius,48,(event.angle||0)-(event.halfAngle||.6),(event.halfAngle||.6)*2):new THREE.RingGeometry(radius*.78,radius,48);
+ const visual=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:event.color||"#fb7185",transparent:true,opacity:.78,side:THREE.DoubleSide,depthWrite:false}));
+ visual.rotation.x=-Math.PI/2;visual.position.set(x,.18,z);scene.add(visual);
+ const core=new THREE.Mesh(new THREE.CircleGeometry(Math.max(1,radius*.76),40),new THREE.MeshBasicMaterial({color:event.color||"#fb7185",transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));
+ core.rotation.x=-Math.PI/2;core.position.set(x,.12,z);scene.add(core);
+ const group=new THREE.Group();group.add(visual,core);combatEffects.push({kind:"telegraph",visual:group,life:1.25,max:1.25});
+}
 function spawnCombatImpact(start,end,color,heavy=false){
  const from=new THREE.Vector3(start.x,5.2,start.z),to=new THREE.Vector3(end.x,heavy?5.8:3.8,end.z);
  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([from,to]),new THREE.LineBasicMaterial({color,transparent:true,opacity:.95}));scene.add(line);
@@ -914,6 +925,12 @@ function syncState(state){
  if(latestSkill?.eventId&&latestSkill.eventId!==lastMonsterSkillEventId){
   lastMonsterSkillEventId=latestSkill.eventId;
   if(latestSkill.eventType==="summon"){spawnSummonPortal(latestSkill,state);}
+  if(latestSkill.eventType==="boss-telegraph"){spawnBossTelegraph(latestSkill,state);}
+  if(latestSkill.eventType==="boss-impact"){
+   const zone=ZONES[state.zoneId]||ZONES.corruptedForest;
+   const point={x:zone.center[0]+(Number(latestSkill.targetX||0)-700)*.16,z:zone.center[1]+(Number(latestSkill.targetY||0)-220)*.16};
+   spawnCombatImpact(point,point,latestSkill.color||"#fb7185",true);
+  }
   const monster=(state.monsters||[]).find(m=>m.id===latestSkill.monsterId);
   const target=(state.hunters||[]).find(h=>h.id===latestSkill.anchorHunterId);
   if(monster&&target){
