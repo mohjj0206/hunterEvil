@@ -153,7 +153,7 @@ function makeBuilding(id,b,level=1){
  if(id==="academy"&&tier>=2){for(let i=0;i<3;i++){const rune=add(root,new THREE.TorusGeometry(.45+i*.22,.045,5,20),0,h+1.1+i*.7,d*.48);rune.material=mat("#9a8cff",.15,.15,"#8b79ff");rune.rotation.x=Math.PI/2;}}
  if(id==="forge"&&tier>=2){for(const x of [-1,1]){const chimney=shadow(add(root,new THREE.BoxGeometry(1.05,4.2,1.05),x*w*.3,h+5,d*.18));chimney.material=dark;const smoke=add(root,new THREE.SphereGeometry(.5,7,6),x*w*.3,h+7.3,d*.18);smoke.material=new THREE.MeshBasicMaterial({color:"#a8a29e",transparent:true,opacity:.2});}}
  if(id==="infirmary"&&tier>=2){const cross=add(root,new THREE.BoxGeometry(.5,2.1,.16),0,h+2,d*.48);cross.material=mat("#f4e8d0",.1,.1,"#e8f5e9");const bar=add(root,new THREE.BoxGeometry(1.7,.5,.16),0,h+2,d*.48);bar.material=cross.material;}
- root.scale.setScalar(1.28);root.userData={id,level:lv,tier};return root;
+ root.scale.setScalar(1.28);root.userData={id,level:lv,tier,footprintW:b.width||2,footprintD:b.height||2};return root;
 }
 function makeHunter(h){
  const s=CLASS_STYLE[h.classId]||CLASS_STYLE.berserker,g=new THREE.Group();g.scale.setScalar(1.28);
@@ -307,7 +307,13 @@ function resize(){
  if(!renderer||!mount)return;const w=Math.max(1,mount.clientWidth),h=Math.max(1,mount.clientHeight);
  if(w===lastSize.w&&h===lastSize.h)return;lastSize={w,h};renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
-function positionForHunter(h){return {x:(Number(h.x||300)-300)*.34,z:(Number(h.y||270)-270)*.34};}
+function positionForHunter(h,state=lastState){
+ const zone=ZONES[state?.zoneId]||ZONES.corruptedForest;
+ // Hunters and monsters use the SAME logical world coordinates from game.js.
+ // Keeping them in one transform is essential: combat must happen beside the monster,
+ // not split between the village origin and a distant biome origin.
+ return {x:zone.center[0]+(Number(h.x??300)-700)*.16,z:zone.center[1]+(Number(h.y??220)-220)*.16};
+}
 function positionForMonster(m,index,state){
  const zone=ZONES[state.zoneId]||ZONES.corruptedForest;const x=(Number(m.x||700)-700)*.16+(index%4-1.5)*5;const z=(Number(m.y||220)-220)*.16+(Math.floor(index/4)-.5)*6;
  return {x:zone.center[0]+x,z:zone.center[1]+z};
@@ -359,7 +365,7 @@ function syncGroup(map,items,make,key,place,kind){
 }
 function spawnClassSkillEffect(hunter,target){
  const style=CLASS_STYLE[hunter.classId]||CLASS_STYLE.berserker,color=style.glow||"#f5d76e";
- const from=positionForHunter(hunter),targetIndex=(lastState?.monsters||[]).findIndex(m=>m.id===target?.id),to=target?positionForMonster(target,Math.max(0,targetIndex),lastState):from;
+ const from=positionForHunter(hunter,lastState),targetIndex=(lastState?.monsters||[]).findIndex(m=>m.id===target?.id),to=target?positionForMonster(target,Math.max(0,targetIndex),lastState):from;
  const g=new THREE.Group();g.position.set(to.x,4.2,to.z);
  const glow=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.88,depthWrite:false});
  const dark=new THREE.MeshBasicMaterial({color:style.armor||color,transparent:true,opacity:.72,depthWrite:false});
@@ -402,7 +408,7 @@ function spawnMonsterTelegraph(monster){
  scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:.72,max:.72});
 }
 function spawnMonsterStrike(monster,hunter,state){
- const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter);
+ const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter,state);
  const color=monster.trait==="poison"?"#8de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":monster.boss?"#f973b8":"#fb765c";
  const a=new THREE.Vector3(from.x,3.1,from.z),b=new THREE.Vector3(to.x,2.6,to.z),curve=new THREE.QuadraticBezierCurve3(a,new THREE.Vector3((a.x+b.x)/2,5.5,(a.z+b.z)/2),b);
  const beam=new THREE.Mesh(new THREE.TubeGeometry(curve,16,.13,6,false),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
@@ -461,7 +467,7 @@ function syncUnitHud(state){
  if(!hudLayer||!camera)return;
  const keep=new Set();
  const units=[
-  ...(state.hunters||[]).filter(h=>h.hp>0).map(h=>({item:h,id:"hunter:"+h.id,kind:"hunter",position:positionForHunter(h),label:h.name||"獵人",max:h.maxHp||h.hp||1})),
+  ...(state.hunters||[]).filter(h=>h.hp>0).map(h=>({item:h,id:"hunter:"+h.id,kind:"hunter",position:positionForHunter(h,state),label:h.name||"獵人",max:h.maxHp||h.hp||1})),
   ...(state.monsters||[]).filter(m=>m.alive!==false&&m.hp>0).map((m,i)=>({item:m,id:"monster:"+m.id,kind:m.boss?"boss":"monster",position:positionForMonster(m,i,state),label:m.type||"魔物",max:m.maxHp||m.hp||1}))
  ];
  for(const u of units){
@@ -491,15 +497,20 @@ function syncUnitHud(state){
 }
 function syncState(state){
  lastState=state;
- if(lastZoneId===null)lastZoneId=state.zoneId;
- else if(lastZoneId!==state.zoneId&&controls){
+ if(lastZoneId===null){
+  lastZoneId=state.zoneId;
+  // First load opens on the currently selected hunting biome, where the live party
+  // and monsters actually are, instead of rendering an empty village-only view.
+  const center=ZONES[state.zoneId]?.center||[0,0],offset=new THREE.Vector3(center[0],0,center[1]);
+  if(controls){camera.position.add(offset);controls.target.add(offset);}
+ }else if(lastZoneId!==state.zoneId&&controls){
   const old=ZONES[lastZoneId]?.center||[0,0],next=ZONES[state.zoneId]?.center||[0,0];
   const delta=new THREE.Vector3(next[0]-old[0],0,next[1]-old[1]);camera.position.add(delta);controls.target.add(delta);lastZoneId=state.zoneId;
  }
  const placements=state.worldGrid?.placements||{};
  for(const [id,b] of Object.entries(placements)){
   const level=state.buildings?.[id]?.level||1;let g=buildingMeshes.get(id);
-  if(!g||g.userData.level!==level){if(g){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}g=makeBuilding(id,b,level);buildingMeshes.set(id,g);scene.add(g);}
+  if(!g||g.userData.level!==level||g.userData.footprintW!==(b.width||2)||g.userData.footprintD!==(b.height||2)){if(g){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}g=makeBuilding(id,b,level);buildingMeshes.set(id,g);scene.add(g);}
   const x=(b.x-12)*7.4,z=(b.y-7)*7.4;g.position.set(x,0,z);g.rotation.y=(b.x+b.y)%2?.08:0;
  }
  for(const [id,g] of buildingMeshes)if(!placements[id]&&!["fountain"].includes(id)){scene.remove(g);buildingMeshes.delete(id);}
@@ -508,7 +519,7 @@ function syncState(state){
   if(oldHp>0&&monster.hp<=0)spawnLootBurst(monster,i,state);
   previousMonsterHealth.set(monster.id,monster.hp);
  }
- syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,positionForHunter,"hunter");
+ syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,h=>positionForHunter(h,state),"hunter");
  syncGroup(monsterMeshes,state.monsters||[],(m,i)=>makeMonster(m,i),m=>m.id,(m,i)=>positionForMonster(m,i,state),"monster");
  syncUnitHud(state);
 }
