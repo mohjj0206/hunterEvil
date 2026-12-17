@@ -29,6 +29,7 @@ const MONSTER_STYLE = [
 let renderer=null,scene=null,camera=null,controls=null,mount=null,raf=0,lastState=null,lastZoneId=null;
 let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zoneGroups={};
 let hudLayer=null,hudNodes=new Map(),previousHp=new Map();
+const combatEffects=[];
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 const mat=(color,roughness=.82,metalness=0,emissive=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,...(emissive?{emissive,emissiveIntensity:.42}:{})});
 const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
@@ -179,8 +180,36 @@ function positionForMonster(m,index,state){
 }
 function syncGroup(map,items,make,key,place,kind){
  const keep=new Set();
- for(let i=0;i<items.length;i++){const item=items[i];if(item.alive===false)continue;const id=key(item,i);keep.add(id);let g=map.get(id);if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){g.rotation.y=(item.action==="attack"?Math.sin((lastState?.tick||0)*.2)*.45:0);const u=g.userData;u.leftArm.rotation.x=item.action==="attack"?-1.1:Math.sin((lastState?.tick||0)*.08)*.08;u.rightArm.rotation.x=item.action==="attack"?-1.25:Math.sin((lastState?.tick||0)*.08)*.08;u.aura.rotation.z=(lastState?.tick||0)*.012;}else{const u=g.userData;g.position.y=Math.sin((lastState?.tick||0)*.09+u.phase)*.3;u.aura.rotation.z=(lastState?.tick||0)*.015;u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin(t*1.8+j*Math.PI)*.3);u.wings?.forEach((wing,j)=>{wing.rotation.z=(j===0?-1:1)*(.12+Math.sin(t*3.4)*.48);});if(u.tail)u.tail.rotation.x=Math.sin(t*2.3)*.28;u.wisps?.forEach((w,j)=>{w.rotation.y=t*(.8+j*.2);w.position.y=.2-j*.55+Math.sin(t*2+j)*.18;});if(u.kind==="slime"&&u.body){u.body.scale.y=.72+Math.sin(t*2.8)*.09;u.body.scale.x=1.35-Math.sin(t*2.8)*.07;}if(u.kind==="golem")g.rotation.z=Math.sin(t*.7)*.025;const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc);}}
+ for(let i=0;i<items.length;i++){const item=items[i];if(item.alive===false)continue;const id=key(item,i);keep.add(id);let g=map.get(id);if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){
+ const u=g.userData,t=(lastState?.tick||0)*.22,attack=item.action==="attack",walk=item.action==="hunt";
+ g.rotation.y=attack?Math.sin(t*1.8)*.18:0;
+ u.leftArm.rotation.x=attack?Math.sin(t*2.2)*.55:walk?Math.sin(t*1.5)*.32:Math.sin(t*.5+u.phase)*.035;
+ u.rightArm.rotation.x=attack?-1.35+Math.sin(t*2.2)*.9:walk?Math.sin(t*1.5+Math.PI)*.32:Math.sin(t*.5+u.phase)*.035;
+ u.rightArm.rotation.z=attack?-.45:0;
+ u.legs.forEach((leg,j)=>leg.rotation.x=walk?Math.sin(t*1.5+j*Math.PI)*.55:attack?Math.sin(t*2)*.18:0);
+ u.aura.rotation.z=(lastState?.tick||0)*.012;
+}else{
+ const u=g.userData,t=(lastState?.tick||0)*.12+u.phase;
+ g.position.y=Math.sin(t*1.7)*(u.kind==="wraith"?.72:.3);u.aura.rotation.z=t*.12;
+ u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin(t*1.8+j*Math.PI)*.3);
+ u.wings?.forEach((wing,j)=>{wing.rotation.z=(j===0?-1:1)*(.12+Math.sin(t*3.4)*.48);});
+ if(u.tail)u.tail.rotation.x=Math.sin(t*2.3)*.28;
+ u.wisps?.forEach((w,j)=>{w.rotation.y=t*(.8+j*.2);w.position.y=.2-j*.55+Math.sin(t*2+j)*.18;});
+ if(u.kind==="slime"&&u.body){u.body.scale.y=.72+Math.sin(t*2.8)*.09;u.body.scale.x=1.35-Math.sin(t*2.8)*.07;}
+ if(u.kind==="golem")g.rotation.z=Math.sin(t*.7)*.025;
+ const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc);
+}
  for(const [id,g] of map)if(!keep.has(id)){scene.remove(g);map.delete(id);}
+}
+function spawnCombatImpact(start,end,color,heavy=false){
+ const from=new THREE.Vector3(start.x,5.2,start.z),to=new THREE.Vector3(end.x,heavy?5.8:3.8,end.z);
+ const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([from,to]),new THREE.LineBasicMaterial({color,transparent:true,opacity:.95}));scene.add(line);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.7,1.2,20),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide}));ring.position.copy(to);ring.rotation.x=-Math.PI/2;scene.add(ring);
+ const sparks=[];for(let i=0;i<(heavy?9:5);i++){const mesh=new THREE.Mesh(new THREE.OctahedronGeometry(.16,0),new THREE.MeshBasicMaterial({color,transparent:true}));mesh.position.copy(to);mesh.position.x+=(Math.random()-.5)*2;mesh.position.z+=(Math.random()-.5)*2;scene.add(mesh);sparks.push({mesh,v:new THREE.Vector3((Math.random()-.5)*12,4+Math.random()*8,(Math.random()-.5)*12)});}
+ combatEffects.push({line,ring,sparks,life:heavy?.55:.34,max:heavy?.55:.34});
+}
+function updateCombatEffects(dt){
+ for(let i=combatEffects.length-1;i>=0;i--){const e=combatEffects[i];e.life-=dt;const p=1-e.life/e.max;e.line.material.opacity=Math.max(0,1-p);e.ring.scale.setScalar(1+p*4);e.ring.material.opacity=Math.max(0,1-p);for(const q of e.sparks){q.mesh.position.addScaledVector(q.v,dt);q.v.y-=18*dt;q.mesh.material.opacity=Math.max(0,1-p);}if(e.life<=0){scene.remove(e.line,e.ring);e.line.geometry.dispose();e.line.material.dispose();e.ring.geometry.dispose();e.ring.material.dispose();for(const q of e.sparks){scene.remove(q.mesh);q.mesh.geometry.dispose();q.mesh.material.dispose();}combatEffects.splice(i,1);}}
 }
 function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function getHudNode(id,kind,boss){
@@ -221,7 +250,11 @@ function syncUnitHud(state){
   node.style.display=visible?"flex":"none";
   if(visible){node.style.left=((world.x*.5+.5)*lastSize.w)+"px";node.style.top=((-world.y*.5+.5)*lastSize.h)+"px";}
   const hpKey=id,old=previousHp.get(hpKey);
-  if(old!==undefined&&item.hp<old)spawnDamageText(hpKey,{x:position.x,y:kind==="hunter"?6:kind==="boss"?10:6,z:position.z},old-item.hp,kind);
+  if(old!==undefined&&item.hp<old){
+   spawnDamageText(hpKey,{x:position.x,y:kind==="hunter"?6:kind==="boss"?10:6,z:position.z},old-item.hp,kind);
+   if(kind!=="hunter"){const attacker=(state.hunters||[]).find(h=>h.target===item.id&&h.action==="attack");const from=attacker?positionForHunter(attacker):{x:position.x-4,z:position.z+3};const color=CLASS_STYLE[attacker?.classId]?.glow||"#fde047";spawnCombatImpact(from,position,color,!!item.boss||!!item.elite);}
+   else spawnCombatImpact({x:position.x-3,z:position.z+2},position,"#fb7185",false);
+  }
   previousHp.set(hpKey,item.hp);
  }
  for(const [id,node] of hudNodes)if(!keep.has(id)){node.remove();hudNodes.delete(id);previousHp.delete(id);}
@@ -241,7 +274,7 @@ function syncState(state){
  syncUnitHud(state);
 }
 function animate(){
- if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;u.legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(t*5+i*Math.PI)*.12);}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of Object.entries(zoneGroups)){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
+ if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();updateCombatEffects(.016);for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;u.legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(t*5+i*Math.PI)*.12);}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of Object.entries(zoneGroups)){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
 }
 export function renderWorld(container,state){
  if(!container)return;

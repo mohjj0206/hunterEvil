@@ -92,3 +92,14 @@ test("3D monsters have animated dragon wings and tails, wolf tails, wraith wisps
  assert.match(source,/u\.wisps\?\.forEach/);
  assert.match(source,/u\.body\.scale\.y/);
 });
+
+test("3D hunter movement and attack animation plus impact effects are state-driven",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/item\.action==="attack"/);
+ assert.match(source,/item\.action==="hunt"/);
+ assert.match(source,/u\.legs\.forEach/);
+ assert.match(source,/function spawnCombatImpact/);
+ assert.match(source,/function updateCombatEffects/);
+ assert.match(source,/item\.hp<old/);
+ assert.match(source,/e\.line\.geometry\.dispose\(\)/);
+});
