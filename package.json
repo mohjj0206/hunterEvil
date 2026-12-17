@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/main.js && node --check src/game.js && node --check src/render.js && node --check src/render3d.js && node --check src/ui.js && node --check src/combat.js && node --check src/systems.js && node --check src/expedition.js && node --check src/world-grid.js && node --check src/hunter-ai.js && node --check src/monster-skills.js && node --check src/monster-pack.js"
+    "check": "node --check src/main.js && node --check src/game.js && node --check src/render.js && node --check src/render3d.js && node --check src/ui.js && node --check src/combat.js && node --check src/systems.js && node --check src/expedition.js && node --check src/world-grid.js && node --check src/hunter-ai.js && node --check src/monster-skills.js && node --check src/monster-pack.js && node --check src/boss-mechanics.js"
   }
 }

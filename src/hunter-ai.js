@@ -16,13 +16,14 @@ export function selectMonsterTarget(hunter,monsters=[],allies=[]){
     const distance=Math.hypot((m.x||0)-(hunter.x||0),(m.y||0)-(hunter.y||0));
     const healthRatio=m.hp/Math.max(1,m.maxHp||m.hp);
     const eliteBonus=m.elite?(hunter.hp/hunter.maxHp>.72&&!cautious?-22:18):0;
+    const summonPriority=m.summoned?-20:0;
     const bossPenalty=m.boss&&hunter.hp/hunter.maxHp<.7?24:0;
     const classBonus=classPreference.includes(m.trait)?-13:0;
     const woundedBonus=healthRatio<.3?-7:0;
     const focusBonus=hunter.target===m.id?-9:0;
     const partyFocus=(allies||[]).filter(a=>a.id!==hunter.id&&a.hp>0&&a.target===m.id).length;
     const coordinationBonus=Math.min(18,partyFocus*6);
-    return {monster:m,score:distance*.045+healthRatio*9+eliteBonus+bossPenalty+classBonus+woundedBonus+focusBonus-coordinationBonus};
+    return {monster:m,score:distance*.045+healthRatio*9+eliteBonus+bossPenalty+classBonus+woundedBonus+focusBonus-coordinationBonus+summonPriority};
   }).sort((a,b)=>a.score-b.score)[0].monster;
 }
 export function shouldReturnToTrade(hunter,state){
