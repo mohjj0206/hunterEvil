@@ -257,9 +257,15 @@ function syncGroup(map,items,make,key,place,kind){
  if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}
  u.cape.rotation.x=-.25+Math.sin(t*3.1+u.phase)*.12+(walk?.12:attack?.2:0);
  u.shoulders?.forEach((pad,j)=>pad.rotation.z=Math.sin(t*1.1+j)*.035);
- u.lastAction=item.action;
+ const attacks=item.combatCounters?.attacks||0;
+ if(attacks>u.lastAttacks){const target=(lastState?.monsters||[]).find(m=>m.id===item.target);spawnClassSkillEffect(item,target);u.lastAttacks=attacks;}
+ const shieldTicks=item.shieldTicks||0;if(shieldTicks>u.lastShieldTicks&&item.classId==="paladin")spawnClassSkillEffect({...item,classId:"paladin"},null);
+ u.lastShieldTicks=shieldTicks;u.lastAction=item.action;
 }else{
  const u=g.userData,t=clock.getElapsedTime()*.9+u.phase;
+ const attackCooldown=item.attackCooldown||0;
+ if(item.elite&&attackCooldown===5&&u.lastAttackCooldown!==5)spawnMonsterTelegraph(item);
+ u.lastAttackCooldown=attackCooldown;
  g.position.y=Math.sin(t*1.7)*(u.kind==="wraith"?.72:.3);u.aura.rotation.z=t*.12;
  u.limbs.forEach((limb,j)=>limb.rotation.x=Math.sin(t*1.8+j*Math.PI)*.3);
  u.wings?.forEach((wing,j)=>{wing.rotation.z=(j===0?-1:1)*(.12+Math.sin(t*3.4)*.48);});
@@ -273,6 +279,41 @@ function syncGroup(map,items,make,key,place,kind){
  }
  for(const [id,g] of map)if(!keep.has(id)){scene.remove(g);map.delete(id);}
 }
+function spawnClassSkillEffect(hunter,target){
+ const style=CLASS_STYLE[hunter.classId]||CLASS_STYLE.berserker,color=style.glow||"#f5d76e";
+ const from=positionForHunter(hunter),to=target?positionForMonster(target,0,lastState):from;
+ const g=new THREE.Group();g.position.set(to.x,4.2,to.z);
+ const glow=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.88,depthWrite:false});
+ const dark=new THREE.MeshBasicMaterial({color:style.armor||color,transparent:true,opacity:.72,depthWrite:false});
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.09,7,32),glow);ring.rotation.x=Math.PI/2;g.add(ring);
+ if(hunter.classId==="berserker"){
+  const arc=new THREE.Mesh(new THREE.TorusGeometry(2.15,.16,6,28,Math.PI*1.25),glow);arc.rotation.set(Math.PI/2,0,-.6);g.add(arc);
+  for(let i=0;i<3;i++){const shard=new THREE.Mesh(new THREE.ConeGeometry(.22,1.3,5),dark);shard.position.set(Math.cos(i*2.1)*1.5,.2,Math.sin(i*2.1)*1.5);shard.rotation.z=Math.PI/2;g.add(shard);}
+ }else if(hunter.classId==="ranger"){
+  const arrow=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,3.6,6),glow);arrow.rotation.x=Math.PI/2;arrow.position.set(0,.25,0);g.add(arrow);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.22,.65,5),dark);tip.rotation.x=Math.PI/2;tip.position.z=1.9;g.add(tip);
+ }else if(hunter.classId==="paladin"){
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(2.35,.12,7,40),glow);halo.rotation.x=Math.PI/2;halo.position.y=.1;g.add(halo);
+  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.12,.85,3.8,12,1,true),glow);pillar.position.y=1.6;g.add(pillar);
+ }else if(hunter.classId==="wizard"){
+  const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.9,2),glow);orb.position.y=.7;g.add(orb);
+  for(let i=0;i<3;i++){const orbit=new THREE.Mesh(new THREE.TorusGeometry(1.35+i*.35,.055,5,28),dark);orbit.rotation.set(i*.8,0,i*.65);g.add(orbit);}
+ }else{
+  const core=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),dark);core.position.y=.5;g.add(core);
+  for(let i=0;i<4;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.2,1.45,5),glow);spike.position.set(Math.cos(i*Math.PI/2)*1.2,.2,Math.sin(i*Math.PI/2)*1.2);spike.rotation.z=Math.PI/2;g.add(spike);}
+ }
+ scene.add(g);
+ combatEffects.push({kind:"skill",visual:g,life:.62,max:.62,from:new THREE.Vector3(from.x,4.2,from.z),to:new THREE.Vector3(to.x,4.2,to.z),classId:hunter.classId});
+}
+function spawnMonsterTelegraph(monster){
+ const p=positionForMonster(monster,0,lastState),g=new THREE.Group();g.position.set(p.x,.22,p.z);
+ const color=monster.trait==="poison"?"#7de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":"#fb654f";
+ const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.82,side:THREE.DoubleSide,depthWrite:false});
+ const ring=new THREE.Mesh(new THREE.RingGeometry(2.1,2.42,40),material);ring.rotation.x=-Math.PI/2;g.add(ring);
+ const inner=new THREE.Mesh(new THREE.RingGeometry(1.45,1.58,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,side:THREE.DoubleSide}));inner.rotation.x=-Math.PI/2;inner.position.y=.04;g.add(inner);
+ for(let i=0;i<8;i++){const mark=new THREE.Mesh(new THREE.ConeGeometry(.16,.8,4),material);const angle=i*Math.PI/4;mark.position.set(Math.cos(angle)*2.65,.12,Math.sin(angle)*2.65);mark.rotation.z=Math.PI/2;mark.rotation.y=-angle;g.add(mark);}
+ scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:.72,max:.72});
+}
 function spawnCombatImpact(start,end,color,heavy=false){
  const from=new THREE.Vector3(start.x,5.2,start.z),to=new THREE.Vector3(end.x,heavy?5.8:3.8,end.z);
  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([from,to]),new THREE.LineBasicMaterial({color,transparent:true,opacity:.95}));scene.add(line);
@@ -281,7 +322,16 @@ function spawnCombatImpact(start,end,color,heavy=false){
  combatEffects.push({line,ring,sparks,life:heavy?.55:.34,max:heavy?.55:.34});
 }
 function updateCombatEffects(dt){
- for(let i=combatEffects.length-1;i>=0;i--){const e=combatEffects[i];e.life-=dt;const p=1-e.life/e.max;e.line.material.opacity=Math.max(0,1-p);e.ring.scale.setScalar(1+p*4);e.ring.material.opacity=Math.max(0,1-p);for(const q of e.sparks){q.mesh.position.addScaledVector(q.v,dt);q.v.y-=18*dt;q.mesh.material.opacity=Math.max(0,1-p);}if(e.life<=0){scene.remove(e.line,e.ring);e.line.geometry.dispose();e.line.material.dispose();e.ring.geometry.dispose();e.ring.material.dispose();for(const q of e.sparks){scene.remove(q.mesh);q.mesh.geometry.dispose();q.mesh.material.dispose();}combatEffects.splice(i,1);}}
+ for(let i=combatEffects.length-1;i>=0;i--){const e=combatEffects[i];e.life-=dt;const p=1-e.life/e.max;
+  if(e.kind==="skill"||e.kind==="telegraph"){
+   if(e.kind==="skill"){e.visual.position.lerpVectors(e.from,e.to,Math.min(1,p*1.35));e.visual.scale.setScalar(.55+p*1.45);e.visual.rotation.y+=dt*(e.classId==="wizard"?3.2:1.8);}
+   else{e.visual.scale.setScalar(.82+p*.42);e.visual.rotation.y+=dt*.5;}
+   e.visual.traverse(o=>{if(o.material?.transparent)o.material.opacity=Math.max(0,(e.kind==="skill"?.88:.82)*(1-p));});
+   if(e.life<=0){scene.remove(e.visual);e.visual.traverse(o=>{o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose();});combatEffects.splice(i,1);}
+   continue;
+  }
+  e.line.material.opacity=Math.max(0,1-p);e.ring.scale.setScalar(1+p*4);e.ring.material.opacity=Math.max(0,1-p);for(const q of e.sparks){q.mesh.position.addScaledVector(q.v,dt);q.v.y-=18*dt;q.mesh.material.opacity=Math.max(0,1-p);}if(e.life<=0){scene.remove(e.line,e.ring);e.line.geometry.dispose();e.line.material.dispose();e.ring.geometry.dispose();e.ring.material.dispose();for(const q of e.sparks){scene.remove(q.mesh);q.mesh.geometry.dispose();q.mesh.material.dispose();}combatEffects.splice(i,1);}
+ }
 }
 function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function getHudNode(id,kind,boss){
