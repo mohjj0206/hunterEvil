@@ -124,7 +124,7 @@ export function reforgeHunterEquipment(state,hunterId,slot){
  return {ok:true,data,message:`${hunter.name} 的${slot==="weapon"?"武器":slot==="armor"?"防具":"飾品"}重鑄為「${quality.name}・${affix.name}」！`};
 }
 export function learnClassSkill(state,hunterId,skillId){const h=state.hunters.find(x=>x.id===hunterId),s=SKILLS[skillId];if(!h||!s||h.classId!==s.classId)return {ok:false,reason:"職業不符合技能條件。"};if((h.skillPoints||0)<1)return {ok:false,reason:"技能點數不足。"};if(h.skills.includes(skillId))return {ok:false,reason:"已學會此技能。"};h.skillPoints--;h.skills.push(skillId);return {ok:true,message:`學會技能：${s.name}`};}
-export function setHunterCommand(state,id,command){const h=state.hunters.find(x=>x.id===id);if(!h)return {ok:false,reason:"找不到獵人。"};if(command==="dismiss"){if(state.hunters.length<=1)return {ok:false,reason:"至少保留一名獵人。"};state.hunters=state.hunters.filter(x=>x.id!==id);return {ok:true};}if(!["auto","hunt","rest","sell","donate"].includes(command))return {ok:false,reason:"未知指令。"};if(command==="sell"||command==="donate"){h.command=command;return {ok:true,message:command==="sell"?"已要求獵人回村出售戰利品。":"已要求獵人捐獻部分收入。"};}h.command=command;return {ok:true};}
+export function setHunterCommand(state,id,command){const h=state.hunters.find(x=>x.id===id);if(!h)return {ok:false,reason:"找不到獵人。"};if(command==="dismiss"){if(state.hunters.length<=1)return {ok:false,reason:"至少保留一名獵人。"};state.hunters=state.hunters.filter(x=>x.id!==id);return {ok:true};}if(!["auto","hunt","rest","sell","store","donate"].includes(command))return {ok:false,reason:"未知指令。"};if(command==="store"&&!state.buildings?.warehouse?.level)return {ok:false,reason:"請先建造村莊倉庫，才能存放獵人背包素材。"};if(command==="sell"||command==="donate"||command==="store"){h.command=command;h.target=null;return {ok:true,message:command==="sell"?"已要求獵人回村出售戰利品。":command==="store"?"已要求獵人回村存放素材。":"已要求獵人捐獻部分收入。"};}h.command=command;return {ok:true};}
 
 export const SERVICE_RULES = {
   "治療": { building:"infirmary", cost:{gold:8}, heal:38, cooldown:90 },
@@ -242,6 +242,28 @@ export function collectHunterLoot(hunter,item,amount=1){
   if(accepted>0)hunter.bag[item]=(hunter.bag[item]||0)+accepted;
   return {accepted,rejected:Math.max(0,Math.floor(amount)-accepted),weight:getHunterBagWeight(hunter)};
 }
+export const STORAGE_RESOURCE_KEYS=["wood","stone","iron","leather","essence","herbs","refinedIron","processedGoods","monsterCores","rareEssence","ancientRelic","demonSigil"];
+export function getVillageStorageCapacity(state){return Math.max(0,(state.buildings?.warehouse?.level||0)*120);}
+export function getVillageStorageUsed(state){return STORAGE_RESOURCE_KEYS.reduce((sum,key)=>sum+Math.max(0,Number(state[key])||0),0);}
+export function processHunterDeposit(state,hunter){
+  const capacity=getVillageStorageCapacity(state);
+  if(capacity<=0)return {ok:false,reason:"請先建造村莊倉庫。",stored:0};
+  let space=Math.max(0,capacity-getVillageStorageUsed(state)),stored=0,items=0;
+  const remaining={};
+  for(const [item,raw] of Object.entries(hunter.bag||{})){
+    const amount=Math.max(0,Math.floor(Number(raw)||0));
+    if(!STORAGE_RESOURCE_KEYS.includes(item)){if(amount)remaining[item]=amount;continue;}
+    const accepted=Math.min(amount,space);
+    if(accepted){state[item]=(state[item]||0)+accepted;space-=accepted;stored+=accepted;items++;}
+    if(amount>accepted)remaining[item]=amount-accepted;
+  }
+  hunter.bag=remaining;
+  if(Object.values(remaining).every(n=>n<=0))hunter.command="auto";
+  hunter.target=null;hunter.action="store";
+  if(stored>0){const msg=hunter.name+" 將 "+stored+" 件狩獵素材存入村莊倉庫。";state.logs?.unshift(msg);if(state.logs)state.logs=state.logs.slice(0,7);return {ok:true,stored,items,remaining:getHunterBagWeight(hunter),message:msg};}
+  return {ok:false,stored:0,reason:space<=0?"倉庫容量已滿，請升級倉庫。":"背包沒有可存放的素材。"};
+}
+
 export function processHunterTrade(state,hunter){
   if(!state.buildings?.exchange?.level)return {ok:false,reason:"請先建造交易所。",gold:0,items:0};
   const bag=hunter.bag||{};let gold=0,items=0;
