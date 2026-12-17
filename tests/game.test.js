@@ -175,7 +175,6 @@ test("class skill points are granted on level-up and spent on class skills",()=>
 test("hunter commands can pause hunting, sell drops, and protect the last villager",()=>{const s=createInitialState(),h=s.hunters[0];h.kills=10;assert.equal(setHunterCommand(s,h.id,"rest").ok,true);assert.equal(h.command,"rest");const gold=s.gold;assert.equal(setHunterCommand(s,h.id,"sell").ok,true);simulateTick(s);assert.equal(s.gold,gold+20);for(const x of [...s.hunters.slice(1)])setHunterCommand(s,x.id,"dismiss");assert.equal(setHunterCommand(s,h.id,"dismiss").ok,false);});
 test("old saves receive defaults for the hunter progression systems",()=>{const s=createInitialState();delete s.inventory;delete s.hunters[0].equipment;ensureHunterProgression(s);assert.deepEqual(s.hunters[0].equipment,{weapon:null,armor:null,accessory:null});assert.deepEqual(s.inventory,{});});
 
-import { EXPEDITIONS, startExpedition, updateExpeditionTick, isHunterOnExpedition } from "../src/expedition.js";
 test("expedition requires three unique living hunters and kill progression unlock",()=>{
  const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
  assert.equal(startExpedition(s,"shadowMine",ids).ok,false);
@@ -551,4 +550,48 @@ test("boss phase three deals more damage and applies longer status effects than 
  assert.equal(phaseTwo.phase,2);assert.equal(phaseThree.phase,3);
  assert.ok(phaseThree.damage>phaseTwo.damage);assert.ok(phaseThree.secondaryDuration>phaseTwo.secondaryDuration);
  assert.ok(phaseThree.log.includes("終焉第三階段"));
+});
+
+import { EXPEDITIONS, startExpedition, updateExpeditionTick, isHunterOnExpedition } from "../src/expedition.js";
+test("expedition requires three unique living hunters and kill progression unlock",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,false);
+ s.totalKills=EXPEDITIONS.shadowMine.unlockKills;
+ assert.equal(startExpedition(s,"shadowMine",[ids[0],ids[0],ids[2]]).ok,false);
+ assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
+ assert.equal(isHunterOnExpedition(s,ids[0]),true);
+});
+test("expedition victory rewards party and retains the existing instant-kill settlement contract",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);
+ s.totalKills=180;assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
+ const before=s.gold,level=s.hunters[0].level;s.expedition.bossHp=1;updateExpeditionTick(s);
+ assert.equal(s.expedition,null);assert.equal(s.expeditionHistory[0].won,true);
+ assert.equal(s.gold,before+EXPEDITIONS.shadowMine.rewards.gold);
+ assert.ok(s.hunters[0].exp>0||s.hunters[0].level>level);
+});
+test("expedition battle has three boss phases, aggro attacks and records damage attribution",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);s.totalKills=180;
+ s.hunters[0].classId="paladin";s.hunters[0].treeSkills=["holy_guard"];
+ startExpedition(s,"shadowMine",ids);
+ const run=s.expedition;run.bossHp=run.bossMaxHp*.64;run.phase=1;run.bossAttackCooldown=0;run.elapsedTicks=1;
+ updateExpeditionTick(s);
+ assert.equal(run.phase,2);assert.ok(run.eventId>0);assert.ok(run.damageDealt>0);
+ assert.ok(Object.values(run.damageByHunter).some(n=>n>0));
+ run.bossHp=run.bossMaxHp*.29;run.phase=2;run.bossAttackCooldown=0;run.elapsedTicks=3;
+ updateExpeditionTick(s);assert.equal(run.phase,3);
+});
+test("expedition validates readiness and handles full party defeat without awarding rewards",()=>{
+ const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);s.totalKills=180;
+ s.hunters[0].hp=1;assert.equal(startExpedition(s,"shadowMine",ids).ok,false);
+ s.hunters[0].hp=s.hunters[0].maxHp;assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
+ s.hunters.slice(0,3).forEach(h=>h.hp=0);const before=s.gold;updateExpeditionTick(s);
+ assert.equal(s.expedition,null);assert.equal(s.expeditionHistory[0].won,false);assert.equal(s.gold,before);
+});
+test("expedition UI exposes boss phase, raid log and individual party health",()=>{
+ const ui=readFileSync(new URL("../src/ui.js",import.meta.url),"utf8");
+ assert.match(ui,/raid-party/);assert.match(ui,/首領階段 P/);assert.match(ui,/lastEvent/);
+});
+test("expedition visual event stream is connected to the Three.js renderer",()=>{
+ const renderer=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(renderer,/previousExpeditionEventId/);assert.match(renderer,/spawnCombatImpact\(origin,impact,color/);
 });
