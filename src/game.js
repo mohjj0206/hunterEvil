@@ -1,5 +1,5 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp, ensureVillageResearch, getVillageResearchModifiers, processTrainingGround } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
@@ -98,7 +98,7 @@ export function createInitialState() {
   return {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
     leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
-    buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, hunters: structuredClone(initialHunters),
+    buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, research:{}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", expeditionParty: [], supplyLedger:{foodBought:0,potionsBought:0,goldSpent:0}, logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
@@ -304,7 +304,7 @@ export function loadState(storage = globalThis.localStorage) {
     ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
-    ensureEconomyState(parsed);
+    ensureEconomyState(parsed);\n    ensureVillageResearch(parsed);
     parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","monsterCores","rareEssence","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
@@ -352,11 +352,11 @@ export function simulateTick(state) {
   updateExpeditionTick(state);
   if (state.tick % 120 === 0) { state.day++; addLog(state, `第 ${state.day} 日開始，村莊迎來新的黎明。`); }
   if (state.tick % 18 === 0) {
-    state.gold += 2 + state.buildings.bank.level * 3;
+    state.gold += 2 + state.buildings.bank.level * 3 + (state.research?.supplyChain ? 1 : 0);
     if (state.buildings.exchange.level && state.wood >= 3) { state.wood -= 3; state.gold += 9 * state.buildings.exchange.level; }
   }
   if (state.tick % 60 === 0) {
-    const production=processVillageProduction(state);
+    const production=processVillageProduction(state);\n    const training=processTrainingGround(state);\n    if(training.trained)addLog(state,`修煉場訓練 ${training.trained} 名獵人，獲得 ${training.exp} 經驗。`);
     const stocked=restockShopStock(state);
     restockVillageSupplies(state);
     if(Object.values(production).some(Boolean))addLog(state,`村莊生產完成：精煉鐵 ${production.refinedIron}、加工品 ${production.processedGoods}、藥水 ${production.potions}。`);
@@ -419,7 +419,7 @@ export function simulateTick(state) {
           const zone = HUNTING_ZONES[state.zoneId] || HUNTING_ZONES.corruptedForest;
           const reward = zone.reward;
           state.gold += Math.round(gold * reward);
-          const lootBonus = 1 + skillMods.loot + equipmentMods.loot;
+          const lootBonus = 1 + skillMods.loot + equipmentMods.loot + getVillageResearchModifiers(state).loot;
           const rarity = rollLootRarity(target, hunter);
           if (rarity === "rare") { collectHunterLoot(hunter,"monsterCores",1);collectHunterLoot(hunter,"rareEssence",1); }
           else if (rarity === "uncommon") collectHunterLoot(hunter,"monsterCores",1);
