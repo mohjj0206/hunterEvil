@@ -21,10 +21,14 @@ export const PERSONALITIES = [
 ];
 
 export const HUNTING_ZONES = {
-  corruptedForest: { name: "腐化森林", difficulty: "普通", unlockKills: 0, monsterNames: ["荒野史萊姆","腐化魔狼"], hp: 42, reward: 1, drops: ["wood","leather"] },
-  ashWastes: { name: "灰燼荒原", difficulty: "困難", unlockKills: 30, monsterNames: ["灰燼魔狼","荒原巨蟲"], hp: 78, reward: 1.45, drops: ["leather","essence"] },
-  ancientRuins: { name: "古代遺跡", difficulty: "專家", unlockKills: 85, monsterNames: ["遺跡守衛","遠古石像"], hp: 132, reward: 2.1, drops: ["stone","essence","herbs"] },
-  demonFrontier: { name: "魔界前線", difficulty: "地獄", unlockKills: 180, monsterNames: ["深淵魔物","魔界騎士"], hp: 220, reward: 3.2, drops: ["essence","iron","leather"] }
+  corruptedForest: { name: "腐化森林", difficulty: "普通", unlockKills: 0, monsterNames: ["荒野史萊姆","腐化魔狼"], hp: 42, attack: 7, armor: 0, reward: 1, drops: ["wood","leather"], traits: ["slime","wolf"] },
+  ashWastes: { name: "灰燼荒原", difficulty: "困難", unlockKills: 30, monsterNames: ["灰燼魔狼","荒原巨蟲"], hp: 78, attack: 13, armor: 1, reward: 1.45, drops: ["leather","essence","monsterCores"], traits: ["wolf","poison"] },
+  ancientRuins: { name: "古代遺跡", difficulty: "專家", unlockKills: 85, monsterNames: ["遺跡守衛","遠古石像"], hp: 132, attack: 19, armor: 5, reward: 2.1, drops: ["stone","essence","herbs","monsterCores"], traits: ["armored","curse"] },
+  demonFrontier: { name: "魔界前線", difficulty: "地獄", unlockKills: 180, monsterNames: ["深淵魔物","魔界騎士"], hp: 220, attack: 29, armor: 7, reward: 3.2, drops: ["essence","iron","leather","rareEssence"], traits: ["drain","berserk"] },
+  frozenTundra: { name: "永凍雪原", difficulty: "深淵", unlockKills: 320, monsterNames: ["霜牙巨狼","冰原巨像"], hp: 315, attack: 38, armor: 9, reward: 4.4, drops: ["leather","stone","rareEssence"], traits: ["frost","armored"] },
+  cursedSwamp: { name: "詛咒沼澤", difficulty: "深淵", unlockKills: 500, monsterNames: ["腐毒沼怪","瘴氣巫妖"], hp: 440, attack: 48, armor: 11, reward: 5.8, drops: ["herbs","essence","monsterCores","rareEssence"], traits: ["poison","curse"] },
+  abyssalRift: { name: "深淵裂隙", difficulty: "煉獄", unlockKills: 750, monsterNames: ["裂隙惡魔","深淵領主"], hp: 620, attack: 62, armor: 15, reward: 7.5, drops: ["iron","essence","rareEssence","demonSigil"], traits: ["drain","berserk"] },
+  dragonGrave: { name: "古龍墓地", difficulty: "災厄", unlockKills: 1100, monsterNames: ["遠古龍裔","腐朽巨龍"], hp: 900, attack: 82, armor: 22, reward: 10, drops: ["rareEssence","ancientRelic","demonSigil","monsterCores"], traits: ["dragon","berserk"] }
 };
 
 export const BUILDINGS = {
@@ -77,8 +81,16 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
   return Array.from({ length: 7 }, (_, i) => {
     const hp = zone.hp + (i % 3) * Math.round(zone.hp * 0.28);
     const elite = i === 6;
-    return { id: `m-${zoneId}-${i}`, type: elite ? `精英・${zone.monsterNames[i % zone.monsterNames.length]}` : zone.monsterNames[i % zone.monsterNames.length], hp: elite ? Math.round(hp * 2.2) : hp, maxHp: elite ? Math.round(hp * 2.2) : hp, elite, attack: Math.round(zone.hp * (elite ? 0.22 : 0.12)), armor: elite ? 3 : 0, attackCooldown: 0,
-      x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0 };
+    const trait = zone.traits[i % zone.traits.length];
+    const boss = i === 6;
+    const scale = elite ? 2.2 : 1;
+    return {
+      id: `m-${zoneId}-${i}`, type: elite ? `精英・${zone.monsterNames[i % zone.monsterNames.length]}` : zone.monsterNames[i % zone.monsterNames.length],
+      hp: Math.round(hp * scale), maxHp: Math.round(hp * scale), elite, boss, trait,
+      attack: Math.round((zone.attack || zone.hp * .12) * (elite ? 1.55 : 1 + (i % 3) * .08)),
+      armor: (zone.armor || 0) + (elite ? 4 : 0) + (trait === "armored" ? 5 : 0),
+      attackCooldown: 0, x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0
+    };
   });
 }
 
@@ -408,12 +420,10 @@ export function simulateTick(state) {
           const rarity = rollLootRarity(target, hunter);
           if (rarity === "rare") { collectHunterLoot(hunter,"monsterCores",1);collectHunterLoot(hunter,"rareEssence",1); }
           else if (rarity === "uncommon") collectHunterLoot(hunter,"monsterCores",1);
-          if (zone.drops.includes("wood") && Math.random() < Math.min(1,lootBonus*.72)) collectHunterLoot(hunter,"wood",1);
-          if (zone.drops.includes("stone") && Math.random() > 0.45 / lootBonus) collectHunterLoot(hunter,"stone",1);
-          if (zone.drops.includes("leather") && Math.random() > 0.35 / lootBonus) collectHunterLoot(hunter,"leather",1);
-          if (zone.drops.includes("essence") && Math.random() > 0.48 / lootBonus) collectHunterLoot(hunter,"essence",1);
-          if (zone.drops.includes("herbs") && Math.random() > 0.55 / lootBonus) collectHunterLoot(hunter,"herbs",1);
-          if (zone.drops.includes("iron") && Math.random() > 0.65 / lootBonus) collectHunterLoot(hunter,"iron",1);
+          const dropChance = {wood:.72,stone:.55,leather:.65,essence:.52,herbs:.45,iron:.35,monsterCores:.18,rareEssence:.09,ancientRelic:.025,demonSigil:.035};
+          for (const item of zone.drops) {
+            if (Math.random() < Math.min(.95, (dropChance[item] || .2) * lootBonus * (target.boss ? 2.4 : 1))) collectHunterLoot(hunter,item,1);
+          }
           hunter.goldEarned += Math.round(gold * reward);
           const levels = gainExperience(hunter, 18);
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
@@ -422,6 +432,7 @@ export function simulateTick(state) {
           const incoming = resolveMonsterAttack(target, hunter);
           hunter.hp = Math.max(1, hunter.hp - incoming.damage);
           if (incoming.status) hunter[incoming.status] = Math.max(hunter[incoming.status] || 0, incoming.duration);
+          if (incoming.secondaryStatus) hunter[incoming.secondaryStatus] = Math.max(hunter[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
           if (incoming.log) addLog(state, incoming.log);
           hunter.mood = Math.max(0, hunter.mood - 0.4);
         }
