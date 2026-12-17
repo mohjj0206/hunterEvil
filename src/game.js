@@ -332,9 +332,11 @@ export function simulateTick(state) {
     if (state.buildings.exchange.level && state.wood >= 3) { state.wood -= 3; state.gold += 9 * state.buildings.exchange.level; }
   }
   if (state.tick % 60 === 0) {
-    if (state.buildings.refinery.level && state.iron >= 2) { state.iron -= 2; state.refinedIron += 1; }
-    if (state.buildings.processing.level && state.wood >= 2 && state.stone >= 1) { state.wood -= 2; state.stone -= 1; state.processedGoods += 1; }
-    if (state.buildings.alchemist.level && state.herbs >= 1 && state.essence >= 1) { state.herbs -= 1; state.essence -= 1; state.potions += 1; }
+    const production=processVillageProduction(state);
+    const stocked=restockShopStock(state);
+    restockVillageSupplies(state);
+    if(Object.values(production).some(Boolean))addLog(state,`村莊生產完成：精煉鐵 ${production.refinedIron}、加工品 ${production.processedGoods}、藥水 ${production.potions}。`);
+    if(Object.values(stocked).some(Boolean))addLog(state,`商店補貨完成：${Object.entries(stocked).map(([id,n])=>`${SHOP_CATALOG[id]?.name||id} ×${n}`).join("、")}。`);
     if (state.buildings.fountain.level) for (const h of state.hunters) h.hp = Math.min(h.maxHp, h.hp + 0.35 * state.buildings.fountain.level);
     if (state.buildings.courage.level) for (const h of state.hunters) h.mood = Math.min(100, h.mood + 0.5 * state.buildings.courage.level);
   }
