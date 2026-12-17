@@ -5,20 +5,102 @@ export const CLASS_COMBAT = {
   wizard: { multiplier: 1.22, cooldown: 5, passive: "奧術連鎖" },
   darkknight: { multiplier: 1.04, cooldown: 4, passive: "生命汲取" }
 };
+
+const hasTreeSkill = (hunter, id) => (hunter.treeSkills || []).includes(id);
+
 export function resolveHunterAttack(hunter, target, state = {}, modifiers = {}) {
   const p = CLASS_COMBAT[hunter.classId] || CLASS_COMBAT.berserker;
   hunter.combatCounters ||= { attacks: 0, crits: 0 };
   hunter.combatCounters.attacks++;
+  const attacks = hunter.combatCounters.attacks;
   let multiplier = p.multiplier * (hunter.personalityData?.attack || 1), log = "";
-  if (hunter.classId === "berserker" && hunter.hp / (hunter.maxHp * (1 + (modifiers.hp || 0))) < 0.35) { multiplier *= 1.65; log = `${hunter.name} 觸發血怒！`; }
-  if (hunter.classId === "ranger" && hunter.combatCounters.attacks % 4 === 0) { multiplier *= 1.8; hunter.combatCounters.crits++; log = `${hunter.name} 精準射擊暴擊！`; }
-  if (hunter.classId === "paladin" && hunter.combatCounters.attacks % 5 === 0) { hunter.shieldTicks = 5; log = `${hunter.name} 展開神聖壁壘！`; }
-  if (hunter.classId === "wizard" && hunter.combatCounters.attacks % 5 === 0) { const other = (state.monsters || []).find(m => m.alive && m.id !== target.id); if (other) { other.hp -= Math.round(hunter.attack * (1 + (modifiers.attack || 0)) * multiplier * 0.45); log = `${hunter.name} 施放奧術連鎖！`; } }
+  let heal = 0, secondaryDamage = 0;
+
+  if (hunter.classId === "berserker" && hunter.hp / (hunter.maxHp * (1 + (modifiers.hp || 0))) < 0.35) {
+    multiplier *= 1.65;
+    log = `${hunter.name} 觸發血怒！`;
+  }
+  if (hunter.classId === "berserker" && hasTreeSkill(hunter, "war_cry") && attacks % 6 === 0) {
+    multiplier *= 1.4;
+    log = `${hunter.name} 發動戰吼，下一擊威力大幅提升！`;
+  }
+  if (hunter.classId === "berserker" && hasTreeSkill(hunter, "executioner") && target.hp / Math.max(1, target.maxHp) <= 0.3) {
+    multiplier *= 1.35;
+    log = `${hunter.name} 發動處決者，重創瀕死魔物！`;
+  }
+
+  if (hunter.classId === "ranger" && attacks % 4 === 0) {
+    multiplier *= 1.8;
+    hunter.combatCounters.crits++;
+    log = `${hunter.name} 精準射擊暴擊！`;
+  }
+  if (hunter.classId === "ranger" && hasTreeSkill(hunter, "rapid_shot") && attacks % 3 === 0) {
+    multiplier *= 1.3;
+    log = `${hunter.name} 發動連射！`;
+  }
+  if (hunter.classId === "ranger" && hasTreeSkill(hunter, "deadly_aim") && attacks % 5 === 0) {
+    multiplier *= 1.45;
+    log = `${hunter.name} 發動致命瞄準！`;
+  }
+
+  if (hunter.classId === "paladin" && attacks % 5 === 0) {
+    hunter.shieldTicks = Math.max(hunter.shieldTicks || 0, 5);
+    log = `${hunter.name} 展開神聖壁壘！`;
+  }
+  if (hunter.classId === "paladin" && hasTreeSkill(hunter, "sanctuary") && attacks % 4 === 0) {
+    const duration = hasTreeSkill(hunter, "divine_wall") ? 6 : 3;
+    for (const ally of state.hunters || [hunter]) {
+      if (ally.hp > 0) ally.shieldTicks = Math.max(ally.shieldTicks || 0, duration);
+    }
+    log = `${hunter.name} 展開庇護領域，守護全體獵人！`;
+  }
+
+  if (hunter.classId === "wizard" && attacks % 5 === 0) {
+    const other = (state.monsters || []).find(m => m.alive && m.id !== target.id && m.hp > 1);
+    if (other) {
+      secondaryDamage = Math.min(other.hp - 1, Math.max(1, Math.round(hunter.attack * (1 + (modifiers.attack || 0)) * multiplier * 0.45)));
+      other.hp -= secondaryDamage;
+      log = `${hunter.name} 施放奧術連鎖！`;
+    }
+  }
+  if (hunter.classId === "wizard" && hasTreeSkill(hunter, "elemental_mastery") && attacks % 4 === 0) {
+    const other = (state.monsters || []).find(m => m.alive && m.id !== target.id && m.hp > 1);
+    if (other) {
+      const extra = Math.min(other.hp - 1, Math.max(1, Math.round(hunter.attack * 0.28)));
+      other.hp -= extra;
+      secondaryDamage += extra;
+      log = `${hunter.name} 觸發元素精通，元素能量灼燒鄰近魔物！`;
+    }
+  }
+  if (hunter.classId === "wizard" && hasTreeSkill(hunter, "arcane_overload") && attacks % 6 === 0) {
+    multiplier *= 1.5;
+    log = `${hunter.name} 引爆奧術超載！`;
+  }
+
+  if (hunter.classId === "darkknight") {
+    const ratio = hasTreeSkill(hunter, "blood_drain") ? 0.18 : 0.09;
+    heal = 0;
+    // The actual heal is based on dealt damage below.
+    hunter.pendingLifeStealRatio = ratio;
+    if (hasTreeSkill(hunter, "abyss_king") && attacks % 5 === 0) {
+      multiplier *= 1.3;
+      log = `${hunter.name} 喚醒深淵君王之力！`;
+    }
+    if (hasTreeSkill(hunter, "soul_harvest") && attacks % 4 === 0) {
+      multiplier *= 1.25;
+      log = `${hunter.name} 發動靈魂收割！`;
+    }
+  }
+
   const damage = Math.max(2, Math.round(hunter.attack * multiplier) - (target.armor || 0));
-  const heal = hunter.classId === "darkknight" ? Math.floor(damage * 0.09) : 0;
-  if (heal) log = `${hunter.name} 生命汲取恢復 ${heal} 點生命。`;
-  return { damage, heal, cooldown: p.cooldown, log };
+  if (hunter.classId === "darkknight") {
+    heal = Math.floor(damage * (hunter.pendingLifeStealRatio || 0.09));
+    delete hunter.pendingLifeStealRatio;
+    if (heal && !log) log = `${hunter.name} 生命汲取恢復 ${heal} 點生命。`;
+  }
+  return { damage, heal, cooldown: p.cooldown, log, secondaryDamage };
 }
+
 export function resolveMonsterAttack(monster, hunter, modifiers = {}) {
   const phaseRatio = Number(monster.hp || 0) / Math.max(1, Number(monster.maxHp || 1));
   const phase = monster.boss ? (phaseRatio <= 0.30 ? 3 : phaseRatio <= 0.65 ? 2 : 1) : 1;
