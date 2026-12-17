@@ -1,5 +1,5 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG, getEquipmentModifiers } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
@@ -108,7 +108,7 @@ export function createInitialState() {
 
 export function getHunterNeeds(hunter, state = null) {
   const services = [
-    [hunter.hp / hunter.maxHp < getHunterRetreatThreshold(hunter), "治療", "infirmary"],
+    [hunter.hp / getEffectiveMaxHp(hunter) < getHunterRetreatThreshold(hunter), "治療", "infirmary"],
     [hunter.hunger < 24, "用餐", "restaurant"],
     [hunter.energy < 20, "休息", "inn"],
     [hunter.mood < 22, "放鬆", "tavern"]
@@ -361,7 +361,7 @@ export function simulateTick(state) {
     restockVillageSupplies(state);
     if(Object.values(production).some(Boolean))addLog(state,`村莊生產完成：精煉鐵 ${production.refinedIron}、加工品 ${production.processedGoods}、藥水 ${production.potions}。`);
     if(Object.values(stocked).some(Boolean))addLog(state,`商店補貨完成：${Object.entries(stocked).map(([id,n])=>`${SHOP_CATALOG[id]?.name||id} ×${n}`).join("、")}。`);
-    if (state.buildings.fountain.level) for (const h of state.hunters) h.hp = Math.min(h.maxHp, h.hp + 0.35 * state.buildings.fountain.level);
+    if (state.buildings.fountain.level) for (const h of state.hunters) h.hp = Math.min(getEffectiveMaxHp(h), h.hp + 0.35 * state.buildings.fountain.level);
     if (state.buildings.courage.level) for (const h of state.hunters) h.mood = Math.min(100, h.mood + 0.5 * state.buildings.courage.level);
   }
 
@@ -378,11 +378,11 @@ export function simulateTick(state) {
     hunter.serviceCooldown = Math.max(0, (hunter.serviceCooldown || 0) - 1);
     hunter.cooldown = Math.max(0, hunter.cooldown - 1);
     const hunterSkills = getSkillModifiers(hunter);
-    hunter.energy = Math.max(0, hunter.energy - 0.045 * (1 - hunterSkills.energy));
+    hunter.energy = Math.max(0, hunter.energy - 0.045 * Math.max(0.1, 1 - getHunterStatModifiers(hunter).energy));
     if (hunter.action === "hunt" || hunter.action === "attack") hunter.hunger = Math.max(0, hunter.hunger - 0.14);
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
 
-    if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.08); continue; }
+    if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(getEffectiveMaxHp(hunter), hunter.hp + 0.08); continue; }
     if (hunter.command === "donate") { const donation = Math.min(hunter.goldEarned, Math.max(1, Math.floor(hunter.goldEarned * 0.1))); hunter.goldEarned -= donation; state.gold += donation; hunter.command = "auto"; addLog(state, `${hunter.name} 將 ${donation} 金幣捐獻給村莊。`); }
     if (hunter.command === "sell") { const value = hunter.kills * 2; if (value > 0) { state.gold += value; hunter.kills = 0; addLog(state, `${hunter.name} 出售狩獵戰利品，獲得 ${value} 金幣。`); } hunter.command = "auto"; }
     if(state.tick%30===0)processHunterShopping(state,hunter);
@@ -432,9 +432,9 @@ export function simulateTick(state) {
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
           addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料（背包 ${Object.values(hunter.bag||{}).reduce((a,b)=>a+b,0)}/${hunter.bagCapacity||18}）。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
         } else if (state.tick % 8 === 0) {
-          const incoming = resolveMonsterAttack(target, hunter);
-          const equipmentDefense = getEquipmentModifiers(hunter).defense;
-          hunter.hp = Math.max(1, hunter.hp - Math.max(1, incoming.damage - equipmentDefense));
+          const effectiveStats = getHunterStatModifiers(hunter);
+          const incoming = resolveMonsterAttack(target, hunter, effectiveStats);
+          hunter.hp = Math.max(1, hunter.hp - incoming.damage);
           if (incoming.status) hunter[incoming.status] = Math.max(hunter[incoming.status] || 0, incoming.duration);
           if (incoming.secondaryStatus) hunter[incoming.secondaryStatus] = Math.max(hunter[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
           if (incoming.log) addLog(state, incoming.log);
