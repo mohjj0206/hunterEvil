@@ -281,3 +281,24 @@ test("bosses enter a visible enraged second phase at 65 percent health",()=>{
  assert.match(source,/function spawnBossPhaseBurst\(monster\)/);
  assert.match(source,/phaseEffectPlayed=true/);
 });
+
+test("village includes animated residents and market stalls instead of an empty static plaza",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function makeVillageActor\(/);
+ assert.match(source,/function updateVillageActors\(t\)/);
+ assert.match(source,/makeMarketStall\(scene/);
+ assert.match(source,/updateVillageActors\(t\)/);
+ assert.match(source,/role==="smith"/);
+});
+test("monster families have distinct procedural anatomy beyond shared base meshes",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const kind of ["wolf","slime","wraith","golem","fiend"])assert.ok(source.includes('s.kind==="'+kind+'"'),"missing anatomy for "+kind);
+ assert.match(source,/const muzzle=/);
+ assert.match(source,/const membrane=/);
+ assert.match(source,/const halo=add\(g,new THREE\.TorusGeometry/);
+ assert.match(source,/const rune=add\(g,new THREE\.BoxGeometry/);
+});
+test("hunter healing aura opacity returns to its gear-tier baseline after service",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/u\.aura\.material\.opacity=\.45\+u\.gearTier\*\.07/);
+});
