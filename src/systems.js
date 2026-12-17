@@ -42,9 +42,28 @@ export function learnHunterTreeSkill(state,hunterId,skillId){
  return {ok:true,message:`${hunter.name} 學會技能「${skill.name}」。`};
 }
 
-export const GEAR_RECIPES={ironSword:{name:"精鋼長劍",slot:"weapon",cost:{gold:180,iron:3},attack:8},hunterBow:{name:"獵魔長弓",slot:"weapon",cost:{gold:220,wood:4,leather:2},attack:10},guardianArmor:{name:"守護者鎧甲",slot:"armor",cost:{gold:200,iron:3},defense:8},lifeCharm:{name:"生命護符",slot:"accessory",cost:{gold:240,essence:3},hp:20}};
-export function craftGear(state,id){const r=GEAR_RECIPES[id];if(!r)return {ok:false,reason:"未知配方。"};if(!state.buildings.forge?.level)return {ok:false,reason:"請先建造強化精煉所。"};for(const [k,v] of Object.entries(r.cost))if((state[k]||0)<v)return {ok:false,reason:"製作材料不足。"};for(const [k,v] of Object.entries(r.cost))state[k]-=v;state.inventory[id]=(state.inventory[id]||0)+1;return {ok:true,message:`已製作 ${r.name}。`};}
-export function equipGear(state,hunterId,id){const h=state.hunters.find(x=>x.id===hunterId),r=GEAR_RECIPES[id];if(!h||!r||(state.inventory[id]||0)<1)return {ok:false,reason:"獵人或裝備不存在。"};const old=h.equipment[r.slot];if(old===id)return {ok:false,reason:"已經穿戴這件裝備。"};if(old){const previous=GEAR_RECIPES[old];if(previous){h.attack-=previous.attack||0;h.defense-=previous.defense||0;h.maxHp-=previous.hp||0;h.hp=Math.min(h.hp,h.maxHp);}state.inventory[old]=(state.inventory[old]||0)+1;}state.inventory[id]--;h.equipment[r.slot]=id;h.attack+=r.attack||0;h.defense+=r.defense||0;h.maxHp+=r.hp||0;h.hp=Math.min(h.maxHp,h.hp+(r.hp||0));return {ok:true,message:`${h.name} 已裝備 ${r.name}。`};}
+export const GEAR_SETS = {
+ demonHunter:{name:"狩魔者套裝",pieces:["demonBlade","demonMail","demonPendant"],bonuses:[{pieces:2,attack:.08,desc:"2 件：攻擊 +8%"},{pieces:3,attack:.05,loot:.15,desc:"3 件：額外攻擊 +5%、掉落 +15%"}]},
+ ancientGuardian:{name:"遠古守衛套裝",pieces:["relicBlade","relicPlate","relicRing"],bonuses:[{pieces:2,defense:3,desc:"2 件：防禦 +3"},{pieces:3,defense:2,hp:.12,desc:"3 件：額外防禦 +2、生命 +12%"}]},
+ abyssConqueror:{name:"深淵征服者套裝",pieces:["abyssEdge","abyssArmor","abyssCore"],bonuses:[{pieces:2,attack:.12,desc:"2 件：攻擊 +12%"},{pieces:3,attack:.08,defense:3,loot:.08,desc:"3 件：額外攻擊 +8%、防禦 +3、掉落 +8%"}]}
+};
+export const GEAR_RECIPES={
+ ironSword:{name:"精鋼長劍",slot:"weapon",cost:{gold:180,iron:3},attack:8,forgeLevel:1,minLevel:1},
+ hunterBow:{name:"獵魔長弓",slot:"weapon",cost:{gold:220,wood:4,leather:2},attack:10,forgeLevel:1,minLevel:1},
+ guardianArmor:{name:"守護者鎧甲",slot:"armor",cost:{gold:200,iron:3},defense:8,forgeLevel:1,minLevel:1},
+ lifeCharm:{name:"生命護符",slot:"accessory",cost:{gold:240,essence:3},hp:20,forgeLevel:1,minLevel:1},
+ demonBlade:{name:"獵魔者斬刃",slot:"weapon",setId:"demonHunter",cost:{gold:620,refinedIron:8,monsterCores:4},attack:20,forgeLevel:2,minLevel:18},
+ demonMail:{name:"獵魔者鎧甲",slot:"armor",setId:"demonHunter",cost:{gold:580,refinedIron:7,leather:10},defense:16,forgeLevel:2,minLevel:18},
+ demonPendant:{name:"獵魔者徽記",slot:"accessory",setId:"demonHunter",cost:{gold:540,essence:8,monsterCores:3},hp:45,forgeLevel:2,minLevel:18},
+ relicBlade:{name:"遠古遺跡巨劍",slot:"weapon",setId:"ancientGuardian",cost:{gold:1250,refinedIron:14,ancientRelic:2},attack:32,forgeLevel:3,minLevel:32},
+ relicPlate:{name:"遠古守衛板甲",slot:"armor",setId:"ancientGuardian",cost:{gold:1180,refinedIron:12,processedGoods:8,ancientRelic:2},defense:28,forgeLevel:3,minLevel:32},
+ relicRing:{name:"古王之戒",slot:"accessory",setId:"ancientGuardian",cost:{gold:1100,essence:12,ancientRelic:2},hp:80,forgeLevel:3,minLevel:32},
+ abyssEdge:{name:"深淵終結者",slot:"weapon",setId:"abyssConqueror",cost:{gold:2600,refinedIron:20,demonSigil:3,rareEssence:5},attack:48,forgeLevel:4,minLevel:48},
+ abyssArmor:{name:"深淵君王戰甲",slot:"armor",setId:"abyssConqueror",cost:{gold:2400,refinedIron:18,demonSigil:3,rareEssence:4},defense:42,forgeLevel:4,minLevel:48},
+ abyssCore:{name:"深淵之心",slot:"accessory",setId:"abyssConqueror",cost:{gold:2200,essence:20,demonSigil:2,rareEssence:5},hp:130,forgeLevel:4,minLevel:48}
+};
+export function craftGear(state,id){const r=GEAR_RECIPES[id];if(!r)return {ok:false,reason:"未知配方。"};if((state.buildings?.forge?.level||0)<(r.forgeLevel||1))return {ok:false,reason:`需要強化精煉所 Lv.${r.forgeLevel||1}。`};for(const [k,v] of Object.entries(r.cost))if((state[k]||0)<v)return {ok:false,reason:"製作材料不足。"};for(const [k,v] of Object.entries(r.cost))state[k]-=v;state.inventory ||= {};state.inventory[id]=(state.inventory[id]||0)+1;return {ok:true,message:`已製作 ${r.name}。`};}
+export function equipGear(state,hunterId,id){const h=state.hunters.find(x=>x.id===hunterId),r=GEAR_RECIPES[id];if(!h||!r||(state.inventory[id]||0)<1)return {ok:false,reason:"獵人或裝備不存在。"};if((h.level||1)<(r.minLevel||1))return {ok:false,reason:`需要獵人 Lv.${r.minLevel||1} 才能裝備。`};const old=h.equipment[r.slot];if(old===id)return {ok:false,reason:"已經穿戴這件裝備。"};if(old){const previous=GEAR_RECIPES[old];if(previous){h.attack-=previous.attack||0;h.defense-=previous.defense||0;h.maxHp-=previous.hp||0;h.hp=Math.min(h.hp,h.maxHp);}state.inventory[old]=(state.inventory[old]||0)+1;}state.inventory[id]--;h.equipment[r.slot]=id;h.attack+=r.attack||0;h.defense+=r.defense||0;h.maxHp+=r.hp||0;h.hp=Math.min(h.maxHp,h.hp+(r.hp||0));return {ok:true,message:`${h.name} 已裝備 ${r.name}。`};}
 
 export const EQUIPMENT_QUALITIES = [
  {id:"common",name:"普通",multiplier:1,weight:48},
@@ -60,6 +79,7 @@ export const EQUIPMENT_AFFIXES = [
  {id:"balanced",name:"均衡",attack:.04,defense:1},{id:"ancient",name:"遠古",attack:.08,loot:.05},
  {id:"guardian",name:"壁壘",defense:3,hp:.04},{id:"swift",name:"迅捷",attack:.05,energy:.08}
 ];
+export function getHunterGearSetProgress(hunter){const equipped=Object.values(hunter?.equipment||{}).filter(Boolean);return Object.entries(GEAR_SETS).map(([id,set])=>{const count=set.pieces.filter(piece=>equipped.includes(piece)).length;return {id,name:set.name,count,total:set.pieces.length,active:set.bonuses.filter(b=>count>=b.pieces)};});}
 export function getEquipmentModifiers(hunter){
  const result={attack:0,defense:0,hp:0,loot:0,energy:0};
  for(const data of Object.values(hunter?.equipmentAffixes||{})){
@@ -67,6 +87,7 @@ export function getEquipmentModifiers(hunter){
   const quality=EQUIPMENT_QUALITIES.find(q=>q.id===data.quality)?.multiplier||1;
   for(const key of Object.keys(result))result[key]+=(data[key]||0)*(key==="attack"||key==="loot"||key==="energy"||key==="hp"?quality:1);
  }
+ for(const progress of getHunterGearSetProgress(hunter))for(const bonus of progress.active)for(const key of Object.keys(result))result[key]+=bonus[key]||0;
  return result;
 }
 export function getHunterStatModifiers(hunter){
