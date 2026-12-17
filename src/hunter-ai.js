@@ -7,7 +7,7 @@ export function getHunterRetreatThreshold(hunter){
 export function getHunterBagWeight(hunter){
   return Object.values(hunter?.bag||{}).reduce((sum,n)=>sum+Math.max(0,Number(n)||0),0);
 }
-export function selectMonsterTarget(hunter,monsters=[]){
+export function selectMonsterTarget(hunter,monsters=[],allies=[]){
   const candidates=monsters.filter(m=>m.alive&&m.hp>0);
   if(!candidates.length)return null;
   const cautious=getHunterRetreatThreshold(hunter)>=.5;
@@ -20,7 +20,9 @@ export function selectMonsterTarget(hunter,monsters=[]){
     const classBonus=classPreference.includes(m.trait)?-13:0;
     const woundedBonus=healthRatio<.3?-7:0;
     const focusBonus=hunter.target===m.id?-9:0;
-    return {monster:m,score:distance*.045+healthRatio*9+eliteBonus+bossPenalty+classBonus+woundedBonus+focusBonus};
+    const partyFocus=(allies||[]).filter(a=>a.id!==hunter.id&&a.hp>0&&a.target===m.id).length;
+    const coordinationBonus=Math.min(18,partyFocus*6);
+    return {monster:m,score:distance*.045+healthRatio*9+eliteBonus+bossPenalty+classBonus+woundedBonus+focusBonus-coordinationBonus};
   }).sort((a,b)=>a.score-b.score)[0].monster;
 }
 export function shouldReturnToTrade(hunter,state){
@@ -40,8 +42,13 @@ export function getHunterCombatReadiness(hunter,monster){
 export function getHunterAttackRange(hunter){
   return ({berserker:34,paladin:38,darkknight:44,ranger:92,wizard:82})[hunter?.classId]||40;
 }
-export function getHunterEngagementPoint(hunter,monster){
+export function getHunterEngagementPoint(hunter,monster,allies=[]){
   const range=getHunterAttackRange(hunter),dx=(hunter.x||0)-(monster.x||0),dy=(hunter.y||0)-(monster.y||0);
-  const length=Math.hypot(dx,dy)||1;
-  return {x:monster.x+dx/length*range*.72,y:monster.y+dy/length*range*.72};
+  const length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length;
+  const side=hunter.classId==="ranger"||hunter.classId==="wizard"?1:-1;
+  const peers=(allies||[]).filter(a=>a.id!==hunter.id&&a.hp>0&&a.target===monster.id);
+  const slot=peers.length;
+  const lateral=(hunter.classId==="paladin"?-1:side)*(slot%2===0?1:-1)*(hunter.classId==="paladin"?10:18);
+  const depth=hunter.classId==="paladin"?range*.82:range*.72;
+  return {x:monster.x+ux*depth-uy*lateral,y:monster.y+uy*depth+ux*lateral};
 }

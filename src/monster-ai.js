@@ -16,7 +16,7 @@ export function getMonsterBehaviorProfile(monster){
   return {...profile,speed:profile.speed*(boss?.78:1),detect:profile.detect+(boss?70:0),preferredRange:profile.style==="ranged"?(boss?145:118):42};
 }
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-export function advanceMonsterBehavior(monster,hunters=[],tick=0){
+export function advanceMonsterBehavior(monster,hunters=[],tick=0,pack=[]){
   if(!monster||monster.alive===false||monster.hp<=0)return {state:"dead",target:null,moved:false};
   const profile=getMonsterBehaviorProfile(monster);
   const living=hunters.filter(h=>h.hp>0);
@@ -24,11 +24,28 @@ export function advanceMonsterBehavior(monster,hunters=[],tick=0){
   if(!Number.isFinite(monster.homeY))monster.homeY=monster.y||0;
   let target=living.find(h=>h.id===monster.aggroTargetId);
   if(target&&Math.hypot(target.x-monster.x,target.y-monster.y)>profile.detect*1.45)target=null;
+  if(!target&&monster.packAlertUntilTick>=tick){
+    target=living.find(h=>h.id===monster.packTargetId&&Math.hypot(h.x-monster.x,h.y-monster.y)<=profile.detect*1.3)||null;
+    if(target)monster.aggroTargetId=target.id;
+  }
   if(!target){
     target=living.map(h=>({h,d:Math.hypot(h.x-monster.x,h.y-monster.y)}))
       .filter(x=>x.d<=profile.detect).sort((a,b)=>a.d-b.d)[0]?.h||null;
-    if(target)monster.aggroTargetId=target.id;
-    else monster.aggroTargetId=null;
+    if(target){
+      monster.aggroTargetId=target.id;
+      // Nearby pack members become alert to the same intruder. Alert has a
+      // short leash and expires so a single pull cannot drag an entire zone.
+      for(const ally of pack){
+        if(ally===monster||ally.alive===false||ally.hp<=0)continue;
+        if(Math.hypot((ally.x||0)-monster.x,(ally.y||0)-monster.y)<=112){
+          ally.packTargetId=target.id;
+          ally.packAlertUntilTick=tick+42;
+        }
+      }
+    }else{
+      monster.aggroTargetId=null;
+      if(monster.packAlertUntilTick<tick){monster.packTargetId=null;}
+    }
   }
   let dx=0,dy=0,state="patrol",desired=profile.preferredRange;
   if(target){
