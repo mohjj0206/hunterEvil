@@ -8,6 +8,7 @@ import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-lif
 import { advanceMonsterBehavior } from "./monster-ai.js";
 import { advanceMonsterSkill } from "./monster-skills.js";
 import { advanceMonsterPackTactics, getPackCombatMultiplier } from "./monster-pack.js";
+import { advanceBossSummons } from "./boss-mechanics.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -434,11 +435,20 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.packTargetId = null; monster.packAlertUntilTick = 0; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; monster.nextSkillAtTick = state.tick + 18; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; monster.attackCount = 0; monster.aggroTargetId = null; monster.packTargetId = null; monster.packAlertUntilTick = 0; monster.behaviorTargetId = null; monster.behaviorState = "patrol"; monster.homeX = monster.x; monster.homeY = monster.y; monster.nextAttackAtTick = state.tick + 8; monster.nextSkillAtTick = state.tick + 18; if(monster.boss)monster.summonPhase=1; }
     }
   }
   const packEvents = advanceMonsterPackTactics(state.monsters, state.tick);
   for (const event of packEvents) addLog(state, "⚠️ 魔物群體 " + event.packId + " 的首領倒下，殘黨陷入狂暴並準備撤退！");
+  const summonResult = advanceBossSummons(state.monsters, state.tick);
+  if (summonResult.spawned.length) state.monsters.push(...summonResult.spawned);
+  for (const event of summonResult.events) {
+    if (event.eventType === "summon") {
+      state.combatEvents.push(event);
+      addLog(state, `☠️ ${event.bossType} 開啟第 ${event.phase} 階段召喚儀式，召來 ${event.count} 隻增援魔物！`);
+    }
+  }
+  if (state.combatEvents.length > 24) state.combatEvents.splice(0, state.combatEvents.length - 24);
 
   for (const hunter of state.hunters) {
     tickCombatStatuses(hunter);
@@ -503,7 +513,7 @@ export function simulateTick(state) {
         if (combat.log) addLog(state, combat.log);
         if (target.hp <= 0) {
           target.lastKillerId = hunter.id; target.lastLoot = [];
-          target.alive = false; target.respawn = 24; hunter.kills++; state.totalKills++;
+          target.alive = false; target.respawn = target.summoned ? 0 : 24; if(target.summoned)target.summonDeadAtTick=state.tick+12; hunter.kills++; state.totalKills++;
           const mode = DIFFICULTY_MODES[state.difficultyId] || DIFFICULTY_MODES.normal;
           const gold = Math.round((12 + Math.floor(Math.random() * 8)) * mode.reward * (1 + (hunter.goldBonus || 0)));
           const zone = HUNTING_ZONES[state.zoneId] || HUNTING_ZONES.corruptedForest;

@@ -777,6 +777,18 @@ function spawnLootPickupFlow(monster,index,state){
   combatEffects.push({kind:"lootPickup",visual:g,from:new THREE.Vector3(from.x,1.3+(i%3)*.18,from.z),to:new THREE.Vector3(destination.x,3.6,destination.z),life:.92+i*.045,max:.92+i*.045,index:i});
  }
 }
+function spawnSummonPortal(event,state){
+ const boss=(state.monsters||[]).find(m=>m.id===event.bossId);
+ if(!boss)return;
+ const index=state.monsters.findIndex(m=>m.id===boss.id),p=positionForMonster(boss,Math.max(0,index),state);
+ const color=event.color||"#c084fc",g=new THREE.Group();g.position.set(p.x,.16,p.z);
+ const glow=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.92,side:THREE.DoubleSide,depthWrite:false});
+ const outer=new THREE.Mesh(new THREE.TorusGeometry(4.4,.2,8,56),glow);outer.rotation.x=Math.PI/2;g.add(outer);
+ const inner=new THREE.Mesh(new THREE.CircleGeometry(3.5,48),new THREE.MeshBasicMaterial({color:"#21132e",transparent:true,opacity:.68,side:THREE.DoubleSide,depthWrite:false}));inner.rotation.x=-Math.PI/2;inner.position.y=.025;g.add(inner);
+ for(let i=0;i<8;i++){const shard=new THREE.Mesh(new THREE.ConeGeometry(.32,2.2,5),glow);const a=i*Math.PI/4;shard.position.set(Math.cos(a)*4.7,1.1,Math.sin(a)*4.7);shard.rotation.z=Math.PI;shard.rotation.y=-a;g.add(shard);}
+ const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.22,.8,9,10,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));pillar.position.y=4.5;g.add(pillar);
+ scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:1.65,max:1.65});
+}
 function spawnBossPhaseBurst(monster){
  const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.28,p.z);
  const phase=Number(monster.phase)||2,color=phase===3?"#ff9d3d":"#ff526d",material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.92,side:THREE.DoubleSide,depthWrite:false});
@@ -877,7 +889,7 @@ function syncUnitHud(state){
   node.querySelector(".unit-hp i").style.background=kind==="hunter"?"linear-gradient(90deg,#16a36b,#7ee0a4)":kind==="boss"?"linear-gradient(90deg,#9333ea,#f0abfc)":"linear-gradient(90deg,#b42332,#fb7185)";
   const actionLabels={idle:"待命",hunt:"移動中",attack:"戰鬥",heal:"治療",eat:"用餐",sleep:"休息",relax:"放鬆",trade:"出售",store:"存放",down:"倒地"};
   const classLabels={berserker:"狂戰士",ranger:"遊俠",paladin:"聖騎士",wizard:"法師",darkknight:"暗黑騎士"};
-  node.querySelector(".unit-level").textContent=kind==="hunter"?"Lv."+Math.max(1,item.level||1)+" · "+(classLabels[item.classId]||"獵人")+" · "+(actionLabels[item.action]||"行動中"):(item.boss?"首領 · P"+(item.phase||1)+(item.phase>=3?" 終焉狂暴":item.phase===2?" 狂暴":"") :item.elite?"精英魔物":"魔物");
+  node.querySelector(".unit-level").textContent=kind==="hunter"?"Lv."+Math.max(1,item.level||1)+" · "+(classLabels[item.classId]||"獵人")+" · "+(actionLabels[item.action]||"行動中"):(item.boss?"首領 · P"+(item.phase||1)+(item.phase>=3?" 終焉狂暴":item.phase===2?" 狂暴":"") :item.summoned?"首領召喚 · "+(item.summonPhase||1)+"階":" "+(item.elite?"精英魔物":"魔物"));
   const world=new THREE.Vector3(position.x,kind==="hunter"?5.5:item.boss?9:5,position.z).project(camera);
   const visible=world.z>=-1&&world.z<=1&&world.x>=-1.15&&world.x<=1.15&&world.y>=-1.15&&world.y<=1.15;
   node.style.display=visible?"flex":"none";
@@ -901,6 +913,7 @@ function syncState(state){
  const latestSkill=(state.combatEvents||[]).at(-1);
  if(latestSkill?.eventId&&latestSkill.eventId!==lastMonsterSkillEventId){
   lastMonsterSkillEventId=latestSkill.eventId;
+  if(latestSkill.eventType==="summon"){spawnSummonPortal(latestSkill,state);}
   const monster=(state.monsters||[]).find(m=>m.id===latestSkill.monsterId);
   const target=(state.hunters||[]).find(h=>h.id===latestSkill.anchorHunterId);
   if(monster&&target){
