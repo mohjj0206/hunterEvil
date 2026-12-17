@@ -287,7 +287,7 @@ test("village includes animated residents and market stalls instead of an empty 
  assert.match(source,/function makeVillageActor\(/);
  assert.match(source,/function updateVillageActors\(t(?:,state=lastState)?\)/);
  assert.match(source,/makeMarketStall\(scene/);
- assert.match(source,/updateVillageActors\(t\)/);
+ assert.match(source,/updateVillageActors\(t(?:,lastState)?\)/);
  assert.match(source,/role==="smith"/);
 });
 test("monster families have distinct procedural anatomy beyond shared base meshes",()=>{
