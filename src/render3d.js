@@ -281,7 +281,7 @@ function syncGroup(map,items,make,key,place,kind){
 }
 function spawnClassSkillEffect(hunter,target){
  const style=CLASS_STYLE[hunter.classId]||CLASS_STYLE.berserker,color=style.glow||"#f5d76e";
- const from=positionForHunter(hunter),to=target?positionForMonster(target,0,lastState):from;
+ const from=positionForHunter(hunter),targetIndex=(lastState?.monsters||[]).findIndex(m=>m.id===target?.id),to=target?positionForMonster(target,Math.max(0,targetIndex),lastState):from;
  const g=new THREE.Group();g.position.set(to.x,4.2,to.z);
  const glow=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.88,depthWrite:false});
  const dark=new THREE.MeshBasicMaterial({color:style.armor||color,transparent:true,opacity:.72,depthWrite:false});
@@ -315,7 +315,7 @@ function spawnLootBurst(monster,index,state){
  scene.add(g);combatEffects.push({kind:"loot",visual:g,life:rare?3.2:2.2,max:rare?3.2:2.2,rare});
 }
 function spawnMonsterTelegraph(monster){
- const p=positionForMonster(monster,0,lastState),g=new THREE.Group();g.position.set(p.x,.22,p.z);
+ const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.22,p.z);
  const color=monster.trait==="poison"?"#7de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":"#fb654f";
  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.82,side:THREE.DoubleSide,depthWrite:false});
  const ring=new THREE.Mesh(new THREE.RingGeometry(2.1,2.42,40),material);ring.rotation.x=-Math.PI/2;g.add(ring);
