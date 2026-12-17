@@ -2,6 +2,7 @@ import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuild
 import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, processHunterDeposit, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp, ensureVillageResearch, getVillageResearchModifiers, processTrainingGround } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
+import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } from "./party-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
@@ -425,7 +426,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; monster.threatByHunter = {}; }
     }
   }
 
@@ -438,6 +439,8 @@ export function simulateTick(state) {
     hunter.energy = Math.max(0, hunter.energy - 0.045 * Math.max(0.1, 1 - getHunterStatModifiers(hunter).energy));
     if (hunter.action === "hunt" || hunter.action === "attack") hunter.hunger = Math.max(0, hunter.hunger - 0.14);
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
+    const support = tickPaladinSupport(hunter, state.hunters);
+    if (support) addLog(state, `${hunter.name} 施展聖光守護，治療 ${support.target.name} ${support.heal} 點生命並賦予護盾！`);
 
     if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.22); hunter.hp = Math.min(getEffectiveMaxHp(hunter), hunter.hp + 0.08); continue; }
     if (hunter.command === "donate") { const donation = Math.min(hunter.goldEarned, Math.max(1, Math.floor(hunter.goldEarned * 0.1))); hunter.goldEarned -= donation; state.gold += donation; hunter.command = "auto"; addLog(state, `${hunter.name} 將 ${donation} 金幣捐獻給村莊。`); }
@@ -471,6 +474,7 @@ export function simulateTick(state) {
         const combat = resolveHunterAttack(hunter, target, state, {attack:skillMods.attack+equipmentMods.attack,hp:skillMods.hp+equipmentMods.hp});
         const damage = Math.max(1, Math.round(combat.damage * (1 + skillMods.attack + equipmentMods.attack)));
         target.hp -= damage;
+        recordMonsterThreat(target, hunter, damage);
         updateMonsterPhase(state, target);
         hunter.cooldown = combat.cooldown;
         if (combat.heal > 0) hunter.hp = Math.min(hunter.maxHp, hunter.hp + combat.heal);
@@ -497,12 +501,14 @@ export function simulateTick(state) {
           addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料（背包 ${Object.values(hunter.bag||{}).reduce((a,b)=>a+b,0)}/${hunter.bagCapacity||18}）。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
         } else if (state.tick % 8 === 0) {
           const effectiveStats = getHunterStatModifiers(hunter);
-          const incoming = resolveMonsterAttack(target, hunter, {...effectiveStats,tick:state.tick});
-          hunter.hp = Math.max(1, hunter.hp - incoming.damage);
-          if (incoming.status) hunter[incoming.status] = Math.max(hunter[incoming.status] || 0, incoming.duration);
-          if (incoming.secondaryStatus) hunter[incoming.secondaryStatus] = Math.max(hunter[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
-          if (incoming.log) addLog(state, incoming.log);
-          hunter.mood = Math.max(0, hunter.mood - 0.4);
+          const defender = selectMonsterAggroTarget(target, state.hunters, hunter) || hunter;
+          const defenderStats = getHunterStatModifiers(defender);
+          const incoming = resolveMonsterAttack(target, defender, {...defenderStats,tick:state.tick});
+          defender.hp = Math.max(1, defender.hp - incoming.damage);
+          if (incoming.status) defender[incoming.status] = Math.max(defender[incoming.status] || 0, incoming.duration);
+          if (incoming.secondaryStatus) defender[incoming.secondaryStatus] = Math.max(defender[incoming.secondaryStatus] || 0, incoming.secondaryDuration);
+          if (incoming.log) addLog(state, defender.id === hunter.id ? incoming.log : `${incoming.log} ${defender.name} 挺身承受攻擊！`);
+          defender.mood = Math.max(0, defender.mood - 0.4);
         }
       }
     }
