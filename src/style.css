@@ -75,3 +75,16 @@ button:active:not(:disabled){transform:translateY(1px);box-shadow:0 0 0 #33291e}
 .damage-float.boss{font-size:23px;color:#ffb4d6}.damage-float.hunter{color:#ff9c9c}
 @keyframes damage-rise{0%{opacity:0;transform:translate(-50%,-25%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.18)}100%{opacity:0;transform:translate(-50%,-175%) scale(.9)}}
 @media(max-width:760px){.unit-name{font-size:9px;max-width:96px;padding:1px 5px}.unit-hp{width:42px;height:5px}.unit-hud.boss .unit-hp{width:94px}.damage-float{font-size:15px}}
+
+.raid-active{border-color:#a98a58;background:linear-gradient(125deg,#352d28,#252f2a)}
+.raid-boss-health{display:grid;grid-template-columns:1fr;gap:5px;margin:9px 0;color:#f0d69c;font-size:12px}
+.raid-boss-health i{height:11px!important;border:1px solid #b78d59;background:#171a20!important}
+.raid-boss-health em{background:linear-gradient(90deg,#8c2547,#ec6d75)!important}
+.raid-party{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.raid-party>span{display:block;padding:8px;border:1px solid #647357;background:#17271f;border-radius:4px;min-width:0}
+.raid-party>span.down{opacity:.5;border-color:#9b5555}
+.raid-party b,.raid-party small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.raid-party small{font-size:10px;color:#c4cbb8;margin-top:3px}
+.raid-party i{height:7px!important;margin-top:6px!important}
+.raid-party em{background:linear-gradient(90deg,#3c9d71,#a5d58b)!important}
+@media(max-width:640px){.raid-party{grid-template-columns:1fr}.raid-party>span{display:grid;grid-template-columns:1fr 1fr;align-items:center}.raid-party i{grid-column:1/-1}}
