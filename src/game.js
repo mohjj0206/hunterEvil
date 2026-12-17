@@ -1,6 +1,7 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
+import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
@@ -95,11 +96,12 @@ export function createInitialState() {
 
 export function getHunterNeeds(hunter, state = null) {
   const services = [
-    [hunter.hp / hunter.maxHp < 0.38, "治療", "infirmary"],
+    [hunter.hp / hunter.maxHp < getHunterRetreatThreshold(hunter), "治療", "infirmary"],
     [hunter.hunger < 24, "用餐", "restaurant"],
     [hunter.energy < 20, "休息", "inn"],
     [hunter.mood < 22, "放鬆", "tavern"]
   ];
+  if(state&&shouldReturnToTrade(hunter,state))return "出售戰利品";
   for (const [needed, label, building] of services) {
     if (!needed) continue;
     if (!state || canHunterUseService(state,hunter,label)) return label;
@@ -308,7 +310,7 @@ function moveToward(entity, x, y, speed = 1.25) {
 }
 
 function moveHunterToService(hunter, state, need) {
-  const building = ({ "治療":"infirmary", "用餐":"restaurant", "休息":"inn", "放鬆":"tavern" })[need];
+  const building = ({ "治療":"infirmary", "用餐":"restaurant", "休息":"inn", "放鬆":"tavern", "出售戰利品":"exchange" })[need];
   if (!state.worldGrid?.placements?.[building]) return false;
   const start = [Math.max(0, Math.min(24, Math.round(hunter.x / 40))), Math.max(0, Math.min(14, Math.round(hunter.y / 40)))];
   const route = findBuildingApproach(state.worldGrid, building, start);
@@ -362,12 +364,13 @@ export function simulateTick(state) {
       hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax" })[need];
       if (hunter.serviceCooldown > 0) continue;
       const arrived = moveHunterToService(hunter, state, need);
-      if (arrived) processHunterService(state, hunter, need);
+      if (arrived) { if(need==="出售戰利品"){const trade=processHunterTrade(state,hunter);if(trade.ok)addLog(state,trade.message);}else processHunterService(state,hunter,need); }
       continue;
     }
 
     if (hunter.command === "hunt" || hunter.command === "auto") { /* continue autonomous hunting */ }
-    const target = state.monsters.find(m => m.alive);
+    if(state.tick%30===0)processHunterShopping(state,hunter);
+    const target = selectMonsterTarget(hunter,state.monsters);
     if (!target) { hunter.action = "idle"; continue; }
     hunter.target = target.id;
     if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > 38) {
@@ -391,18 +394,18 @@ export function simulateTick(state) {
           state.gold += Math.round(gold * reward);
           const lootBonus = 1 + skillMods.loot;
           const rarity = rollLootRarity(target, hunter);
-          if (rarity === "rare") { state.monsterCores = (state.monsterCores || 0) + 1; state.rareEssence = (state.rareEssence || 0) + 1; }
-          else if (rarity === "uncommon") state.monsterCores = (state.monsterCores || 0) + 1;
-          if (zone.drops.includes("wood")) state.wood += Math.random() < lootBonus ? 1 : 0;
-          if (zone.drops.includes("stone") && Math.random() > 0.45 / lootBonus) state.stone += 1;
-          if (zone.drops.includes("leather") && Math.random() > 0.35 / lootBonus) state.leather += 1;
-          if (zone.drops.includes("essence") && Math.random() > 0.48 / lootBonus) state.essence += 1;
-          if (zone.drops.includes("herbs") && Math.random() > 0.55 / lootBonus) state.herbs += 1;
-          if (zone.drops.includes("iron") && Math.random() > 0.65 / lootBonus) state.iron += 1;
+          if (rarity === "rare") { collectHunterLoot(hunter,"monsterCores",1);collectHunterLoot(hunter,"rareEssence",1); }
+          else if (rarity === "uncommon") collectHunterLoot(hunter,"monsterCores",1);
+          if (zone.drops.includes("wood") && Math.random() < Math.min(1,lootBonus*.72)) collectHunterLoot(hunter,"wood",1);
+          if (zone.drops.includes("stone") && Math.random() > 0.45 / lootBonus) collectHunterLoot(hunter,"stone",1);
+          if (zone.drops.includes("leather") && Math.random() > 0.35 / lootBonus) collectHunterLoot(hunter,"leather",1);
+          if (zone.drops.includes("essence") && Math.random() > 0.48 / lootBonus) collectHunterLoot(hunter,"essence",1);
+          if (zone.drops.includes("herbs") && Math.random() > 0.55 / lootBonus) collectHunterLoot(hunter,"herbs",1);
+          if (zone.drops.includes("iron") && Math.random() > 0.65 / lootBonus) collectHunterLoot(hunter,"iron",1);
           hunter.goldEarned += Math.round(gold * reward);
           const levels = gainExperience(hunter, 18);
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
-          addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
+          addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料（背包 ${Object.values(hunter.bag||{}).reduce((a,b)=>a+b,0)}/${hunter.bagCapacity||18}）。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
         } else if (state.tick % 8 === 0) {
           const incoming = resolveMonsterAttack(target, hunter);
           hunter.hp = Math.max(1, hunter.hp - incoming.damage);
