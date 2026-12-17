@@ -33,6 +33,39 @@ const combatEffects=[];
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 let sunLight=null,hemiLight=null;
 const biomeAtmospheres=[];
+const surfaceTextures=new Map();
+function surfaceTexture(kind){
+ if(surfaceTextures.has(kind))return surfaceTextures.get(kind);
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+ const ctx=canvas.getContext("2d");
+ const palettes={
+  grass:["#354d35","#536b42","#263d2e","#8b9b62"],
+  stone:["#55534c","#79756a","#34332f","#aaa18b"],
+  cobble:["#777266","#a49a83","#514d45","#c2b89f"],
+  dirt:["#604a37","#806044","#3c3027","#a17a50"],
+  roof:["#573d36","#81564a","#392d2a","#a16e5c"],
+  wood:["#4a3326","#775039","#2e211b","#a1744b"]
+ };
+ const p=palettes[kind]||palettes.stone;ctx.fillStyle=p[0];ctx.fillRect(0,0,512,512);
+ for(let y=0;y<512;y+=64){
+  for(let x=0;x<512;x+=64){
+   const seed=Math.sin(x*12.9898+y*78.233)*43758.5453,shade=seed-Math.floor(seed);
+   ctx.fillStyle=shade>.5?p[1]:p[2];ctx.globalAlpha=.2+shade*.16;
+   const ox=(y/64%2)*-32;ctx.fillRect(x+ox+2,y+2,58,58);
+   ctx.globalAlpha=.7;ctx.strokeStyle=p[3];ctx.lineWidth=2;
+   if(kind==="cobble"||kind==="stone"){ctx.strokeRect(x+ox+2,y+2,58,58);}
+   else if(kind==="roof"){ctx.beginPath();ctx.moveTo(x+ox,y+12);ctx.lineTo(x+ox+64,y+12);ctx.moveTo(x+ox+8,y+36);ctx.lineTo(x+ox+56,y+36);ctx.stroke();}
+   else if(kind==="wood"){for(let k=0;k<4;k++){ctx.beginPath();ctx.moveTo(x+ox+5,y+8+k*14);ctx.lineTo(x+ox+58,y+8+k*14);ctx.stroke();}}
+  }
+ }
+ ctx.globalAlpha=1;
+ for(let i=0;i<2200;i++){const x=(i*97)%512,y=(i*193)%512;ctx.fillStyle=i%2?p[1]:p[3];ctx.globalAlpha=.12;ctx.fillRect(x,y,2+(i%3),2+(i%3));}
+ ctx.globalAlpha=1;
+ const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.repeat.set(kind==="grass"?16:kind==="cobble"?8:kind==="dirt"?12:4,kind==="grass"?16:kind==="cobble"?8:kind==="dirt"?12:4);
+ texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;surfaceTextures.set(kind,texture);return texture;
+}
+const textured=(kind,roughness=.9)=>new THREE.MeshStandardMaterial({map:surfaceTexture(kind),roughness});
 const mat=(color,roughness=.82,metalness=0,emissive=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,...(emissive?{emissive,emissiveIntensity:.42}:{})});
 const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
 const add=(g,o,x=0,y=0,z=0)=>{o.position.set(x,y,z);g.add(o);return o;};
@@ -61,7 +94,7 @@ function makeBuilding(id,b,level=1){
  library:["#9f8b70","#43584b","#d8c38e"],warehouse:["#a1845e","#594535","#d3b17c"],
  bank:["#b29b71","#526070","#e4d09b"],fountain:["#8b9c91","#547d91","#b8e7e3"]
  };
- const s=styles[id]||["#b28b5b","#69483b","#d9bb83"],wall=mat(s[0]),roof=mat(s[1],.72),trim=mat(s[2],.5,.15),dark=mat("#3a2b26");
+ const s=styles[id]||["#b28b5b","#69483b","#d9bb83"],wall=textured("stone",.88),roof=textured("roof",.76),trim=mat(s[2],.5,.15),dark=mat("#3a2b26");wall.color.set(s[0]);roof.color.set(s[1]);
  const w=(b.width||2)*3.8,d=(b.height||2)*3.8,h=5.6+Math.min(2,lv*.45);
  const base=shadow(add(root,new THREE.BoxGeometry(w+.9,.8,d+.9),0,.4,0));base.material=mat("#625b4c");
  const body=shadow(add(root,new THREE.BoxGeometry(w,h,d),0,.8+h/2,0));body.material=wall;
@@ -75,7 +108,7 @@ function makeBuilding(id,b,level=1){
  const lintel=add(root,new THREE.BoxGeometry(.5,.35,2.1),0,3.9,d/2+.15);lintel.material=trim;
  const sign=add(root,new THREE.BoxGeometry(2.8,.85,.22),0,5.1,d/2+.25);sign.material=mat("#35291e");
  const signText=add(root,new THREE.BoxGeometry(1.9,.12,.08),0,5.1,d/2+.39);signText.material=trim;
- const timber=mat("#49352a",.88),stone=mat("#777064",.92);
+ const timber=textured("wood",.88),stone=textured("stone",.94);
  for(const x of [-w/2+.32,w/2-.32])for(const z of [-d/2+.32,d/2-.32]){
   const post=shadow(add(root,new THREE.BoxGeometry(.42,h+.35,.42),x,.8+h/2,z));post.material=timber;
   const foot=add(root,new THREE.BoxGeometry(.62,.38,.62),x,.62,z);foot.material=stone;
@@ -120,10 +153,10 @@ function makeBuilding(id,b,level=1){
  if(id==="academy"&&tier>=2){for(let i=0;i<3;i++){const rune=add(root,new THREE.TorusGeometry(.45+i*.22,.045,5,20),0,h+1.1+i*.7,d*.48);rune.material=mat("#9a8cff",.15,.15,"#8b79ff");rune.rotation.x=Math.PI/2;}}
  if(id==="forge"&&tier>=2){for(const x of [-1,1]){const chimney=shadow(add(root,new THREE.BoxGeometry(1.05,4.2,1.05),x*w*.3,h+5,d*.18));chimney.material=dark;const smoke=add(root,new THREE.SphereGeometry(.5,7,6),x*w*.3,h+7.3,d*.18);smoke.material=new THREE.MeshBasicMaterial({color:"#a8a29e",transparent:true,opacity:.2});}}
  if(id==="infirmary"&&tier>=2){const cross=add(root,new THREE.BoxGeometry(.5,2.1,.16),0,h+2,d*.48);cross.material=mat("#f4e8d0",.1,.1,"#e8f5e9");const bar=add(root,new THREE.BoxGeometry(1.7,.5,.16),0,h+2,d*.48);bar.material=cross.material;}
- root.userData={id,level:lv,tier};return root;
+ root.scale.setScalar(1.28);root.userData={id,level:lv,tier,footprintW:b.width||2,footprintD:b.height||2};return root;
 }
 function makeHunter(h){
- const s=CLASS_STYLE[h.classId]||CLASS_STYLE.berserker,g=new THREE.Group();
+ const s=CLASS_STYLE[h.classId]||CLASS_STYLE.berserker,g=new THREE.Group();g.scale.setScalar(1.28);
  const gearTier=Math.max(0,Math.min(5,Number(h.gearLevel||h.gear||0))),enhance=Number(h.enhanceLv)||0;
  const armor=mat(s.armor,.34,.5+gearTier*.07,gearTier>=3?s.glow:null),cloth=mat(s.cloth),metal=mat(s.metal,.22,.72+gearTier*.045,gearTier>=2?s.glow:null),skin=mat("#e8bd98"),dark=mat("#302b30");
  const cape=shadow(add(g,new THREE.ConeGeometry(1.35+gearTier*.12,3.5+gearTier*.18,5),0,2.5,-.85));cape.material=cloth;cape.rotation.x=-.25;
@@ -213,9 +246,9 @@ function makeMonster(m,index=0){
 }
 function createZoneScene(zoneKey){
  const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(z.center[0],0,z.center[1]);zoneGroups[zoneKey]=g;
- const ground=shadow(add(g,new THREE.CircleGeometry(76,64),0,.06,0));ground.rotation.x=-Math.PI/2;ground.material=mat(z.ground);
+ const ground=shadow(add(g,new THREE.CircleGeometry(76,64),0,.06,0));ground.rotation.x=-Math.PI/2;ground.material=textured(z.kind==="forest"||z.kind==="swamp"?"grass":z.kind==="ash"||z.kind==="dragon"?"dirt":"stone",.96);ground.material.color.set(z.ground);
  const ring=add(g,new THREE.TorusGeometry(76,.8,5,96),0,.35,0);ring.rotation.x=Math.PI/2;ring.material=mat(z.accent,.48,.1,z.accent);
- const path=shadow(add(g,new THREE.RingGeometry(76,88,64),0,.025,0));path.rotation.x=-Math.PI/2;path.material=mat("#403a32");
+ const path=shadow(add(g,new THREE.RingGeometry(76,88,64),0,.025,0));path.rotation.x=-Math.PI/2;path.material=textured("dirt",.98);
  if(z.kind==="forest"){for(let i=0;i<32;i++){const a=i/32*Math.PI*2;makeTree(g,Math.cos(a)*(55+(i%3)*8),Math.sin(a)*(55+(i%3)*8),.9+(i%4)*.13,i%2);}}
  if(z.kind==="ash"||z.kind==="dragon"){for(let i=0;i<25;i++){const a=i*2.4,r=28+(i%5)*10;makeRock(g,Math.cos(a)*r,Math.sin(a)*r,1+(i%3)*.3,z.kind==="dragon"?"#79604c":"#78604e");}}
  if(z.kind==="ruins"){for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=Math.cos(a)*57,zz=Math.sin(a)*57;const pillar=shadow(add(g,new THREE.CylinderGeometry(1.4,1.9,13,7),x,6.5,zz));pillar.material=mat("#8d8778");const cap=add(g,new THREE.BoxGeometry(4,1,4),x,13.2,zz);cap.material=mat("#b4a78d");}}
@@ -237,18 +270,21 @@ function createZoneScene(zoneKey){
  scene.add(g);
 }
 function createWorld(){
- scene=new THREE.Scene();scene.background=new THREE.Color("#17231f");scene.fog=new THREE.FogExp2("#17231f",.00165);
+ scene=new THREE.Scene();scene.background=new THREE.Color("#17231f");scene.fog=new THREE.FogExp2("#17231f",.00072);
  const hemi=new THREE.HemisphereLight("#c6d8ed","#45392d",1.25);hemiLight=hemi;scene.add(hemi);
- const sun=new THREE.DirectionalLight("#ffe1b0",2.4);sunLight=sun;sun.position.set(-110,180,100);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-320;sun.shadow.camera.right=320;sun.shadow.camera.top=320;sun.shadow.camera.bottom=-320;scene.add(sun);
+ const sun=new THREE.DirectionalLight("#ffe1b0",2.4);sunLight=sun;sun.position.set(220,320,200);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-320;sun.shadow.camera.right=320;sun.shadow.camera.top=320;sun.shadow.camera.bottom=-320;scene.add(sun);
  const fill=new THREE.DirectionalLight("#9dbbda",.55);fill.position.set(100,65,-130);scene.add(fill);
- const ground=shadow(add(scene,new THREE.PlaneGeometry(680,680),0,-.15,0));ground.rotation.x=-Math.PI/2;ground.material=mat("#354b36");
- const plaza=shadow(add(scene,new THREE.CylinderGeometry(82,86,1.2,64),0,.45,0));plaza.material=mat("#777267");
- const inner=add(scene,new THREE.CylinderGeometry(62,64,.12,64),0,1.08,0);inner.material=mat("#9a927c");
+ const ground=shadow(add(scene,new THREE.PlaneGeometry(920,920),0,-.15,0));ground.rotation.x=-Math.PI/2;ground.material=textured("grass",1);
+ const plaza=shadow(add(scene,new THREE.CylinderGeometry(82,86,1.2,64),0,.45,0));plaza.material=textured("cobble",.94);
+ const inner=add(scene,new THREE.CylinderGeometry(62,64,.12,64),0,1.08,0);inner.material=textured("stone",.96);
+ // Town green belt: layered trees, boulders and undergrowth frame the playable village.
+ for(let i=0;i<42;i++){const a=i/42*Math.PI*2,r=104+(i%4)*7;makeTree(scene,Math.cos(a)*r,Math.sin(a)*r,.72+(i%5)*.12,i%2);}
+ for(let i=0;i<30;i++){const a=i*2.399,r=94+(i%5)*8;const shrub=add(scene,new THREE.DodecahedronGeometry(1.6+(i%3)*.35,1),Math.cos(a)*r,.9,Math.sin(a)*r);shrub.material=mat(i%2?"#456b3e":"#6b7544");shrub.scale.y=.65;}
  const fountain=shadow(add(scene,new THREE.CylinderGeometry(5.5,6.5,2.4,20),0,2,0));fountain.material=mat("#7e918e",.32,.4);
  const water=add(scene,new THREE.CylinderGeometry(4.8,4.8,.16,24),0,3.28,0);water.material=mat("#4ab9ca",.2,.15,"#1d98b5");
  const spire=shadow(add(scene,new THREE.CylinderGeometry(.7,1.1,7,8),0,6.8,0));spire.material=mat("#c1b38f",.3,.4);
  const roads=Array.from({length:8},(_,i)=>i*Math.PI/4);
- for(const a of roads){const road=shadow(add(scene,new THREE.BoxGeometry(18,.22,118),Math.sin(a)*116,.16,-Math.cos(a)*116));road.rotation.y=-a;road.material=mat("#8a806d");}
+ for(const a of roads){const road=shadow(add(scene,new THREE.BoxGeometry(18,.22,118),Math.sin(a)*116,.16,-Math.cos(a)*116));road.rotation.y=-a;road.material=textured("dirt",.96);}
  for(const [id,p] of Object.entries({hall:[0,-43],restaurant:[-38,-23],infirmary:[38,-23],inn:[-38,28],tavern:[38,28],forge:[0,47],training:[-67,0],library:[67,0],academy:[0,75],warehouse:[-68,43],exchange:[68,43],bounty:[0,-78],bank:[-78,-43]})){
   const fake={width:2.4,height:2.2};const b=makeBuilding(id,fake,1);b.position.set(p[0],0,p[1]);scene.add(b);buildingMeshes.set(id,b);
  }
@@ -261,8 +297,8 @@ function setup(container){
  renderer.domElement.className="three-world-canvas";container.appendChild(renderer.domElement);
  container.style.position="relative";
  hudLayer=document.createElement("div");hudLayer.className="three-hud-layer";hudLayer.setAttribute("aria-hidden","true");container.appendChild(hudLayer);
- camera=new THREE.PerspectiveCamera(48,1,.5,1400);camera.position.set(0,165,245);
- controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI/2-.06;controls.minDistance=42;controls.maxDistance=520;controls.target.set(0,0,0);
+ camera=new THREE.PerspectiveCamera(48,1,.5,2200);camera.position.set(0,112,138);
+ controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI/2-.06;controls.minDistance=24;controls.maxDistance=1100;controls.target.set(0,4,0);
  createWorld();resize();
  window.addEventListener("resize",resize);
  animate();
@@ -271,7 +307,13 @@ function resize(){
  if(!renderer||!mount)return;const w=Math.max(1,mount.clientWidth),h=Math.max(1,mount.clientHeight);
  if(w===lastSize.w&&h===lastSize.h)return;lastSize={w,h};renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
-function positionForHunter(h){return {x:(Number(h.x||300)-300)*.34,z:(Number(h.y||270)-270)*.34};}
+function positionForHunter(h,state=lastState){
+ const zone=ZONES[state?.zoneId]||ZONES.corruptedForest;
+ // Hunters and monsters use the SAME logical world coordinates from game.js.
+ // Keeping them in one transform is essential: combat must happen beside the monster,
+ // not split between the village origin and a distant biome origin.
+ return {x:zone.center[0]+(Number(h.x??300)-700)*.16,z:zone.center[1]+(Number(h.y??220)-220)*.16};
+}
 function positionForMonster(m,index,state){
  const zone=ZONES[state.zoneId]||ZONES.corruptedForest;const x=(Number(m.x||700)-700)*.16+(index%4-1.5)*5;const z=(Number(m.y||220)-220)*.16+(Math.floor(index/4)-.5)*6;
  return {x:zone.center[0]+x,z:zone.center[1]+z};
@@ -323,7 +365,7 @@ function syncGroup(map,items,make,key,place,kind){
 }
 function spawnClassSkillEffect(hunter,target){
  const style=CLASS_STYLE[hunter.classId]||CLASS_STYLE.berserker,color=style.glow||"#f5d76e";
- const from=positionForHunter(hunter),targetIndex=(lastState?.monsters||[]).findIndex(m=>m.id===target?.id),to=target?positionForMonster(target,Math.max(0,targetIndex),lastState):from;
+ const from=positionForHunter(hunter,lastState),targetIndex=(lastState?.monsters||[]).findIndex(m=>m.id===target?.id),to=target?positionForMonster(target,Math.max(0,targetIndex),lastState):from;
  const g=new THREE.Group();g.position.set(to.x,4.2,to.z);
  const glow=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.88,depthWrite:false});
  const dark=new THREE.MeshBasicMaterial({color:style.armor||color,transparent:true,opacity:.72,depthWrite:false});
@@ -366,7 +408,7 @@ function spawnMonsterTelegraph(monster){
  scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:.72,max:.72});
 }
 function spawnMonsterStrike(monster,hunter,state){
- const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter);
+ const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter,state);
  const color=monster.trait==="poison"?"#8de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":monster.boss?"#f973b8":"#fb765c";
  const a=new THREE.Vector3(from.x,3.1,from.z),b=new THREE.Vector3(to.x,2.6,to.z),curve=new THREE.QuadraticBezierCurve3(a,new THREE.Vector3((a.x+b.x)/2,5.5,(a.z+b.z)/2),b);
  const beam=new THREE.Mesh(new THREE.TubeGeometry(curve,16,.13,6,false),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
@@ -425,7 +467,7 @@ function syncUnitHud(state){
  if(!hudLayer||!camera)return;
  const keep=new Set();
  const units=[
-  ...(state.hunters||[]).filter(h=>h.hp>0).map(h=>({item:h,id:"hunter:"+h.id,kind:"hunter",position:positionForHunter(h),label:h.name||"獵人",max:h.maxHp||h.hp||1})),
+  ...(state.hunters||[]).filter(h=>h.hp>0).map(h=>({item:h,id:"hunter:"+h.id,kind:"hunter",position:positionForHunter(h,state),label:h.name||"獵人",max:h.maxHp||h.hp||1})),
   ...(state.monsters||[]).filter(m=>m.alive!==false&&m.hp>0).map((m,i)=>({item:m,id:"monster:"+m.id,kind:m.boss?"boss":"monster",position:positionForMonster(m,i,state),label:m.type||"魔物",max:m.maxHp||m.hp||1}))
  ];
  for(const u of units){
@@ -455,15 +497,20 @@ function syncUnitHud(state){
 }
 function syncState(state){
  lastState=state;
- if(lastZoneId===null)lastZoneId=state.zoneId;
- else if(lastZoneId!==state.zoneId&&controls){
+ if(lastZoneId===null){
+  lastZoneId=state.zoneId;
+  // First load opens on the currently selected hunting biome, where the live party
+  // and monsters actually are, instead of rendering an empty village-only view.
+  const center=ZONES[state.zoneId]?.center||[0,0],offset=new THREE.Vector3(center[0],0,center[1]);
+  if(controls){camera.position.add(offset);controls.target.add(offset);}
+ }else if(lastZoneId!==state.zoneId&&controls){
   const old=ZONES[lastZoneId]?.center||[0,0],next=ZONES[state.zoneId]?.center||[0,0];
   const delta=new THREE.Vector3(next[0]-old[0],0,next[1]-old[1]);camera.position.add(delta);controls.target.add(delta);lastZoneId=state.zoneId;
  }
  const placements=state.worldGrid?.placements||{};
  for(const [id,b] of Object.entries(placements)){
   const level=state.buildings?.[id]?.level||1;let g=buildingMeshes.get(id);
-  if(!g||g.userData.level!==level){if(g){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}g=makeBuilding(id,b,level);buildingMeshes.set(id,g);scene.add(g);}
+  if(!g||g.userData.level!==level||g.userData.footprintW!==(b.width||2)||g.userData.footprintD!==(b.height||2)){if(g){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}g=makeBuilding(id,b,level);buildingMeshes.set(id,g);scene.add(g);}
   const x=(b.x-12)*7.4,z=(b.y-7)*7.4;g.position.set(x,0,z);g.rotation.y=(b.x+b.y)%2?.08:0;
  }
  for(const [id,g] of buildingMeshes)if(!placements[id]&&!["fountain"].includes(id)){scene.remove(g);buildingMeshes.delete(id);}
@@ -472,7 +519,7 @@ function syncState(state){
   if(oldHp>0&&monster.hp<=0)spawnLootBurst(monster,i,state);
   previousMonsterHealth.set(monster.id,monster.hp);
  }
- syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,positionForHunter,"hunter");
+ syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,h=>positionForHunter(h,state),"hunter");
  syncGroup(monsterMeshes,state.monsters||[],(m,i)=>makeMonster(m,i),m=>m.id,(m,i)=>positionForMonster(m,i,state),"monster");
  syncUnitHud(state);
 }
