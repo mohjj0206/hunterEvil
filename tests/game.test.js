@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters, setSimulationSpeed, SIMULATION_SPEEDS, DIFFICULTY_MODES, setWorldDifficulty } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier, getHunterLifeStatus } from "../src/hunter-life.js";
-import { getHunterAttackRange, getHunterEngagementPoint } from "../src/hunter-ai.js";
+import { getHunterAttackRange, getHunterEngagementPoint, selectMonsterTarget } from "../src/hunter-ai.js";
 import { advanceMonsterBehavior, getMonsterBehaviorProfile } from "../src/monster-ai.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -779,5 +779,5 @@ test("hunter formation positions separate frontline and ranged roles",()=>{
  const tankPoint=getHunterEngagementPoint(tank,monster,[tank,ranger]);
  const rangerPoint=getHunterEngagementPoint(ranger,monster,[tank,ranger]);
  assert.notEqual(tankPoint.x,rangerPoint.x);
- assert.ok(Math.hypot(tankPoint.x-monster.x,tankPoint.y-monster.y)>Math.hypot(rangerPoint.x-monster.x,rangerPoint.y-monster.y));
+ assert.ok(Math.hypot(tankPoint.x-monster.x,tankPoint.y-monster.y)<Math.hypot(rangerPoint.x-monster.x,rangerPoint.y-monster.y));
 });
