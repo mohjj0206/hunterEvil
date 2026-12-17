@@ -496,8 +496,8 @@ test("monster death renders item-specific loot orbs that fly to the hunter who c
 test("boss second phase is supported by live simulation and has a distinct combat escalation cue",()=>{
  const game=readFileSync(new URL("../src/game.js",import.meta.url),"utf8");
  const combat=readFileSync(new URL("../src/combat.js",import.meta.url),"utf8");
- assert.match(game,/updateMonsterPhase\(state,target\)/);
+ assert.match(game,/updateMonsterPhase\(state,\s*target\)/);
  assert.match(game,/狂暴第二階段/);
- assert.match(combat,/phaseTwo\?1\.3:1/);
- assert.match(combat,/phaseTwo \? 4 : 3/);
+ assert.match(combat,/phaseTwo\s*\?\s*1\.3\s*:\s*1/);
+ assert.match(combat,/phaseTwo\s*\?\s*4\s*:\s*3/);
 });
