@@ -1,0 +1,2896 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>獵魔村物語 3D：暗黑奇幻擴展版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e14;
+      color: #f3efe6;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* 3D 空間投影血條、狀態圖示與傷害飄字層 */
+    #overlay-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 5;
+    }
+
+    .unit-hud {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      white-space: nowrap;
+    }
+
+    .unit-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(12, 15, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .unit-tag.hunter { color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
+    .unit-tag.mob { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
+    .unit-tag.boss { color: #f0abfc; font-size: 13px; border-color: rgba(217, 70, 239, 0.75); padding: 2px 9px; }
+
+    .unit-bubble {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #e2e8f0;
+    }
+
+    .hp-bar-wrap {
+      width: 56px;
+      height: 5px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .hp-bar-wrap.boss {
+      width: 140px;
+      height: 8px;
+    }
+
+    .hp-bar-fill {
+      height: 100%;
+      transition: width 0.12s linear;
+    }
+
+    .hp-bar-fill.hunter { background: linear-gradient(90deg, #10b981, #34d399); }
+    .hp-bar-fill.mob { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .hp-bar-fill.boss { background: linear-gradient(90deg, #9333ea, #ec4899); }
+
+    .float-text {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-weight: 800;
+      pointer-events: none;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.96);
+      animation: floatUp 1s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.85); }
+      25% { opacity: 1; transform: translate(-50%, -100%) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -185%) scale(0.95); }
+    }
+
+    /* 頂部資源與全域控制列 */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .top-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      pointer-events: auto;
+      background: rgba(15, 19, 28, 0.9);
+      border: 1px solid rgba(217, 179, 108, 0.38);
+      border-radius: 10px;
+      padding: 6px 11px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .game-title {
+      font-weight: 800;
+      font-size: 14px;
+      color: #f6d388;
+      letter-spacing: 0.4px;
+    }
+
+    .res-pill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(28, 34, 48, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .res-gold { color: #fbbf24; }
+    .res-hunters { color: #38bdf8; }
+    .res-supply { color: #4ade80; }
+
+    select, button {
+      background: rgba(34, 41, 56, 0.95);
+      color: #f3efe6;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    select:hover, button:hover {
+      border-color: #eab308;
+      background: rgba(52, 61, 82, 0.98);
+    }
+
+    button.active {
+      background: linear-gradient(135deg, #b45309, #78350f);
+      border-color: #fcd34d;
+      color: #fffbeb;
+    }
+
+    button.danger {
+      background: linear-gradient(135deg, #991b1b, #7f1d1d);
+      border-color: #f87171;
+    }
+
+    button.danger:hover {
+      background: linear-gradient(135deg, #b91c1c, #991b1b);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0369a1, #1e3a8a);
+      border-color: #38bdf8;
+    }
+
+    button.success {
+      background: linear-gradient(135deg, #15803d, #14532d);
+      border-color: #4ade80;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 底部 6 區域鏡頭切換與戰況跑馬燈 */
+    .bottom-left {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(15, 19, 28, 0.88);
+      border: 1px solid rgba(217, 179, 108, 0.35);
+      border-radius: 10px;
+      padding: 8px 11px;
+      backdrop-filter: blur(8px);
+      max-width: calc(100vw - 24px);
+    }
+
+    .cam-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .live-ticker {
+      font-size: 12px;
+      color: #e2e8f0;
+      background: rgba(10, 13, 20, 0.75);
+      padding: 4px 8px;
+      border-radius: 6px;
+      border-left: 3px solid #f59e0b;
+      max-width: 520px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hint-line {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* 左側可收合管理中樞（預設精簡收合，不遮擋主畫面） */
+    .drawer-toggle {
+      position: fixed;
+      top: 62px;
+      left: 12px;
+      z-index: 25;
+      padding: 6px 12px;
+      background: rgba(22, 27, 39, 0.95);
+      border: 1px solid #d4a359;
+      color: #f6d388;
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .side-drawer {
+      position: fixed;
+      top: 98px;
+      left: 12px;
+      bottom: 104px;
+      width: 390px;
+      max-width: calc(100vw - 24px);
+      background: rgba(14, 18, 27, 0.93);
+      border: 1px solid rgba(217, 179, 108, 0.38);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+      transition: transform 0.24s ease, opacity 0.2s ease;
+    }
+
+    .side-drawer.collapsed {
+      transform: translateX(calc(-100% - 20px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      padding: 8px 10px;
+      background: rgba(9, 12, 18, 0.7);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px 12px 0 0;
+    }
+
+    .tab-btn {
+      padding: 6px 4px;
+      font-size: 12px;
+      text-align: center;
+      border-radius: 6px;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .drawer-body::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .drawer-body::-webkit-scrollbar-thumb {
+      background: rgba(217, 179, 108, 0.35);
+      border-radius: 3px;
+    }
+
+    .card {
+      background: rgba(25, 31, 44, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 9px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .tier-0 { background: #334155; color: #e2e8f0; }
+    .tier-1 { background: #1d4ed8; color: #dbeafe; }
+    .tier-2 { background: #7e22ce; color: #f3e8ff; }
+    .tier-3 { background: #b45309; color: #fef3c7; }
+    .tier-4 { background: #991b1b; color: #fecaca; border: 1px solid #f87171; }
+
+    .mini-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .stat-line {
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.42;
+    }
+
+    .inv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .inv-cell {
+      background: rgba(15, 20, 30, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .recipe-row {
+      background: rgba(15, 20, 30, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 7px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .log-item {
+      font-size: 11px;
+      line-height: 1.4;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(15, 20, 30, 0.75);
+      border-left: 3px solid #64748b;
+    }
+
+    .log-item.combat { border-left-color: #f87171; }
+    .log-item.economy { border-left-color: #fbbf24; }
+    .log-item.craft { border-left-color: #4ade80; }
+    .log-item.boss { border-left-color: #c084fc; }
+    .log-item.system { border-left-color: #38bdf8; }
+
+    .toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 23, 35, 0.96);
+      border: 1px solid #f59e0b;
+      color: #fef3c7;
+      padding: 7px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="overlay-layer"></div>
+  <div id="toast" class="toast"></div>
+
+  <!-- 頂部核心狀態與控制列 -->
+  <div class="top-bar">
+    <div class="top-group">
+      <span class="game-title">⚔️ 獵魔村物語 3D</span>
+      <div class="res-pill res-gold" title="村莊金幣">💰 <span id="ui-gold">1500</span></div>
+      <div class="res-pill res-hunters" title="在籍獵人">🛡️ <span id="ui-hunters">4/8</span></div>
+      <div class="res-pill res-supply" title="治療與餐飲庫存">🩹 <span id="ui-med-count">8</span> ｜ 🍺 <span id="ui-food-count">8</span></div>
+      <div class="res-pill" style="color:#cbd5e1;" id="ui-wave-status">☀️ 第 1 日・巡獵期</div>
+    </div>
+
+    <div class="top-group">
+      <label style="font-size:12px;color:#cbd5e1;">難度：</label>
+      <select id="select-difficulty">
+        <option value="normal">1. 普通 (1.0x)</option>
+        <option value="hard">2. 困難 (1.9x)</option>
+        <option value="nightmare">3. 惡夢 (3.5x)</option>
+        <option value="torment">4. 折磨 (6.2x)</option>
+        <option value="abyss">5. 深淵 (10.5x)</option>
+      </select>
+
+      <button id="btn-speed-1" class="active">1x</button>
+      <button id="btn-speed-2">2x</button>
+      <button id="btn-speed-3">3x</button>
+
+      <button id="btn-summon-boss" class="primary">🌑 召喚魔王</button>
+      <button id="btn-rally-boss" class="danger">🔥 吹響魔王討伐號角</button>
+    </div>
+  </div>
+
+  <!-- 左側管理抽屜開關與面板 -->
+  <button id="btn-toggle-drawer" class="drawer-toggle">📋 展開村長中樞</button>
+
+  <aside id="side-drawer" class="side-drawer collapsed">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="hunters">獵人名冊</button>
+      <button class="tab-btn" data-tab="buildings">建築生產</button>
+      <button class="tab-btn" data-tab="storage">倉庫與圖鑑</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- 底部 6 大區域鏡頭焦點與即時戰況 -->
+  <div class="bottom-left">
+    <div class="cam-btns">
+      <button id="cam-1" class="active">1. 獵魔村主城</button>
+      <button id="cam-2">2. 北方低語林地</button>
+      <button id="cam-3">3. 西方荒蕪礦谷</button>
+      <button id="cam-4">4. 南方暮光沼澤</button>
+      <button id="cam-5">5. 東方深淵祭壇</button>
+      <button id="cam-6">6. 全景鳥瞰</button>
+    </div>
+    <div id="live-ticker" class="live-ticker">🏰 歡迎來到獵魔村！獵人已自動前往四大獵場收集素材並補給。</div>
+    <div class="hint-line">滑鼠左鍵旋轉｜滾輪縮放｜右鍵或 WASD 平移｜數字鍵 1~6 快速切換區域視角</div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. 遊戲全域資料庫（難度、職業、性格、裝備五階、素材與生產配方）
+    // =========================================================================
+    const DIFFICULTIES = {
+      normal:    { key: 'normal',    name: '普通', hpMult: 1.0,  atkMult: 1.0,  spdMult: 1.0,  rewardMult: 1.0,  bossHp: 3600,   bossAtk: 48,  fogColor: '#131924', ambientColor: '#c7d2fe', sunColor: '#fff2d6' },
+      hard:      { key: 'hard',      name: '困難', hpMult: 1.9,  atkMult: 1.5,  spdMult: 1.06, rewardMult: 1.85, bossHp: 7800,   bossAtk: 82,  fogColor: '#171a2b', ambientColor: '#bae6fd', sunColor: '#fde68a' },
+      nightmare: { key: 'nightmare', name: '惡夢', hpMult: 3.5,  atkMult: 2.35, spdMult: 1.12, rewardMult: 3.3,  bossHp: 16800,  bossAtk: 138, fogColor: '#1f152c', ambientColor: '#ddd6fe', sunColor: '#fed7aa' },
+      torment:   { key: 'torment',   name: '折磨', hpMult: 6.2,  atkMult: 3.6,  spdMult: 1.18, rewardMult: 5.8,  bossHp: 35000,  bossAtk: 225, fogColor: '#261224', ambientColor: '#f5d0fe', sunColor: '#fca5a5' },
+      abyss:     { key: 'abyss',     name: '深淵', hpMult: 10.5, atkMult: 5.4,  spdMult: 1.25, rewardMult: 9.5,  bossHp: 72000,  bossAtk: 360, fogColor: '#2b0d17', ambientColor: '#fecdd3', sunColor: '#f87171' }
+    };
+
+    const DIFF_ORDER = ['normal', 'hard', 'nightmare', 'torment', 'abyss'];
+
+    const CLASSES = {
+      berserker: { name: '狂戰士', color: '#dc2626', cloak: '#7f1d1d', range: 11.5, baseHp: 295, baseAtk: 38, baseDef: 12, atkCd: 0.9,  speed: 31.0 },
+      paladin:   { name: '聖騎士', color: '#eab308', cloak: '#1e3a8a', range: 11.0, baseHp: 380, baseAtk: 27, baseDef: 21, atkCd: 1.1,  speed: 27.5 },
+      ranger:    { name: '遊俠',   color: '#16a34a', cloak: '#14532d', range: 54.0, baseHp: 220, baseAtk: 34, baseDef: 9,  atkCd: 0.82, speed: 33.5 },
+      archmage:  { name: '大法師', color: '#7c3aed', cloak: '#4c1d95', range: 58.0, baseHp: 200, baseAtk: 45, baseDef: 8,  atkCd: 1.2,  speed: 28.5 }
+    };
+
+    // 性格真正影響撤退血線、攻擊意願、戰利品偏好與戰鬥特性
+    const PERSONALITIES = [
+      { name: '勇猛', desc: '低血線 22% 才撤退、攻擊 +18%', retHp: 0.22, atkMult: 1.18, defMult: 0.96, spdMult: 1.04, lootMult: 1.05, aggroBonus: 12 },
+      { name: '謹慎', desc: '血線 45% 即撤退、防禦 +24%', retHp: 0.45, atkMult: 0.96, defMult: 1.24, spdMult: 1.0,  lootMult: 1.0,  aggroBonus: -4 },
+      { name: '貪婪', desc: '優先搶拾戰利品、掉寶 +32%', retHp: 0.34, atkMult: 1.05, defMult: 0.95, spdMult: 1.05, lootMult: 1.32, aggroBonus: 6 },
+      { name: '狂熱', desc: '攻速加快、暴擊率 +12%',        retHp: 0.25, atkMult: 1.12, defMult: 0.92, spdMult: 1.12, lootMult: 1.08, aggroBonus: 10 },
+      { name: '冷靜', desc: '移速 +12%、受傷減免 +12%',     retHp: 0.36, atkMult: 1.04, defMult: 1.12, spdMult: 1.12, lootMult: 1.05, aggroBonus: 0 }
+    ];
+
+    // 5 階裝備體系
+    const EQUIP_TIERS = [
+      {
+        name: '木鐵新手裝',
+        color: '#94a3b8',
+        emissive: '#000000',
+        cloakTrim: '#475569',
+        mult: 1.0,
+        scale: 1.0,
+        costGold: 0,
+        mats: {}
+      },
+      {
+        name: '精鋼鍛造裝',
+        color: '#38bdf8',
+        emissive: '#0284c7',
+        cloakTrim: '#1d4ed8',
+        mult: 1.5,
+        scale: 1.12,
+        costGold: 260,
+        mats: { copper: 4, hide: 3 }
+      },
+      {
+        name: '秘銀符文裝',
+        color: '#c084fc',
+        emissive: '#9333ea',
+        cloakTrim: '#6b21a8',
+        mult: 2.25,
+        scale: 1.25,
+        costGold: 580,
+        mats: { iron: 5, crystal: 3 }
+      },
+      {
+        name: '龍鱗史詩裝',
+        color: '#fbbf24',
+        emissive: '#d97706',
+        cloakTrim: '#b45309',
+        mult: 3.3,
+        scale: 1.38,
+        costGold: 1200,
+        mats: { mithril: 5, scale: 3 }
+      },
+      {
+        name: '深淵傳說神兵',
+        color: '#f43f5e',
+        emissive: '#e11d48',
+        cloakTrim: '#9f1239',
+        mult: 4.8,
+        scale: 1.52,
+        costGold: 2400,
+        mats: { mithril: 8, scale: 6, crystal: 6 }
+      }
+    ];
+
+    const MATERIALS_INFO = {
+      herb:    { name: '草藥',   icon: '🌿' },
+      hide:    { name: '獸皮',   icon: '🧶' },
+      copper:  { name: '銅礦',   icon: '🥉' },
+      iron:    { name: '鐵礦',   icon: '⛓️' },
+      mithril: { name: '秘銀',   icon: '💎' },
+      scale:   { name: '龍鱗',   icon: '🐉' },
+      crystal: { name: '魔晶石', icon: '🔮' },
+      bone:    { name: '硬骨',   icon: '🦴' }
+    };
+
+    const CONSUMABLES_INFO = {
+      bandage:     { name: '初級繃帶',     icon: '🩹', type: 'med',  buyPrice: 28,  healPct: 0.35, stamina: 5 },
+      potion:      { name: '急救治療藥水', icon: '🧪', type: 'med',  buyPrice: 65,  healPct: 0.72, stamina: 12 },
+      holyWater:   { name: '精靈聖水',     icon: '✨', type: 'med',  buyPrice: 130, healPct: 1.0,  stamina: 25 },
+      ale:         { name: '麥芽酒水',     icon: '🍺', type: 'food', buyPrice: 26,  healPct: 0.1,  stamina: 38 },
+      roast:       { name: '烤肉拼盤',     icon: '🍖', type: 'food', buyPrice: 60,  healPct: 0.22, stamina: 72 },
+      heroFeast:   { name: '英雄盛宴',     icon: '👑', type: 'food', buyPrice: 125, healPct: 0.45, stamina: 100 }
+    };
+
+    const RECIPES = [
+      { id: 'bandage',   building: 'infirmary', name: '初級繃帶',     craftSec: 2.6, costMats: { herb: 2 },             outQty: 2, desc: '消耗 2 草藥製作 2 份，恢復 35% HP' },
+      { id: 'potion',    building: 'infirmary', name: '急救治療藥水', craftSec: 4.0, costMats: { herb: 3, crystal: 1 }, outQty: 1, desc: '消耗 3 草藥+1 魔晶石，恢復 72% HP' },
+      { id: 'holyWater', building: 'infirmary', name: '精靈聖水',     craftSec: 5.5, costMats: { herb: 4, mithril: 1 }, outQty: 1, desc: '消耗 4 草藥+1 秘銀，瞬間滿血並提升士氣' },
+      { id: 'ale',       building: 'tavern',    name: '麥芽酒水',     craftSec: 2.6, costMats: { herb: 1, hide: 1 },    outQty: 2, desc: '消耗 1 草藥+1 獸皮製作 2 杯，恢復 38 飽食度' },
+      { id: 'roast',     building: 'tavern',    name: '烤肉拼盤',     craftSec: 4.0, costMats: { hide: 2, bone: 1 },    outQty: 1, desc: '消耗 2 獸皮+1 硬骨，恢復 72 飽食度與少量生命' },
+      { id: 'heroFeast', building: 'tavern',    name: '英雄盛宴',     craftSec: 5.5, costMats: { hide: 3, scale: 1 },   outQty: 1, desc: '消耗 3 獸皮+1 龍鱗，完全恢復飽食與 45% HP' }
+    ];
+
+    // 三大野外獵場定義（800x800 世界座標等比放大至 ±215 範圍）
+    const HUNT_ZONES = {
+      forest: {
+        key: 'forest',
+        name: '北方低語林地',
+        levelReq: 1,
+        center: new THREE.Vector3(0, 0, -215),
+        radius: 82,
+        mobs: [
+          { name: '森林史萊姆', color: '#22c55e', horn: '#bef264', scale: 4.2, hp: 140, atk: 16, def: 4,  gold: 30, exp: 35, drops: ['herb', 'copper'] },
+          { name: '林地哥布林', color: '#65a30d', horn: '#f59e0b', scale: 4.7, hp: 180, atk: 21, def: 6,  gold: 38, exp: 44, drops: ['hide', 'copper', 'herb'] }
+        ]
+      },
+      quarry: {
+        key: 'quarry',
+        name: '西方荒蕪礦谷',
+        levelReq: 2,
+        center: new THREE.Vector3(-215, 0, 0),
+        radius: 82,
+        mobs: [
+          { name: '岩石魔像',   color: '#64748b', horn: '#38bdf8', scale: 5.8, hp: 310, atk: 32, def: 15, gold: 60, exp: 70, drops: ['iron', 'crystal'] },
+          { name: '礦坑骷髏兵', color: '#cbd5e1', horn: '#f43f5e', scale: 4.9, hp: 240, atk: 36, def: 10, gold: 52, exp: 60, drops: ['bone', 'iron'] }
+        ]
+      },
+      swamp: {
+        key: 'swamp',
+        name: '南方暮光沼澤',
+        levelReq: 3,
+        center: new THREE.Vector3(0, 0, 215),
+        radius: 82,
+        mobs: [
+          { name: '腐毒沼澤獸', color: '#0f766e', horn: '#a3e635', scale: 5.9, hp: 460, atk: 46, def: 17, gold: 90, exp: 100, drops: ['mithril', 'herb', 'hide'] },
+          { name: '暗影法師',   color: '#581c87', horn: '#e879f9', scale: 5.1, hp: 380, atk: 56, def: 13, gold: 105, exp: 115, drops: ['scale', 'mithril', 'crystal'] }
+        ]
+      }
+    };
+
+    const HUNTER_NAMES = ['亞瑟', '莉莉絲', '雷歐', '賽琳娜', '凱恩', '艾莉亞', '羅蘭', '薇薇安', '索爾', '菲歐娜', '加百列', '伊芙', '達斯汀', '奧菲莉亞'];
+
+    // =========================================================================
+    // 2. 遊戲全域狀態
+    // =========================================================================
+    const state = {
+      gold: 1800,
+      difficulty: 'normal',
+      gameSpeed: 1,
+      rallyBoss: false,
+      activeTab: 'hunters',
+      maxHunters: 8,
+      dayTimer: 0,
+      dayCount: 1,
+      materials: {
+        herb: 16,
+        hide: 12,
+        copper: 10,
+        iron: 6,
+        mithril: 3,
+        scale: 2,
+        crystal: 5,
+        bone: 5
+      },
+      consumables: {
+        bandage: 8,
+        potion: 3,
+        holyWater: 1,
+        ale: 8,
+        roast: 3,
+        heroFeast: 1
+      },
+      autoCraft: {
+        bandage:   { enabled: true,  target: 12, progress: 0 },
+        potion:    { enabled: true,  target: 6,  progress: 0 },
+        holyWater: { enabled: false, target: 4,  progress: 0 },
+        ale:       { enabled: true,  target: 12, progress: 0 },
+        roast:     { enabled: true,  target: 6,  progress: 0 },
+        heroFeast: { enabled: false, target: 4,  progress: 0 }
+      },
+      buildings: {
+        hall:      { name: '領主大廳',   level: 1, baseGold: 420, baseMat: 'copper',  desc: '提升獵人上限（每級 +1，最高 14 人）與村莊威望' },
+        infirmary: { name: '治療所',     level: 1, baseGold: 340, baseMat: 'herb',    desc: '製作繃帶、治療藥水與精靈聖水，強化治療恢復量' },
+        tavern:    { name: '酒館餐廳',   level: 1, baseGold: 340, baseMat: 'hide',    desc: '釀造麥芽酒水、烤肉拼盤與英雄盛宴，加速飽食恢復' },
+        smithy:    { name: '武器鍛造屋', level: 1, baseGold: 400, baseMat: 'iron',    desc: '鍛造五階神兵與強化武器，提升強化成功率' },
+        market:    { name: '魔物交易所', level: 1, baseGold: 360, baseMat: 'crystal', desc: '提升獵人上繳戰利品金幣倍率與素材回收效率' }
+      },
+      hunters: [],
+      monsters: [],
+      resourceNodes: [],
+      lootOrbs: [],
+      projectiles: [],
+      slashEffects: [],
+      shockwaves: [],
+      boss: {
+        name: '深淵魔王・卡爾薩斯',
+        hp: 3600,
+        maxHp: 3600,
+        atk: 48,
+        skillCd: 6.0,
+        skillTimer: 4.0,
+        respawnTimer: 0,
+        alive: true,
+        pos: new THREE.Vector3(225, 1.8, 0),
+        mesh: null,
+        hud: null
+      },
+      logs: []
+    };
+
+    // =========================================================================
+    // 3. 提示框與動態戰況跑馬燈
+    // =========================================================================
+    const toastEl = document.getElementById('toast');
+    const liveTickerEl = document.getElementById('live-ticker');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function addLog(text, category = 'system') {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      state.logs.unshift({ time: timeStr, text, category });
+      if (state.logs.length > 50) state.logs.pop();
+      liveTickerEl.textContent = `[${timeStr}] ${text}`;
+      if (state.activeTab === 'storage') renderDrawer();
+    }
+
+    // =========================================================================
+    // 4. Three.js 場景、光影與程序化 PBR 貼圖建構
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const overlayLayer = document.getElementById('overlay-layer');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#131924');
+    scene.fog = new THREE.FogExp2('#131924', 0.00145);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 1600);
+    camera.position.set(0, 115, 145);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.minDistance = 24;
+    controls.maxDistance = 460;
+
+    const hemiLight = new THREE.HemisphereLight('#c7d2fe', '#334155', 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#fff2d6', 1.85);
+    dirLight.position.set(140, 220, 130);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 20;
+    dirLight.shadow.camera.far = 700;
+    const sb = 280;
+    dirLight.shadow.camera.left = -sb;
+    dirLight.shadow.camera.right = sb;
+    dirLight.shadow.camera.top = sb;
+    dirLight.shadow.camera.bottom = -sb;
+    scene.add(dirLight);
+
+    function createProceduralTexture({ bg, line, speckLight, speckDark, tiles = 12, repeat = 10, radialGrad = null }) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 512);
+
+      if (radialGrad) {
+        const g = ctx.createRadialGradient(256, 256, 25, 256, 256, 256);
+        g.addColorStop(0, radialGrad[0]);
+        g.addColorStop(1, radialGrad[1]);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+      }
+
+      if (tiles > 0) {
+        const step = 512 / tiles;
+        ctx.strokeStyle = line;
+        ctx.lineWidth = 3;
+        for (let r = 0; r < tiles; r++) {
+          const offset = (r % 2) * (step * 0.5);
+          for (let c = -1; c <= tiles; c++) {
+            ctx.strokeRect(c * step + offset, r * step, step, step);
+          }
+        }
+      }
+
+      for (let i = 0; i < 4000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.5 ? speckLight : speckDark;
+        ctx.fillRect(x, y, 2.2, 2.2);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat, repeat);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 5. 800x800 擴大地圖（放大 5 倍）與五大建築群、採集節點
+    // =========================================================================
+    const buildingMeshes = {};
+    const torchLights = [];
+
+    function createVillageBuilding({ key, width, depth, wallColor, roofColor, badgeColor, pos, rotY = 0 }) {
+      const group = new THREE.Group();
+      group.position.copy(pos);
+      group.rotation.y = rotY;
+
+      const stoneTex = createProceduralTexture({
+        bg: '#4b5563',
+        line: 'rgba(15,23,42,0.55)',
+        speckLight: 'rgba(255,255,255,0.06)',
+        speckDark: 'rgba(0,0,0,0.14)',
+        tiles: 8,
+        repeat: 2
+      });
+
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 2.8, 2.4, depth + 2.8),
+        new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.88 })
+      );
+      plinth.position.y = 1.2;
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      group.add(plinth);
+
+      const wallH = 14.0;
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(width, wallH, depth),
+        new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.72 })
+      );
+      body.position.y = 2.4 + wallH / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const beamMat = new THREE.MeshStandardMaterial({ color: '#3b2314', roughness: 0.85 });
+      const hw = width / 2;
+      const hd = depth / 2;
+      for (const [cx, cz] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(1.4, wallH + 0.6, 1.4), beamMat);
+        post.position.set(cx, 2.4 + wallH / 2, cz);
+        post.castShadow = true;
+        group.add(post);
+      }
+
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(width + 1.1, 1.05, depth + 1.1), beamMat);
+      belt.position.y = 2.4 + wallH;
+      group.add(belt);
+
+      const roofH = 10.8;
+      const roofMain = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(width, depth) * 0.82, roofH, 4),
+        new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.6 })
+      );
+      roofMain.position.y = 2.4 + wallH + roofH / 2 - 0.35;
+      roofMain.rotation.y = Math.PI / 4;
+      roofMain.castShadow = true;
+      group.add(roofMain);
+
+      const roofCap = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(width, depth) * 0.42, roofH * 0.55, 4),
+        new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.5 })
+      );
+      roofCap.position.y = 2.4 + wallH + roofH * 0.86;
+      roofCap.rotation.y = Math.PI / 4;
+      group.add(roofCap);
+
+      const chimney = new THREE.Mesh(
+        new THREE.BoxGeometry(3.5, 9.2, 3.5),
+        new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9 })
+      );
+      chimney.position.set(width * 0.28, 2.4 + wallH + 5.2, -depth * 0.22);
+      chimney.castShadow = true;
+      group.add(chimney);
+
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(5.0, 8.3, 0.7),
+        new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.8 })
+      );
+      door.position.set(0, 2.4 + 4.15, hd + 0.15);
+      group.add(door);
+
+      const winMat = new THREE.MeshStandardMaterial({
+        color: '#fde68a',
+        emissive: '#f59e0b',
+        emissiveIntensity: 1.5,
+        roughness: 0.25
+      });
+      for (const sx of [-width * 0.28, width * 0.28]) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3.8, 0.6), winMat);
+        win.position.set(sx, 9.8, hd + 0.15);
+        group.add(win);
+      }
+
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(6.6, 2.8, 0.6),
+        new THREE.MeshStandardMaterial({ color: badgeColor, emissive: badgeColor, emissiveIntensity: 0.35 })
+      );
+      signBoard.position.set(0, 12.9, hd + 0.95);
+      group.add(signBoard);
+
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(2.0, 0),
+        new THREE.MeshStandardMaterial({
+          color: badgeColor,
+          emissive: badgeColor,
+          emissiveIntensity: 0.8,
+          metalness: 0.5,
+          roughness: 0.2
+        })
+      );
+      crystal.position.y = 2.4 + wallH + roofH + 2.6;
+      group.add(crystal);
+
+      const flagMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 6.1, 2.8),
+        new THREE.MeshStandardMaterial({ color: badgeColor, roughness: 0.5 })
+      );
+      flagMesh.position.set(hw + 2.0, 9.6, hd + 0.45);
+      group.add(flagMesh);
+
+      const torch = new THREE.PointLight('#ff9e2c', 3.2, 52);
+      torch.position.set(0, 11.4, hd + 5.6);
+      group.add(torch);
+      torchLights.push(torch);
+
+      group.userData = { crystal, flagMesh, baseCrystalY: 2.4 + wallH + roofH + 2.6 };
+      buildingMeshes[key] = group;
+      scene.add(group);
+      return group;
+    }
+
+    function spawnResourceNode(matKey, pos) {
+      const colorMap = {
+        herb: '#4ade80',
+        copper: '#fb923c',
+        iron: '#94a3b8',
+        crystal: '#38bdf8',
+        mithril: '#c084fc'
+      };
+      const col = colorMap[matKey] || '#4ade80';
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(2.4, 0),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.35 })
+      );
+      mesh.position.set(pos.x, 2.2, pos.z);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      state.resourceNodes.push({
+        matKey,
+        pos: new THREE.Vector3(pos.x, 0, pos.z),
+        mesh,
+        cooldown: 0,
+        active: true
+      });
+    }
+
+    function buildExpandedWorld() {
+      // 1. 800x800 基礎大地（原 160x160 放大 5 倍）
+      const grassTex = createProceduralTexture({
+        bg: '#243328',
+        line: 'rgba(16, 24, 18, 0.32)',
+        speckLight: 'rgba(134, 239, 172, 0.05)',
+        speckDark: 'rgba(0, 0, 0, 0.15)',
+        tiles: 24,
+        repeat: 75
+      });
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(800, 800),
+        new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // 2. 中央獵魔村主城石板廣場（半徑 102）
+      const cobbleTex = createProceduralTexture({
+        bg: '#646a75',
+        line: 'rgba(24, 28, 36, 0.65)',
+        speckLight: 'rgba(255, 255, 255, 0.08)',
+        speckDark: 'rgba(0, 0, 0, 0.16)',
+        tiles: 20,
+        repeat: 24
+      });
+      const plaza = new THREE.Mesh(
+        new THREE.CylinderGeometry(102, 106, 1.1, 48),
+        new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.82 })
+      );
+      plaza.position.y = 0.55;
+      plaza.receiveShadow = true;
+      scene.add(plaza);
+
+      // 中央發光噴泉
+      const fountainBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(12.2, 14.0, 3.1, 24),
+        new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.75 })
+      );
+      fountainBase.position.y = 2.0;
+      fountainBase.castShadow = true;
+      scene.add(fountainBase);
+
+      const fountainWater = new THREE.Mesh(
+        new THREE.CylinderGeometry(10.5, 10.5, 3.3, 24),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.55, roughness: 0.15 })
+      );
+      fountainWater.position.y = 2.05;
+      scene.add(fountainWater);
+
+      const fountainSpire = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.8, 3.0, 9.6, 16),
+        new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 })
+      );
+      fountainSpire.position.y = 5.6;
+      scene.add(fountainSpire);
+
+      // 3. 四向木橋與石板大道連接四大 800x800 區域
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.85 });
+      const railMat = new THREE.MeshStandardMaterial({ color: '#3b2314', roughness: 0.9 });
+
+      const roads = [
+        { pos: [0, 0.65, -118],  size: [20, 1.1, 54], rails: [[-9.4, 0, 1.0, 54], [9.4, 0, 1.0, 54]] },
+        { pos: [-118, 0.65, 0],  size: [54, 1.1, 20], rails: [[0, -9.4, 54, 1.0], [0, 9.4, 54, 1.0]] },
+        { pos: [0, 0.65, 118],   size: [20, 1.1, 54], rails: [[-9.4, 0, 1.0, 54], [9.4, 0, 1.0, 54]] },
+        { pos: [128, 0.65, 0],   size: [68, 1.1, 20], rails: [[0, -9.4, 68, 1.0], [0, 9.4, 68, 1.0]] }
+      ];
+      for (const r of roads) {
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(...r.size), woodMat);
+        deck.position.set(...r.pos);
+        deck.receiveShadow = true;
+        scene.add(deck);
+        for (const [ox, oz, rw, rd] of r.rails) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 3.7, rd), railMat);
+          rail.position.set(r.pos[0] + ox, 2.6, r.pos[2] + oz);
+          rail.castShadow = true;
+          scene.add(rail);
+        }
+      }
+
+      // 4. 5 棟特色木樑斜屋頂建築（等比放大至主城尺度）
+      createVillageBuilding({
+        key: 'hall',
+        width: 27,
+        depth: 24.5,
+        wallColor: '#b38b59',
+        roofColor: '#692323',
+        badgeColor: '#facc15',
+        pos: new THREE.Vector3(0, 1.0, -52),
+        rotY: 0
+      });
+
+      createVillageBuilding({
+        key: 'infirmary',
+        width: 22.5,
+        depth: 21,
+        wallColor: '#cbd5e1',
+        roofColor: '#1e40af',
+        badgeColor: '#38bdf8',
+        pos: new THREE.Vector3(-52, 1.0, -28),
+        rotY: Math.PI / 5
+      });
+
+      createVillageBuilding({
+        key: 'tavern',
+        width: 23.5,
+        depth: 21,
+        wallColor: '#9e764d',
+        roofColor: '#2d523c',
+        badgeColor: '#4ade80',
+        pos: new THREE.Vector3(-52, 1.0, 32),
+        rotY: (Math.PI * 4) / 5
+      });
+
+      createVillageBuilding({
+        key: 'smithy',
+        width: 23.5,
+        depth: 21,
+        wallColor: '#786b62',
+        roofColor: '#2c3340',
+        badgeColor: '#fb923c',
+        pos: new THREE.Vector3(52, 1.0, -28),
+        rotY: -Math.PI / 5
+      });
+
+      createVillageBuilding({
+        key: 'market',
+        width: 22.5,
+        depth: 21,
+        wallColor: '#8d7a64',
+        roofColor: '#581c87',
+        badgeColor: '#c084fc',
+        pos: new THREE.Vector3(52, 1.0, 32),
+        rotY: -(Math.PI * 4) / 5
+      });
+
+      // 5. 四大野外生態地貌區域（800x800 等比放大）
+      const forestPatch = new THREE.Mesh(
+        new THREE.CircleGeometry(102, 36),
+        new THREE.MeshStandardMaterial({ color: '#1b3826', roughness: 0.92 })
+      );
+      forestPatch.rotation.x = -Math.PI / 2;
+      forestPatch.position.set(0, 0.2, -215);
+      forestPatch.receiveShadow = true;
+      scene.add(forestPatch);
+
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#422817', roughness: 0.9 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#166534', roughness: 0.8 });
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        const rad = 76 + (i % 3) * 16;
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 11, 8), trunkMat);
+        trunk.position.y = 5.5;
+        trunk.castShadow = true;
+        tree.add(trunk);
+        for (let t = 0; t < 3; t++) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(8.6 - t * 1.8, 9.8, 8), leafMat);
+          cone.position.y = 11.5 + t * 5.4;
+          cone.castShadow = true;
+          tree.add(cone);
+        }
+        tree.position.set(Math.cos(ang) * rad, 0, -215 + Math.sin(ang) * rad);
+        scene.add(tree);
+      }
+
+      const quarryTex = createProceduralTexture({
+        bg: '#3f3f46',
+        line: 'rgba(24,24,27,0.5)',
+        speckLight: 'rgba(56,189,248,0.08)',
+        speckDark: 'rgba(0,0,0,0.2)',
+        tiles: 12,
+        repeat: 12
+      });
+      const quarryPatch = new THREE.Mesh(
+        new THREE.CircleGeometry(102, 36),
+        new THREE.MeshStandardMaterial({ map: quarryTex, roughness: 0.9 })
+      );
+      quarryPatch.rotation.x = -Math.PI / 2;
+      quarryPatch.position.set(-215, 0.25, 0);
+      quarryPatch.receiveShadow = true;
+      scene.add(quarryPatch);
+
+      const rockMat = new THREE.MeshStandardMaterial({ color: '#52525b', roughness: 0.85 });
+      const oreMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.8 });
+      for (let i = 0; i < 20; i++) {
+        const ang = (i / 20) * Math.PI * 2;
+        const rad = 72 + (i % 3) * 15;
+        const rx = -215 + Math.cos(ang) * rad;
+        const rz = Math.sin(ang) * rad;
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(6.2 + (i % 2) * 2.5, 0), rockMat);
+        rock.position.set(rx, 4.0, rz);
+        rock.castShadow = true;
+        scene.add(rock);
+
+        if (i % 2 === 0) {
+          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.8, 0), oreMat);
+          crystal.position.set(rx + 2.8, 5.6, rz + 1.8);
+          scene.add(crystal);
+        }
+      }
+
+      const swampTex = createProceduralTexture({
+        bg: '#1c2b29',
+        line: 'rgba(13,148,136,0.25)',
+        speckLight: 'rgba(163,230,53,0.08)',
+        speckDark: 'rgba(0,0,0,0.25)',
+        tiles: 12,
+        repeat: 12
+      });
+      const swampPatch = new THREE.Mesh(
+        new THREE.CircleGeometry(102, 36),
+        new THREE.MeshStandardMaterial({ map: swampTex, roughness: 0.88 })
+      );
+      swampPatch.rotation.x = -Math.PI / 2;
+      swampPatch.position.set(0, 0.25, 215);
+      swampPatch.receiveShadow = true;
+      scene.add(swampPatch);
+
+      const deadWoodMat = new THREE.MeshStandardMaterial({ color: '#292524', roughness: 0.95 });
+      const glowPoolMat = new THREE.MeshStandardMaterial({ color: '#14b8a6', emissive: '#0d9488', emissiveIntensity: 0.55 });
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2;
+        const rad = 74 + (i % 3) * 14;
+        const sx = Math.cos(ang) * rad;
+        const sz = 215 + Math.sin(ang) * rad;
+        const deadTree = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.0, 16, 6), deadWoodMat);
+        deadTree.position.set(sx, 7.5, sz);
+        deadTree.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.18;
+        deadTree.castShadow = true;
+        scene.add(deadTree);
+
+        if (i % 3 === 0) {
+          const pool = new THREE.Mesh(new THREE.CircleGeometry(9.5, 16), glowPoolMat);
+          pool.rotation.x = -Math.PI / 2;
+          pool.position.set(sx * 0.85, 0.35, 215 + Math.sin(ang) * rad * 0.85);
+          scene.add(pool);
+        }
+      }
+
+      const altarTex = createProceduralTexture({
+        bg: '#231729',
+        line: 'rgba(192, 38, 211, 0.35)',
+        speckLight: 'rgba(244, 114, 182, 0.1)',
+        speckDark: 'rgba(0, 0, 0, 0.3)',
+        tiles: 12,
+        repeat: 12,
+        radialGrad: ['rgba(147, 51, 234, 0.42)', 'rgba(15, 10, 20, 0.88)']
+      });
+      const altar = new THREE.Mesh(
+        new THREE.CylinderGeometry(56, 62, 1.8, 40),
+        new THREE.MeshStandardMaterial({ map: altarTex, roughness: 0.78 })
+      );
+      altar.position.set(225, 0.9, 0);
+      altar.receiveShadow = true;
+      scene.add(altar);
+
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const px = 225 + Math.cos(ang) * 52;
+        const pz = Math.sin(ang) * 52;
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(4.2, 17, 4.2),
+          new THREE.MeshStandardMaterial({ color: '#1e1b2e', roughness: 0.7 })
+        );
+        pillar.position.set(px, 9.0, pz);
+        pillar.castShadow = true;
+        scene.add(pillar);
+
+        const orb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(1.6, 0),
+          new THREE.MeshStandardMaterial({ color: '#e879f9', emissive: '#c026d3', emissiveIntensity: 1.6 })
+        );
+        orb.position.set(px, 18.8, pz);
+        scene.add(orb);
+      }
+
+      // 6. 放置野外可採集素材節點（草藥、銅礦、鐵礦、魔晶石、秘銀）
+      spawnResourceNode('herb',    new THREE.Vector3(-26, 0, -195));
+      spawnResourceNode('herb',    new THREE.Vector3(28, 0, -230));
+      spawnResourceNode('copper',  new THREE.Vector3(22, 0, -192));
+      spawnResourceNode('iron',    new THREE.Vector3(-195, 0, -26));
+      spawnResourceNode('crystal', new THREE.Vector3(-232, 0, 24));
+      spawnResourceNode('mithril', new THREE.Vector3(-24, 0, 228));
+      spawnResourceNode('herb',    new THREE.Vector3(28, 0, 195));
+    }
+
+    // =========================================================================
+    // 6. 獵人、五階武器外觀進化、多關節魔物與巨型深淵魔王建模
+    // =========================================================================
+    function createHunterMesh(hunter) {
+      const cls = CLASSES[hunter.classKey];
+      const tier = EQUIP_TIERS[hunter.equipTier];
+
+      const root = new THREE.Group();
+      const armorMat = new THREE.MeshStandardMaterial({
+        color: cls.color,
+        metalness: 0.35 + hunter.equipTier * 0.14,
+        roughness: 0.34
+      });
+      const skinMat = new THREE.MeshStandardMaterial({ color: '#f3c69f', roughness: 0.65 });
+      const cloakMat = new THREE.MeshStandardMaterial({ color: cls.cloak, roughness: 0.82, side: THREE.DoubleSide });
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: tier.cloakTrim,
+        emissive: tier.emissive,
+        emissiveIntensity: hunter.equipTier >= 2 ? 0.45 : 0,
+        metalness: 0.75,
+        roughness: 0.25
+      });
+      const weaponMat = new THREE.MeshStandardMaterial({
+        color: tier.color,
+        emissive: tier.emissive,
+        emissiveIntensity: hunter.equipTier > 0 ? 0.55 + hunter.equipTier * 0.22 : 0,
+        metalness: 0.85,
+        roughness: 0.18
+      });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.98, 0.5), armorMat);
+      torso.position.y = 1.25;
+      torso.castShadow = true;
+      root.add(torso);
+
+      const cloakW = 0.72 + hunter.equipTier * 0.08;
+      const cloakH = 1.05 + hunter.equipTier * 0.12;
+      const cloak = new THREE.Mesh(new THREE.BoxGeometry(cloakW, cloakH, 0.08), cloakMat);
+      cloak.position.set(0, 1.18, -0.3);
+      cloak.rotation.x = 0.2;
+      root.add(cloak);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 14), skinMat);
+      head.position.y = 2.04;
+      head.castShadow = true;
+      root.add(head);
+
+      const helm = new THREE.Mesh(new THREE.ConeGeometry(0.39, 0.44 + hunter.equipTier * 0.06, 8), trimMat);
+      helm.position.y = 2.34;
+      root.add(helm);
+
+      for (const s of [-1, 1]) {
+        const pauldron = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24 + hunter.equipTier * 0.035, 0), trimMat);
+        pauldron.position.set(s * 0.54, 1.64, 0);
+        pauldron.castShadow = true;
+        root.add(pauldron);
+      }
+
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.54, 1.56, 0);
+      const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 8), skinMat);
+      leftArm.position.y = -0.26;
+      leftArmPivot.add(leftArm);
+      root.add(leftArmPivot);
+
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.54, 1.56, 0);
+      const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 8), skinMat);
+      rightArm.position.y = -0.26;
+      rightArmPivot.add(rightArm);
+
+      const wScale = tier.scale;
+      if (hunter.classKey === 'berserker') {
+        const axe = new THREE.Mesh(new THREE.BoxGeometry(0.13 * wScale, 1.25 * wScale, 0.48 * wScale), weaponMat);
+        axe.position.set(0, -0.5, 0.36);
+        axe.rotation.x = Math.PI / 3;
+        rightArmPivot.add(axe);
+
+        const offAxe = new THREE.Mesh(new THREE.BoxGeometry(0.13 * wScale, 1.15 * wScale, 0.42 * wScale), weaponMat);
+        offAxe.position.set(0, -0.5, 0.34);
+        offAxe.rotation.x = Math.PI / 3;
+        leftArmPivot.add(offAxe);
+      } else if (hunter.classKey === 'paladin') {
+        const sword = new THREE.Mesh(new THREE.BoxGeometry(0.15 * wScale, 1.38 * wScale, 0.26 * wScale), weaponMat);
+        sword.position.set(0, -0.52, 0.42);
+        sword.rotation.x = Math.PI / 3;
+        rightArmPivot.add(sword);
+
+        const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.46 * wScale, 0.36 * wScale, 0.14, 6), weaponMat);
+        shield.rotation.x = Math.PI / 2;
+        shield.position.set(-0.1, -0.35, 0.3);
+        leftArmPivot.add(shield);
+      } else if (hunter.classKey === 'ranger') {
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.56 * wScale, 0.065 * wScale, 6, 14, Math.PI), weaponMat);
+        bow.rotation.y = Math.PI / 2;
+        bow.position.set(0, -0.35, 0.36);
+        leftArmPivot.add(bow);
+      } else {
+        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * wScale, 0.08 * wScale, 1.78 * wScale, 8), weaponMat);
+        staff.position.set(0, -0.35, 0.26);
+        staff.rotation.x = 0.25;
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * wScale, 0), weaponMat);
+        orb.position.set(0, 0.6 * wScale, 0.48);
+        rightArmPivot.add(staff, orb);
+      }
+      root.add(rightArmPivot);
+
+      let legendRing = null;
+      if (hunter.equipTier >= 3 || hunter.enhanceLv >= 5) {
+        legendRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.62, 0.82, 24),
+          new THREE.MeshBasicMaterial({
+            color: hunter.equipTier === 4 ? '#f43f5e' : '#fbbf24',
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.72
+          })
+        );
+        legendRing.rotation.x = -Math.PI / 2;
+        legendRing.position.y = 0.05;
+        root.add(legendRing);
+      }
+
+      const leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.48, 4, 8), armorMat);
+      leftLeg.position.set(-0.22, 0.42, 0);
+      leftLeg.castShadow = true;
+      root.add(leftLeg);
+
+      const rightLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.48, 4, 8), armorMat);
+      rightLeg.position.set(0.22, 0.42, 0);
+      rightLeg.castShadow = true;
+      root.add(rightLeg);
+
+      // 伴隨靈寵（隨獵人裝備/等級進化的浮動守護靈）
+      const petGroup = new THREE.Group();
+      petGroup.position.set(-1.35, 1.1, -0.8);
+      const petColor = hunter.equipTier >= 3 ? '#fbbf24' : hunter.equipTier >= 1 ? '#38bdf8' : '#a78bfa';
+      const petBody = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32 + hunter.equipTier * 0.05, 0),
+        new THREE.MeshStandardMaterial({ color: petColor, emissive: petColor, emissiveIntensity: 0.9, roughness: 0.25 })
+      );
+      petGroup.add(petBody);
+      root.add(petGroup);
+
+      // 800x800 尺度下放大獵人模型，確保在遠景與中景都有清晰輪廓
+      root.scale.setScalar(4.2);
+      root.userData = { leftArmPivot, rightArmPivot, leftLeg, rightLeg, legendRing, petGroup };
+      scene.add(root);
+      return root;
+    }
+
+    function createMobMesh(template) {
+      const root = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: template.color, roughness: 0.56, metalness: 0.16 });
+      const hornMat = new THREE.MeshStandardMaterial({ color: template.horn, roughness: 0.35, metalness: 0.45 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff1e1e', emissiveIntensity: 1.8 });
+
+      const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.84, 1), bodyMat);
+      torso.position.y = 1.12;
+      torso.scale.set(1.06, 1.15, 0.9);
+      torso.castShadow = true;
+      root.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 14), bodyMat);
+      head.position.set(0, 2.18, 0.15);
+      head.castShadow = true;
+      root.add(head);
+
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+        eye.position.set(s * 0.19, 2.24, 0.63);
+        root.add(eye);
+
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.72, 7), hornMat);
+        horn.position.set(s * 0.36, 2.68, 0.05);
+        horn.rotation.z = -s * 0.35;
+        root.add(horn);
+      }
+
+      const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.65, 4, 8), bodyMat);
+      leftArm.position.set(-1.02, 1.25, 0);
+      leftArm.rotation.z = 0.32;
+      root.add(leftArm);
+
+      const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.65, 4, 8), bodyMat);
+      rightArm.position.set(1.02, 1.25, 0);
+      rightArm.rotation.z = -0.32;
+      root.add(rightArm);
+
+      // template.scale 已對應 800x800 尺度
+      root.scale.setScalar(template.scale);
+      root.userData = { leftArm, rightArm, bodyMat, origColor: new THREE.Color(template.color), flashTimer: 0 };
+      scene.add(root);
+      return root;
+    }
+
+    function createBossMesh() {
+      const boss = new THREE.Group();
+      const armorMat = new THREE.MeshStandardMaterial({ color: '#1b1326', metalness: 0.78, roughness: 0.25 });
+      const coreMat = new THREE.MeshStandardMaterial({ color: '#e879f9', emissive: '#c026d3', emissiveIntensity: 1.7, roughness: 0.2 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.85, roughness: 0.2 });
+
+      const auraRing = new THREE.Mesh(
+        new THREE.RingGeometry(3.8, 4.9, 36),
+        new THREE.MeshBasicMaterial({ color: '#d946ef', side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      auraRing.rotation.x = -Math.PI / 2;
+      auraRing.position.y = 0.05;
+      boss.add(auraRing);
+
+      const chest = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.45, 3.5, 8), armorMat);
+      chest.position.y = 2.7;
+      chest.castShadow = true;
+      boss.add(chest);
+
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 1), coreMat);
+      core.position.set(0, 2.85, 1.5);
+      boss.add(core);
+
+      for (const s of [-1, 1]) {
+        const shoulder = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.4, 1.75), armorMat);
+        shoulder.position.set(s * 2.55, 4.0, 0);
+        shoulder.rotation.z = -s * 0.24;
+        shoulder.castShadow = true;
+        boss.add(shoulder);
+
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.95, 6), goldMat);
+        spike.position.set(s * 2.95, 5.2, 0);
+        spike.rotation.z = -s * 0.35;
+        boss.add(spike);
+      }
+
+      const helm = new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.95, 6), armorMat);
+      helm.position.set(0, 5.35, 0.1);
+      helm.castShadow = true;
+      boss.add(helm);
+
+      const backBlades = new THREE.Group();
+      backBlades.position.set(0, 3.6, -1.35);
+      for (let i = 0; i < 7; i++) {
+        const ang = ((i - 3) / 3) * (Math.PI * 0.44);
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.26, 2.4, 5), goldMat);
+        blade.position.set(Math.sin(ang) * 2.9, Math.cos(ang) * 2.6, 0);
+        blade.rotation.z = -ang;
+        backBlades.add(blade);
+      }
+      boss.add(backBlades);
+
+      boss.scale.setScalar(4.4);
+      boss.position.copy(state.boss.pos);
+      boss.userData = { auraRing, core, backBlades, armorMat, flashTimer: 0 };
+      scene.add(boss);
+      state.boss.mesh = boss;
+    }
+
+    // =========================================================================
+    // 7. 3D 浮動血條、需求氣泡與飄字特效
+    // =========================================================================
+    function createUnitHud(label, typeClass, withBubble = false) {
+      const wrap = document.createElement('div');
+      wrap.className = 'unit-hud';
+      wrap.innerHTML = `
+        ${withBubble ? `<div class="unit-bubble" style="display:none;"></div>` : ''}
+        <div class="unit-tag ${typeClass}">${label}</div>
+        <div class="hp-bar-wrap ${typeClass === 'boss' ? 'boss' : ''}">
+          <div class="hp-bar-fill ${typeClass}" style="width:100%"></div>
+        </div>
+      `;
+      overlayLayer.appendChild(wrap);
+      return {
+        el: wrap,
+        bubbleEl: wrap.querySelector('.unit-bubble'),
+        tagEl: wrap.querySelector('.unit-tag'),
+        fillEl: wrap.querySelector('.hp-bar-fill')
+      };
+    }
+
+    function spawnFloatingText(worldPos, text, color = '#ffffff', isCrit = false) {
+      const projected = worldPos.clone().project(camera);
+      if (projected.z > 1) return;
+      const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+      const el = document.createElement('div');
+      el.className = 'float-text';
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = color;
+      el.style.fontSize = isCrit ? '20px' : '14px';
+      overlayLayer.appendChild(el);
+      setTimeout(() => el.remove(), 1000);
+    }
+
+    function updateUnitHudPosition(hud, worldPos, yOffset, hp, maxHp, visible = true, bubbleText = '') {
+      if (!hud) return;
+      if (!visible) {
+        hud.el.style.display = 'none';
+        return;
+      }
+      const pos = worldPos.clone();
+      pos.y += yOffset;
+      pos.project(camera);
+      if (pos.z > 1) {
+        hud.el.style.display = 'none';
+        return;
+      }
+      hud.el.style.display = 'flex';
+      hud.el.style.left = `${(pos.x * 0.5 + 0.5) * window.innerWidth}px`;
+      hud.el.style.top = `${(-pos.y * 0.5 + 0.5) * window.innerHeight}px`;
+      const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
+      hud.fillEl.style.width = `${pct}%`;
+
+      if (hud.bubbleEl) {
+        if (bubbleText) {
+          hud.bubbleEl.style.display = 'block';
+          hud.bubbleEl.textContent = bubbleText;
+        } else {
+          hud.bubbleEl.style.display = 'none';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. 打擊特效與掉落光球
+    // =========================================================================
+    function spawnSlashEffect(pos, color = '#fde047') {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(3.0, 6.4, 18, 1, 0, Math.PI * 1.15),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      ring.position.copy(pos);
+      ring.position.y += 5.5;
+      ring.rotation.x = -Math.PI / 2;
+      ring.rotation.z = Math.random() * Math.PI * 2;
+      scene.add(ring);
+      state.slashEffects.push({ mesh: ring, life: 0.25 });
+    }
+
+    function spawnProjectile(startPos, targetEntity, damage, isCrit, color = '#38bdf8') {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.1, 8, 8),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      mesh.position.copy(startPos);
+      mesh.position.y += 6.2;
+      scene.add(mesh);
+      state.projectiles.push({ mesh, target: targetEntity, damage, isCrit, speed: 115 });
+    }
+
+    function spawnShockwave(pos, maxRadius = 48, color = '#d946ef') {
+      const wave = new THREE.Mesh(
+        new THREE.RingGeometry(2.5, 5.8, 32),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      wave.position.copy(pos);
+      wave.position.y = 1.2;
+      wave.rotation.x = -Math.PI / 2;
+      scene.add(wave);
+      state.shockwaves.push({ mesh: wave, life: 0.55, maxLife: 0.55, maxRadius });
+    }
+
+    function spawnLootOrb(pos, goldVal, matKey, matQty) {
+      const orbColor = matKey === 'scale' || matKey === 'mithril' ? '#c084fc' : matKey === 'iron' || matKey === 'copper' ? '#38bdf8' : '#4ade80';
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.45, 0),
+        new THREE.MeshStandardMaterial({ color: orbColor, emissive: orbColor, emissiveIntensity: 0.85 })
+      );
+      orb.position.copy(pos);
+      orb.position.x += (Math.random() - 0.5) * 8.0;
+      orb.position.z += (Math.random() - 0.5) * 8.0;
+      orb.position.y = 2.1;
+      scene.add(orb);
+      state.lootOrbs.push({ mesh: orb, gold: goldVal, matKey, matQty, life: 36 });
+    }
+
+    // =========================================================================
+    // 9. 獵人屬性、裝備鍛造、强化與供需消費邏輯
+    // =========================================================================
+    let nextHunterId = 1;
+
+    function calcHunterStats(h) {
+      const cls = CLASSES[h.classKey];
+      const pers = PERSONALITIES[h.personalityIdx];
+      const tier = EQUIP_TIERS[h.equipTier];
+      const enhanceMult = 1 + h.enhanceLv * 0.14;
+      const levelMult = 1 + (h.level - 1) * 0.14;
+
+      h.maxHp = Math.round(cls.baseHp * levelMult * (0.88 + tier.mult * 0.25) * (1 + h.enhanceLv * 0.08));
+      h.atk = Math.round(cls.baseAtk * levelMult * tier.mult * enhanceMult * pers.atkMult);
+      h.def = Math.round(cls.baseDef * levelMult * (0.85 + tier.mult * 0.3) * (1 + h.enhanceLv * 0.08) * pers.defMult);
+      h.critRate = Math.min(0.65, 0.14 + h.equipTier * 0.05 + h.enhanceLv * 0.015);
+      h.speed = cls.speed * pers.spdMult;
+      h.atkCd = cls.atkCd / (pers.spdMult > 1 ? 1.12 : 1.0);
+    }
+
+    function recruitHunter(customClassKey = null, targetZoneKey = null) {
+      if (state.hunters.length >= state.maxHunters) {
+        showToast('獵人名額已滿，請先升級「領主大廳」！');
+        return false;
+      }
+      const classKeys = Object.keys(CLASSES);
+      const classKey = customClassKey || classKeys[Math.floor(Math.random() * classKeys.length)];
+      const usedNames = new Set(state.hunters.map((h) => h.name));
+      const avail = HUNTER_NAMES.filter((n) => !usedNames.has(n));
+      const name = avail.length ? avail[Math.floor(Math.random() * avail.length)] : `獵人#${nextHunterId}`;
+
+      const zones = ['forest', 'quarry', 'swamp'];
+      const preferredZone = targetZoneKey || zones[state.hunters.length % zones.length];
+
+      const hunter = {
+        id: nextHunterId++,
+        name,
+        classKey,
+        personalityIdx: Math.floor(Math.random() * PERSONALITIES.length),
+        preferredZone,
+        level: 1,
+        exp: 0,
+        nextExp: 100,
+        equipTier: 0,
+        enhanceLv: 0,
+        hp: 260,
+        maxHp: 260,
+        stamina: 100,
+        bagGold: 0,
+        bagMats: {},
+        atk: 32,
+        def: 10,
+        critRate: 0.15,
+        speed: 6.5,
+        atkCd: 1.0,
+        atkTimer: 0,
+        swingTimer: 0,
+        aiState: 'HUNT',
+        aiLabel: '前往林地狩獵',
+        bubbleText: '',
+        pos: new THREE.Vector3((Math.random() - 0.5) * 8, 0.25, (Math.random() - 0.5) * 8),
+        mesh: null,
+        hud: null
+      };
+
+      calcHunterStats(hunter);
+      hunter.hp = hunter.maxHp;
+      hunter.mesh = createHunterMesh(hunter);
+      hunter.mesh.position.copy(hunter.pos);
+      hunter.hud = createUnitHud(`${hunter.name} Lv.${hunter.level}`, 'hunter', true);
+
+      state.hunters.push(hunter);
+      addLog(`🛡️ 新獵人【${hunter.name}（${CLASSES[classKey].name}・${PERSONALITIES[hunter.personalityIdx].name}）】加入獵魔村！`, 'system');
+      return true;
+    }
+
+    // 解僱獵人並回收部分育成金幣，騰出村莊名額
+    function dismissHunter(hunterId) {
+      if (state.hunters.length <= 1) {
+        showToast('至少需要保留 1 名駐守獵人！');
+        return false;
+      }
+      const idx = state.hunters.findIndex((h) => h.id === hunterId);
+      if (idx === -1) return false;
+      const [removed] = state.hunters.splice(idx, 1);
+      const refund = 90 + removed.level * 35 + removed.equipTier * 110;
+      state.gold += refund;
+      removed.hud?.el.remove();
+      if (removed.mesh) scene.remove(removed.mesh);
+      addLog(`👋 解僱獵人【${removed.name}】，回收安家金幣 💰${refund}。`, 'system');
+      showToast(`已解僱 ${removed.name}（回收 💰${refund}）`);
+      return true;
+    }
+
+    function rebuildHunterVisual(h) {
+      if (h.mesh) scene.remove(h.mesh);
+      h.mesh = createHunterMesh(h);
+      h.mesh.position.copy(h.pos);
+      if (h.hud) {
+        const enh = h.enhanceLv > 0 ? ` +${h.enhanceLv}` : '';
+        h.hud.tagEl.textContent = `${h.name} Lv.${h.level}${enh}`;
+      }
+    }
+
+    function canCraftEquipTier(nextTierIdx) {
+      if (nextTierIdx >= EQUIP_TIERS.length) return false;
+      const spec = EQUIP_TIERS[nextTierIdx];
+      if (state.gold < spec.costGold) return false;
+      for (const [mKey, reqQty] of Object.entries(spec.mats)) {
+        if ((state.materials[mKey] || 0) < reqQty) return false;
+      }
+      return true;
+    }
+
+    function upgradeHunterEquipTier(h) {
+      const nextTierIdx = h.equipTier + 1;
+      if (!canCraftEquipTier(nextTierIdx)) {
+        showToast('金幣或鍛造素材不足！');
+        return false;
+      }
+      const spec = EQUIP_TIERS[nextTierIdx];
+      state.gold -= spec.costGold;
+      for (const [mKey, reqQty] of Object.entries(spec.mats)) {
+        state.materials[mKey] -= reqQty;
+      }
+      h.equipTier = nextTierIdx;
+      calcHunterStats(h);
+      rebuildHunterVisual(h);
+      spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), `鍛造：${spec.name}`, '#38bdf8', true);
+      addLog(`🔨 鍛造屋為【${h.name}】打造了【${spec.name}】，外觀與戰力大幅進化！`, 'craft');
+      return true;
+    }
+
+    function enhanceHunterWeapon(h) {
+      if (h.enhanceLv >= 10) {
+        showToast('已達最高強化等級 +10！');
+        return false;
+      }
+      const goldCost = 140 + h.enhanceLv * 95;
+      const oreKey = h.enhanceLv < 4 ? 'copper' : h.enhanceLv < 7 ? 'iron' : 'mithril';
+      const oreCost = 2 + Math.floor(h.enhanceLv / 3);
+
+      if (state.gold < goldCost || (state.materials[oreKey] || 0) < oreCost) {
+        showToast(`需要 💰${goldCost} 與 ${MATERIALS_INFO[oreKey].name}x${oreCost}！`);
+        return false;
+      }
+
+      state.gold -= goldCost;
+      state.materials[oreKey] -= oreCost;
+
+      const smithyBonus = (state.buildings.smithy.level - 1) * 0.04;
+      const successRate = Math.min(0.98, Math.max(0.35, 0.92 - h.enhanceLv * 0.06 + smithyBonus));
+
+      if (Math.random() <= successRate) {
+        h.enhanceLv += 1;
+        calcHunterStats(h);
+        rebuildHunterVisual(h);
+        spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), `強化成功 +${h.enhanceLv}!`, '#facc15', true);
+        addLog(`✨ 【${h.name}】的武器成功強化至 +${h.enhanceLv}！`, 'craft');
+      } else {
+        spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), '強化失敗（等級保留）', '#94a3b8');
+        addLog(`💨 【${h.name}】武器強化失敗，鍛造師保住了原有等級。`, 'craft');
+      }
+      return true;
+    }
+
+    // =========================================================================
+    // 10. 建築物自動/手動生產系統（繃帶、藥水、酒水、烤肉）
+    // =========================================================================
+    function canCraftRecipe(recipe) {
+      for (const [mKey, qty] of Object.entries(recipe.costMats)) {
+        if ((state.materials[mKey] || 0) < qty) return false;
+      }
+      return true;
+    }
+
+    function executeCraftRecipe(recipe, isAuto = false) {
+      if (!canCraftRecipe(recipe)) {
+        if (!isAuto) showToast('倉庫製作素材不足！');
+        return false;
+      }
+      for (const [mKey, qty] of Object.entries(recipe.costMats)) {
+        state.materials[mKey] -= qty;
+      }
+      state.consumables[recipe.id] = (state.consumables[recipe.id] || 0) + recipe.outQty;
+      if (!isAuto) {
+        showToast(`製作完成：${recipe.name} x${recipe.outQty}`);
+        addLog(`⚗️ 村莊製作了【${recipe.name} x${recipe.outQty}】入庫。`, 'craft');
+      }
+      return true;
+    }
+
+    function updateBuildingProduction(dt) {
+      for (const recipe of RECIPES) {
+        const autoCfg = state.autoCraft[recipe.id];
+        if (!autoCfg || !autoCfg.enabled) continue;
+        if ((state.consumables[recipe.id] || 0) >= autoCfg.target) {
+          autoCfg.progress = 0;
+          continue;
+        }
+        if (!canCraftRecipe(recipe)) continue;
+
+        const bLevel = state.buildings[recipe.building].level;
+        const speedMult = 1 + (bLevel - 1) * 0.28;
+        autoCfg.progress += dt * speedMult;
+
+        if (autoCfg.progress >= recipe.craftSec) {
+          autoCfg.progress = 0;
+          executeCraftRecipe(recipe, true);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 11. 怪物生成、戰鬥與獵人真實供需 AI 狀態機
+    // =========================================================================
+    function spawnMonsterInZone(zoneKey) {
+      const zone = HUNT_ZONES[zoneKey];
+      const diff = DIFFICULTIES[state.difficulty];
+      const tpl = zone.mobs[Math.floor(Math.random() * zone.mobs.length)];
+
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 14 + Math.random() * (zone.radius - 18);
+      const sx = zone.center.x + Math.cos(ang) * dist;
+      const sz = zone.center.z + Math.sin(ang) * dist;
+
+      const maxHp = Math.round(tpl.hp * diff.hpMult);
+      const mob = {
+        id: Math.random(),
+        zoneKey,
+        name: tpl.name,
+        hp: maxHp,
+        maxHp,
+        atk: Math.round(tpl.atk * diff.atkMult),
+        speed: 17.5 * diff.spdMult,
+        def: Math.round(tpl.def * diff.hpMult * 0.55),
+        gold: Math.round(tpl.gold * diff.rewardMult),
+        exp: Math.round(tpl.exp * diff.rewardMult),
+        drops: tpl.drops,
+        atkTimer: Math.random() * 1.2,
+        pos: new THREE.Vector3(sx, 0, sz),
+        homePos: new THREE.Vector3(sx, 0, sz),
+        mesh: createMobMesh(tpl),
+        hud: createUnitHud(tpl.name, 'mob', false)
+      };
+      mob.mesh.position.copy(mob.pos);
+      state.monsters.push(mob);
+    }
+
+    function resetBossForDifficulty() {
+      const diff = DIFFICULTIES[state.difficulty];
+      state.boss.maxHp = diff.bossHp;
+      state.boss.hp = diff.bossHp;
+      state.boss.atk = diff.bossAtk;
+      state.boss.alive = true;
+      state.boss.respawnTimer = 0;
+      if (state.boss.mesh) state.boss.mesh.visible = true;
+    }
+
+    function summonBossNow() {
+      if (state.boss.alive) {
+        setCameraPreset('5');
+        showToast('深淵魔王已在東方深淵祭壇坐鎮！');
+        return;
+      }
+      const summonGold = 250;
+      if (state.gold < summonGold) {
+        showToast(`召喚魔王需要 💰${summonGold}`);
+        return;
+      }
+      state.gold -= summonGold;
+      resetBossForDifficulty();
+      state.rallyBoss = true;
+      setCameraPreset('5');
+      spawnShockwave(state.boss.pos, 42, '#c026d3');
+      addLog(`🌑 村長消耗 💰${summonGold} 舉行祭祀，【${state.boss.name}】提前降臨深淵祭壇！`, 'boss');
+      showToast('深淵魔王已降臨！全體獵人集結討伐！');
+      updateTopBar();
+    }
+
+    function damageMob(mob, rawDamage, isCrit, attacker) {
+      const actual = Math.max(1, Math.round(rawDamage - mob.def * 0.38));
+      mob.hp -= actual;
+      mob.mesh.userData.flashTimer = 0.12;
+      spawnFloatingText(mob.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), isCrit ? `💥${actual}` : `${actual}`, isCrit ? '#fbbf24' : '#ffffff', isCrit);
+
+      if (mob.hp <= 0) {
+        const pers = PERSONALITIES[attacker.personalityIdx];
+        const goldGain = Math.round(mob.gold * pers.lootMult);
+        const dropKey = mob.drops[Math.floor(Math.random() * mob.drops.length)];
+        const diffBonus = DIFF_ORDER.indexOf(state.difficulty) >= 2 ? 2 : 1;
+        const dropQty = Math.max(1, Math.round(diffBonus * (Math.random() < 0.35 ? 2 : 1)));
+
+        spawnLootOrb(mob.pos, goldGain, dropKey, dropQty);
+
+        const expMult = attacker.personalityIdx === 3 ? 1.25 : 1.0;
+        attacker.exp += Math.round(mob.exp * expMult);
+        if (attacker.exp >= attacker.nextExp) {
+          attacker.exp -= attacker.nextExp;
+          attacker.level += 1;
+          attacker.nextExp = Math.round(attacker.nextExp * 1.26);
+          calcHunterStats(attacker);
+          attacker.hp = attacker.maxHp;
+          rebuildHunterVisual(attacker);
+          spawnFloatingText(attacker.pos.clone().add(new THREE.Vector3(0, 2.9, 0)), 'LEVEL UP!', '#4ade80', true);
+        }
+
+        mob.hud?.el.remove();
+        scene.remove(mob.mesh);
+        state.monsters = state.monsters.filter((m) => m !== mob);
+      }
+    }
+
+    function damageBoss(rawDamage, isCrit) {
+      if (!state.boss.alive) return;
+      const actual = Math.max(1, Math.round(rawDamage * 0.85));
+      state.boss.hp -= actual;
+      state.boss.mesh.userData.flashTimer = 0.12;
+      spawnFloatingText(state.boss.pos.clone().add(new THREE.Vector3(0, 5.2, 0)), isCrit ? `💥${actual}` : `${actual}`, isCrit ? '#f472b6' : '#e9d5ff', isCrit);
+
+      if (state.boss.hp <= 0) {
+        state.boss.hp = 0;
+        state.boss.alive = false;
+        state.boss.respawnTimer = 20;
+        state.boss.mesh.visible = false;
+        state.rallyBoss = false;
+
+        const diff = DIFFICULTIES[state.difficulty];
+        const rewardGold = Math.round(900 * diff.rewardMult);
+        state.gold += rewardGold;
+        state.materials.scale += 4;
+        state.materials.mithril += 4;
+        state.materials.crystal += 4;
+
+        spawnShockwave(state.boss.pos, 14, '#facc15');
+        addLog(`🏆 擊敗【${state.boss.name}（${diff.name}）】！獲得 💰${rewardGold} 與大量龍鱗／秘銀！`, 'boss');
+        showToast(`魔王討伐成功！獲得 💰${rewardGold} 與稀有鍛造素材`);
+      }
+    }
+
+    function moveTowards(pos, target, speed, dt, mesh = null) {
+      const dx = target.x - pos.x;
+      const dz = target.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.08) return 0;
+      const step = Math.min(dist, speed * dt);
+      pos.x += (dx / dist) * step;
+      pos.z += (dz / dist) * step;
+      if (mesh) mesh.rotation.y = Math.atan2(dx, dz);
+      return dist;
+    }
+
+    // 選擇獵人最適合的獵場（依等級自動往更高階獵場推進）
+    function getTargetHuntZone(h) {
+      if (h.level >= 5 || h.equipTier >= 2) return HUNT_ZONES.swamp;
+      if (h.level >= 3 || h.equipTier >= 1) return HUNT_ZONES.quarry;
+      return HUNT_ZONES[h.preferredZone] || HUNT_ZONES.forest;
+    }
+
+    function updateHunterAI(h, dt, elapsed) {
+      const cls = CLASSES[h.classKey];
+      const pers = PERSONALITIES[h.personalityIdx];
+      const infirmaryDoor = new THREE.Vector3(-38, 1.0, -18);
+      const tavernDoor = new THREE.Vector3(-38, 1.0, 22);
+      const marketDoor = new THREE.Vector3(38, 1.0, 22);
+
+      h.stamina = Math.max(0, h.stamina - dt * 1.15);
+      h.atkTimer = Math.max(0, h.atkTimer - dt);
+      h.swingTimer = Math.max(0, h.swingTimer - dt);
+
+      const bagMatTotal = Object.values(h.bagMats).reduce((a, b) => a + b, 0);
+
+      // 性格決定撤退血線（勇猛 22% vs 謹慎 45%）
+      if (h.hp < h.maxHp * pers.retHp) {
+        h.aiState = 'HEAL';
+        h.aiLabel = `回治療所(${pers.name}撤退)`;
+        h.bubbleText = '🩹 受傷需治療';
+      } else if (h.stamina < 24) {
+        h.aiState = 'EAT';
+        h.aiLabel = '回酒館喝麥芽酒/烤肉';
+        h.bubbleText = '🍺 飢餓需補給';
+      } else if (h.bagGold >= 150 || bagMatTotal >= 4) {
+        h.aiState = 'SELL';
+        h.aiLabel = '回交易所上繳素材';
+        h.bubbleText = '📦 滿載返航';
+      } else if (state.rallyBoss && state.boss.alive) {
+        h.aiState = 'BOSS';
+        h.aiLabel = '討伐深淵魔王中';
+        h.bubbleText = '🔥 討伐魔王';
+      } else {
+        const z = getTargetHuntZone(h);
+        h.aiState = 'HUNT';
+        h.aiLabel = `前往${z.name.slice(2)}狩獵`;
+        h.bubbleText = '';
+      }
+
+      let isMoving = false;
+
+      if (h.aiState === 'HEAL') {
+        const dist = moveTowards(h.pos, infirmaryDoor, h.speed * 1.15, dt, h.mesh);
+        isMoving = dist > 2.5;
+        if (dist <= 6.0) {
+          const medPriority = ['holyWater', 'potion', 'bandage'];
+          let usedItem = null;
+          for (const key of medPriority) {
+            if ((state.consumables[key] || 0) > 0) {
+              usedItem = CONSUMABLES_INFO[key];
+              state.consumables[key] -= 1;
+              state.gold += usedItem.buyPrice;
+              break;
+            }
+          }
+
+          if (usedItem) {
+            const infBonus = 1 + (state.buildings.infirmary.level - 1) * 0.15;
+            const healAmt = Math.round(h.maxHp * usedItem.healPct * infBonus);
+            h.hp = Math.min(h.maxHp, h.hp + healAmt);
+            h.stamina = Math.min(100, h.stamina + usedItem.stamina);
+            spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 11, 0)), `${usedItem.icon}+${healAmt}HP`, '#38bdf8');
+            addLog(`🩹 【${h.name}】在治療所購買並使用了【${usedItem.name}】，村莊收入 💰${usedItem.buyPrice}。`, 'economy');
+          } else {
+            h.bubbleText = '⚠️ 治療所缺貨中';
+            h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.12 * dt);
+          }
+        }
+      } else if (h.aiState === 'EAT') {
+        const dist = moveTowards(h.pos, tavernDoor, h.speed * 1.15, dt, h.mesh);
+        isMoving = dist > 2.5;
+        if (dist <= 6.0) {
+          const foodPriority = ['heroFeast', 'roast', 'ale'];
+          let usedFood = null;
+          for (const key of foodPriority) {
+            if ((state.consumables[key] || 0) > 0) {
+              usedFood = CONSUMABLES_INFO[key];
+              state.consumables[key] -= 1;
+              state.gold += usedFood.buyPrice;
+              break;
+            }
+          }
+
+          if (usedFood) {
+            const tavBonus = 1 + (state.buildings.tavern.level - 1) * 0.15;
+            h.stamina = Math.min(100, h.stamina + usedFood.stamina * tavBonus);
+            h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * usedFood.healPct));
+            spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 11, 0)), `${usedFood.icon}飽食恢復`, '#4ade80');
+            addLog(`🍺 【${h.name}】在酒館餐廳享用了【${usedFood.name}】，村莊收入 💰${usedFood.buyPrice}。`, 'economy');
+          } else {
+            h.bubbleText = '⚠️ 酒館缺糧缺酒';
+            h.stamina = Math.min(100, h.stamina + 14 * dt);
+          }
+        }
+      } else if (h.aiState === 'SELL') {
+        const dist = moveTowards(h.pos, marketDoor, h.speed * 1.12, dt, h.mesh);
+        isMoving = dist > 2.5;
+        if (dist <= 6.0) {
+          const marketMult = 1 + (state.buildings.market.level - 1) * 0.22;
+          const earnedGold = Math.round(h.bagGold * marketMult);
+          state.gold += earnedGold;
+
+          const matSummary = [];
+          for (const [mKey, qty] of Object.entries(h.bagMats)) {
+            if (qty > 0) {
+              state.materials[mKey] = (state.materials[mKey] || 0) + qty;
+              matSummary.push(`${MATERIALS_INFO[mKey].name}x${qty}`);
+            }
+          }
+          if (earnedGold > 0 || matSummary.length > 0) {
+            spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 11, 0)), `+💰${earnedGold} 入庫`, '#fbbf24');
+            addLog(`📦 【${h.name}】在交易所上繳戰利品（${matSummary.join('、') || '戰利金幣'}），進帳 💰${earnedGold}。`, 'economy');
+          }
+          h.bagGold = 0;
+          h.bagMats = {};
+        }
+      } else if (h.aiState === 'BOSS' && state.boss.alive) {
+        const dist = moveTowards(h.pos, state.boss.pos, h.speed, dt, h.mesh);
+        if (dist > cls.range + 11.0) {
+          isMoving = true;
+        } else {
+          h.mesh.rotation.y = Math.atan2(state.boss.pos.x - h.pos.x, state.boss.pos.z - h.pos.z);
+          if (h.atkTimer <= 0) {
+            h.atkTimer = h.atkCd;
+            h.swingTimer = 0.25;
+            const isCrit = Math.random() < h.critRate;
+            const dmg = isCrit ? Math.round(h.atk * 1.8) : h.atk;
+            if (cls.range > 20) {
+              spawnProjectile(h.pos, 'BOSS', dmg, isCrit, h.classKey === 'archmage' ? '#c084fc' : '#4ade80');
+            } else {
+              spawnSlashEffect(state.boss.pos, '#f472b6');
+              damageBoss(dmg, isCrit);
+            }
+          }
+        }
+      } else {
+        // 貪婪性格擁有更遠的戰利品拾取半徑
+        let nearestOrb = null;
+        let minOrbDist = h.personalityIdx === 2 ? 75 : 48;
+        for (const orb of state.lootOrbs) {
+          const d = h.pos.distanceTo(orb.mesh.position);
+          if (d < minOrbDist) {
+            minOrbDist = d;
+            nearestOrb = orb;
+          }
+        }
+
+        // 檢查附近可採集資源節點
+        let nearestNode = null;
+        let minNodeDist = 42;
+        for (const node of state.resourceNodes) {
+          if (!node.active) continue;
+          const d = h.pos.distanceTo(node.pos);
+          if (d < minNodeDist) {
+            minNodeDist = d;
+            nearestNode = node;
+          }
+        }
+
+        if (nearestOrb) {
+          const d = moveTowards(h.pos, nearestOrb.mesh.position, h.speed * 1.15, dt, h.mesh);
+          isMoving = d > 2.2;
+          if (d <= 4.5) {
+            h.bagGold += nearestOrb.gold;
+            if (nearestOrb.matKey) {
+              h.bagMats[nearestOrb.matKey] = (h.bagMats[nearestOrb.matKey] || 0) + nearestOrb.matQty;
+            }
+            scene.remove(nearestOrb.mesh);
+            state.lootOrbs = state.lootOrbs.filter((o) => o !== nearestOrb);
+          }
+        } else {
+          const targetZone = getTargetHuntZone(h);
+          let nearestMob = null;
+          let minMobDist = Infinity;
+
+          for (const mob of state.monsters) {
+            if (mob.zoneKey !== targetZone.key) continue;
+            const d = h.pos.distanceTo(mob.pos);
+            if (d < minMobDist) {
+              minMobDist = d;
+              nearestMob = mob;
+            }
+          }
+
+          if (nearestMob) {
+            if (minMobDist > cls.range) {
+              moveTowards(h.pos, nearestMob.pos, h.speed, dt, h.mesh);
+              isMoving = true;
+            } else {
+              h.mesh.rotation.y = Math.atan2(nearestMob.pos.x - h.pos.x, nearestMob.pos.z - h.pos.z);
+              if (h.atkTimer <= 0) {
+                h.atkTimer = h.atkCd;
+                h.swingTimer = 0.25;
+                const isCrit = Math.random() < h.critRate;
+                const dmg = isCrit ? Math.round(h.atk * 1.75) : h.atk;
+                if (cls.range > 20) {
+                  spawnProjectile(h.pos, nearestMob, dmg, isCrit, h.classKey === 'archmage' ? '#a855f7' : '#86efac');
+                } else {
+                  spawnSlashEffect(nearestMob.pos, '#fde047');
+                  damageMob(nearestMob, dmg, isCrit, h);
+                }
+              }
+            }
+          } else if (nearestNode) {
+            const d = moveTowards(h.pos, nearestNode.pos, h.speed, dt, h.mesh);
+            isMoving = d > 3.0;
+            if (d <= 5.5) {
+              nearestNode.active = false;
+              nearestNode.cooldown = 18;
+              nearestNode.mesh.visible = false;
+              h.bagMats[nearestNode.matKey] = (h.bagMats[nearestNode.matKey] || 0) + 2;
+              spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 11, 0)), `採集 ${MATERIALS_INFO[nearestNode.matKey].name}x2`, '#4ade80');
+            }
+          } else {
+            const d = moveTowards(h.pos, targetZone.center, h.speed, dt, h.mesh);
+            isMoving = d > 6.0;
+          }
+        }
+      }
+
+      // 獵人動作與伴隨靈寵浮動動畫
+      h.mesh.position.copy(h.pos);
+      const { leftArmPivot, rightArmPivot, leftLeg, rightLeg, legendRing, petGroup } = h.mesh.userData;
+      if (h.swingTimer > 0) {
+        rightArmPivot.rotation.x = -1.6 + Math.sin(h.swingTimer * 24) * 1.2;
+      } else if (isMoving) {
+        const stride = Math.sin(elapsed * 11 + h.id) * 0.55;
+        leftLeg.rotation.x = stride;
+        rightLeg.rotation.x = -stride;
+        leftArmPivot.rotation.x = -stride * 0.7;
+        rightArmPivot.rotation.x = stride * 0.7;
+      } else {
+        leftLeg.rotation.x = 0;
+        rightLeg.rotation.x = 0;
+        leftArmPivot.rotation.x = 0;
+        rightArmPivot.rotation.x = 0;
+      }
+
+      if (petGroup) {
+        petGroup.position.y = 1.15 + Math.sin(elapsed * 3.8 + h.id) * 0.25;
+        petGroup.rotation.y = elapsed * 2.4;
+      }
+
+      if (legendRing) {
+        legendRing.rotation.z = elapsed * 1.5;
+      }
+    }
+
+    function updateMonstersAndBoss(dt, elapsed) {
+      // 刷新採集節點
+      for (const node of state.resourceNodes) {
+        if (!node.active) {
+          node.cooldown -= dt;
+          if (node.cooldown <= 0) {
+            node.active = true;
+            node.mesh.visible = true;
+          }
+        } else {
+          node.mesh.rotation.y = elapsed * 1.1;
+        }
+      }
+
+      // 維持三大獵場各有 5 隻怪物
+      for (const zKey of ['forest', 'quarry', 'swamp']) {
+        const count = state.monsters.filter((m) => m.zoneKey === zKey).length;
+        if (count < 5) spawnMonsterInZone(zKey);
+      }
+
+      for (const mob of state.monsters) {
+        mob.atkTimer = Math.max(0, mob.atkTimer - dt);
+        const { leftArm, rightArm, bodyMat, origColor } = mob.mesh.userData;
+
+        if (mob.mesh.userData.flashTimer > 0) {
+          mob.mesh.userData.flashTimer -= dt;
+          bodyMat.emissive.set('#ffffff');
+          bodyMat.emissiveIntensity = 0.85;
+        } else {
+          bodyMat.color.copy(origColor);
+          bodyMat.emissive.set('#000000');
+          bodyMat.emissiveIntensity = 0;
+        }
+
+        let targetH = null;
+        let minD = 58;
+        for (const h of state.hunters) {
+          if (h.aiState === 'HEAL' || h.aiState === 'EAT') continue;
+          const d = mob.pos.distanceTo(h.pos);
+          if (d < minD) {
+            minD = d;
+            targetH = h;
+          }
+        }
+
+        if (targetH) {
+          if (minD > 9.5) {
+            moveTowards(mob.pos, targetH.pos, mob.speed || 17.5, dt, mob.mesh);
+          } else if (mob.atkTimer <= 0) {
+            mob.atkTimer = 1.45;
+            const dmg = Math.max(1, Math.round(mob.atk - targetH.def * 0.45));
+            targetH.hp = Math.max(1, targetH.hp - dmg);
+            spawnFloatingText(targetH.pos.clone().add(new THREE.Vector3(0, 10.5, 0)), `-${dmg}`, '#f87171');
+          }
+        } else {
+          moveTowards(mob.pos, mob.homePos, 11.5, dt, mob.mesh);
+        }
+
+        mob.mesh.position.copy(mob.pos);
+        mob.mesh.position.y = Math.abs(Math.sin(elapsed * 3.4 + mob.id * 10)) * 0.65;
+        leftArm.rotation.x = Math.sin(elapsed * 4 + mob.id * 5) * 0.4;
+        rightArm.rotation.x = -Math.sin(elapsed * 4 + mob.id * 5) * 0.4;
+      }
+
+      if (!state.boss.alive) {
+        state.boss.respawnTimer -= dt;
+        if (state.boss.respawnTimer <= 0) {
+          resetBossForDifficulty();
+          addLog(`🌑 【${state.boss.name}】已在東方深淵祭壇重新凝聚形體！`, 'boss');
+        }
+        return;
+      }
+
+      const bMesh = state.boss.mesh;
+      const { auraRing, core, backBlades, armorMat } = bMesh.userData;
+      auraRing.rotation.z = elapsed * 0.7;
+      core.rotation.y = elapsed * 2.2;
+      core.position.y = 2.85 + Math.sin(elapsed * 3.2) * 0.15;
+      backBlades.rotation.z = Math.sin(elapsed * 1.6) * 0.1;
+
+      if (bMesh.userData.flashTimer > 0) {
+        bMesh.userData.flashTimer -= dt;
+        armorMat.emissive.set('#f0abfc');
+        armorMat.emissiveIntensity = 0.75;
+      } else {
+        armorMat.emissive.set('#000000');
+        armorMat.emissiveIntensity = 0;
+      }
+
+      const nearbyHunters = state.hunters.filter((h) => h.pos.distanceTo(state.boss.pos) < 68 && h.aiState !== 'HEAL');
+      if (nearbyHunters.length > 0) {
+        state.boss.skillTimer -= dt;
+        if (state.boss.skillTimer <= 0) {
+          state.boss.skillTimer = state.boss.skillCd;
+          spawnShockwave(state.boss.pos, 56, '#d946ef');
+          for (const h of nearbyHunters) {
+            const dmg = Math.max(5, Math.round(state.boss.atk - h.def * 0.42));
+            h.hp = Math.max(1, h.hp - dmg);
+            spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 11.5, 0)), `-${dmg}`, '#e879f9', true);
+          }
+          addLog(`⚡ 【${state.boss.name}】釋放深淵毀滅震擊，對 ${nearbyHunters.length} 名獵人造成範圍傷害！`, 'combat');
+        }
+      }
+    }
+
+    function updateVisualEffects(dt, elapsed) {
+      for (const key of Object.keys(buildingMeshes)) {
+        const { crystal, flagMesh, baseCrystalY } = buildingMeshes[key].userData;
+        if (crystal) {
+          crystal.rotation.y = elapsed * 1.4;
+          crystal.position.y = (baseCrystalY || 28) + Math.sin(elapsed * 2.6) * 0.7;
+        }
+        if (flagMesh) {
+          flagMesh.rotation.y = Math.sin(elapsed * 4) * 0.18;
+        }
+      }
+
+      for (let i = 0; i < torchLights.length; i++) {
+        torchLights[i].intensity = 3.0 + Math.sin(elapsed * 9 + i) * 0.45;
+      }
+
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        const targetPos = p.target === 'BOSS' ? state.boss.pos : p.target?.pos;
+        if (!targetPos || (p.target !== 'BOSS' && p.target.hp <= 0)) {
+          scene.remove(p.mesh);
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+        const aim = targetPos.clone();
+        aim.y += 6.5;
+        const dist = p.mesh.position.distanceTo(aim);
+        if (dist < 3.6) {
+          if (p.target === 'BOSS') damageBoss(p.damage, p.isCrit);
+          else damageMob(p.target, p.damage, p.isCrit, state.hunters[0]);
+          scene.remove(p.mesh);
+          state.projectiles.splice(i, 1);
+        } else {
+          p.mesh.position.lerp(aim, Math.min(1, (p.speed * dt) / dist));
+        }
+      }
+
+      for (let i = state.slashEffects.length - 1; i >= 0; i--) {
+        const s = state.slashEffects[i];
+        s.life -= dt;
+        s.mesh.scale.addScalar(dt * 4.2);
+        s.mesh.material.opacity = Math.max(0, s.life / 0.25);
+        if (s.life <= 0) {
+          scene.remove(s.mesh);
+          state.slashEffects.splice(i, 1);
+        }
+      }
+
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const w = state.shockwaves[i];
+        w.life -= dt;
+        const progress = 1 - w.life / w.maxLife;
+        const scale = 1 + progress * w.maxRadius;
+        w.mesh.scale.set(scale, scale, 1);
+        w.mesh.material.opacity = Math.max(0, 1 - progress);
+        if (w.life <= 0) {
+          scene.remove(w.mesh);
+          state.shockwaves.splice(i, 1);
+        }
+      }
+
+      for (let i = state.lootOrbs.length - 1; i >= 0; i--) {
+        const orb = state.lootOrbs[i];
+        orb.life -= dt;
+        orb.mesh.rotation.y = elapsed * 3;
+        orb.mesh.position.y = 2.2 + Math.sin(elapsed * 4 + i) * 0.55;
+        if (orb.life <= 0) {
+          scene.remove(orb.mesh);
+          state.lootOrbs.splice(i, 1);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12. 繁體中文暗黑奇幻 HUD 渲染與事件綁定
+    // =========================================================================
+    const uiGold = document.getElementById('ui-gold');
+    const uiHunters = document.getElementById('ui-hunters');
+    const uiMedCount = document.getElementById('ui-med-count');
+    const uiFoodCount = document.getElementById('ui-food-count');
+    const uiWaveStatus = document.getElementById('ui-wave-status');
+    const drawerBody = document.getElementById('drawer-body');
+
+    function updateTopBar() {
+      uiGold.textContent = state.gold.toLocaleString();
+      uiHunters.textContent = `${state.hunters.length}/${state.maxHunters}`;
+      const medTotal = (state.consumables.bandage || 0) + (state.consumables.potion || 0) + (state.consumables.holyWater || 0);
+      const foodTotal = (state.consumables.ale || 0) + (state.consumables.roast || 0) + (state.consumables.heroFeast || 0);
+      uiMedCount.textContent = medTotal;
+      uiFoodCount.textContent = foodTotal;
+      uiWaveStatus.textContent = state.rallyBoss ? `🔥 第 ${state.dayCount} 日・魔王討伐中` : `☀️ 第 ${state.dayCount} 日・巡獵期`;
+    }
+
+    function formatMatReq(matsObj) {
+      const entries = Object.entries(matsObj);
+      if (!entries.length) return '無需素材';
+      return entries.map(([k, v]) => `${MATERIALS_INFO[k].icon}${MATERIALS_INFO[k].name}x${v}`).join(' ');
+    }
+
+    function renderDrawer() {
+      if (state.activeTab === 'hunters') {
+        const recruitCost = 240 + state.hunters.length * 90;
+        let html = `
+          <div class="card">
+            <div class="card-row">
+              <strong style="color:#fde68a;font-size:13px;">獵人招募與鍛造總管</strong>
+              <div style="display:flex;gap:5px;">
+                <button id="act-auto-forge" class="success">一鍵鍛造升階</button>
+                <button id="act-recruit" class="primary">招募 (💰${recruitCost})</button>
+              </div>
+            </div>
+            <div class="stat-line">獵人受傷時會自動回治療所購買繃帶/藥水，飢餓時回酒館買麥芽酒/烤肉。</div>
+          </div>
+        `;
+
+        for (const h of state.hunters) {
+          const cls = CLASSES[h.classKey];
+          const pers = PERSONALITIES[h.personalityIdx];
+          const tier = EQUIP_TIERS[h.equipTier];
+          const nextTier = EQUIP_TIERS[h.equipTier + 1];
+          const canTierUp = nextTier && canCraftEquipTier(h.equipTier + 1);
+          const enhGold = 140 + h.enhanceLv * 95;
+          const enhOre = h.enhanceLv < 4 ? 'copper' : h.enhanceLv < 7 ? 'iron' : 'mithril';
+          const enhOreQty = 2 + Math.floor(h.enhanceLv / 3);
+
+          html += `
+            <div class="card">
+              <div class="card-row">
+                <div>
+                  <strong style="color:#fff;font-size:13px;">${h.name}</strong>
+                  <span class="badge tier-${h.equipTier}">${cls.name}・${tier.name}${h.enhanceLv > 0 ? ` +${h.enhanceLv}` : ''}</span>
+                </div>
+                <span style="font-size:11px;color:#38bdf8;font-weight:700;">${h.aiLabel}</span>
+              </div>
+              <div class="stat-line">
+                Lv.${h.level}｜性格：<span style="color:#facc15;">${pers.name}（${pers.desc}）</span>
+              </div>
+              <div class="mini-bars">
+                <div>❤️ ${Math.round(h.hp)}/${h.maxHp}</div>
+                <div>🍖 飽食 ${Math.round(h.stamina)}%</div>
+                <div>⚔️ 攻 ${h.atk} / 防 ${h.def}</div>
+              </div>
+              <div class="card-row" style="margin-top:3px;">
+                ${nextTier
+                  ? `<button data-act="tierup" data-id="${h.id}" ${canTierUp ? 'class="primary"' : ''}>升階 ${nextTier.name.slice(0, 2)} (💰${nextTier.costGold} ${formatMatReq(nextTier.mats)})</button>`
+                  : `<span style="font-size:11px;color:#f43f5e;font-weight:700;">✨ 已達傳說神兵</span>`}
+                ${h.enhanceLv < 10
+                  ? `<button data-act="enhance" data-id="${h.id}">強化 +${h.enhanceLv + 1} (💰${enhGold} ${MATERIALS_INFO[enhOre].icon}${enhOreQty})</button>`
+                  : `<span style="font-size:11px;color:#fbbf24;">+10 滿級</span>`}
+                <button data-act="dismiss" data-id="${h.id}" class="danger">解僱</button>
+              </div>
+            </div>
+          `;
+        }
+        drawerBody.innerHTML = html;
+
+        document.getElementById('act-recruit')?.addEventListener('click', () => {
+          if (state.gold < recruitCost) return showToast('村莊金幣不足！');
+          if (recruitHunter()) {
+            state.gold -= recruitCost;
+            updateTopBar();
+            renderDrawer();
+          }
+        });
+
+        document.getElementById('act-auto-forge')?.addEventListener('click', () => {
+          let forgedCount = 0;
+          for (const h of state.hunters) {
+            if (canCraftEquipTier(h.equipTier + 1)) {
+              if (upgradeHunterEquipTier(h)) forgedCount++;
+            }
+          }
+          if (forgedCount === 0) showToast('目前沒有符合素材與金幣條件的獵人可升階');
+          else showToast(`已為 ${forgedCount} 名獵人完成裝備升階鍛造！`);
+          updateTopBar();
+          renderDrawer();
+        });
+
+        drawerBody.querySelectorAll('button[data-act]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const hId = Number(btn.dataset.id);
+            const h = state.hunters.find((x) => x.id === hId);
+            if (!h) return;
+            if (btn.dataset.act === 'tierup') upgradeHunterEquipTier(h);
+            if (btn.dataset.act === 'enhance') enhanceHunterWeapon(h);
+            if (btn.dataset.act === 'dismiss') dismissHunter(hId);
+            updateTopBar();
+            renderDrawer();
+          });
+        });
+      } else if (state.activeTab === 'buildings') {
+        let html = '';
+        for (const [key, b] of Object.entries(state.buildings)) {
+          const goldCost = Math.round(b.baseGold * Math.pow(1.65, b.level - 1));
+          const matQty = 2 + b.level * 2;
+          const matInfo = MATERIALS_INFO[b.baseMat];
+          const canUp = state.gold >= goldCost && (state.materials[b.baseMat] || 0) >= matQty;
+
+          html += `
+            <div class="card">
+              <div class="card-row">
+                <strong style="color:#fde68a;font-size:13px;">🏛️ ${b.name}（Lv.${b.level}）</strong>
+                <button data-bkey="${key}" ${canUp ? 'class="primary"' : ''}>升級 (💰${goldCost} ${matInfo.icon}${matQty})</button>
+              </div>
+              <div class="stat-line">${b.desc}</div>
+          `;
+
+          // 治療所與酒館內嵌製作配方與自動生產開關
+          const buildingRecipes = RECIPES.filter((r) => r.building === key);
+          for (const r of buildingRecipes) {
+            const info = CONSUMABLES_INFO[r.id];
+            const stock = state.consumables[r.id] || 0;
+            const autoCfg = state.autoCraft[r.id];
+            const craftable = canCraftRecipe(r);
+
+            html += `
+              <div class="recipe-row">
+                <div class="card-row">
+                  <span style="font-size:12px;font-weight:700;color:#fff;">${info.icon} ${r.name} <span style="color:#4ade80;">(庫存: ${stock})</span></span>
+                  <div style="display:flex;gap:5px;align-items:center;">
+                    <label style="font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:3px;cursor:pointer;">
+                      <input type="checkbox" data-autocraft="${r.id}" ${autoCfg.enabled ? 'checked' : ''} />
+                      自動補至 ${autoCfg.target}
+                    </label>
+                    <button data-craft="${r.id}" ${craftable ? 'class="success"' : ''}>製作</button>
+                  </div>
+                </div>
+                <div class="stat-line">${r.desc}</div>
+              </div>
+            `;
+          }
+
+          html += `</div>`;
+        }
+        drawerBody.innerHTML = html;
+
+        drawerBody.querySelectorAll('button[data-bkey]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.bkey;
+            const b = state.buildings[key];
+            const goldCost = Math.round(b.baseGold * Math.pow(1.65, b.level - 1));
+            const matQty = 2 + b.level * 2;
+            if (state.gold < goldCost || (state.materials[b.baseMat] || 0) < matQty) {
+              return showToast('金幣或升級素材不足！');
+            }
+            state.gold -= goldCost;
+            state.materials[b.baseMat] -= matQty;
+            b.level += 1;
+            if (key === 'hall') state.maxHunters = Math.min(14, 8 + (b.level - 1));
+
+            const mesh = buildingMeshes[key];
+            if (mesh) {
+              mesh.scale.setScalar(1 + Math.min(0.26, (b.level - 1) * 0.055));
+              if (mesh.userData.crystal) {
+                mesh.userData.crystal.scale.setScalar(1 + (b.level - 1) * 0.2);
+              }
+            }
+
+            addLog(`🏛️ 【${b.name}】升級至 Lv.${b.level}，建築外觀更加宏偉！`, 'economy');
+            showToast(`${b.name} 升至 Lv.${b.level}！`);
+            updateTopBar();
+            renderDrawer();
+          });
+        });
+
+        drawerBody.querySelectorAll('button[data-craft]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const recipe = RECIPES.find((r) => r.id === btn.dataset.craft);
+            if (recipe && executeCraftRecipe(recipe, false)) {
+              updateTopBar();
+              renderDrawer();
+            }
+          });
+        });
+
+        drawerBody.querySelectorAll('input[data-autocraft]').forEach((chk) => {
+          chk.addEventListener('change', (e) => {
+            const id = e.target.dataset.autocraft;
+            if (state.autoCraft[id]) {
+              state.autoCraft[id].enabled = e.target.checked;
+              showToast(`${CONSUMABLES_INFO[id].name} 自動生產已${e.target.checked ? '開啟' : '關閉'}`);
+            }
+          });
+        });
+      } else {
+        // 倉庫與戰報圖鑑頁籤
+        let matHtml = '';
+        for (const [k, info] of Object.entries(MATERIALS_INFO)) {
+          matHtml += `<div class="inv-cell"><span>${info.icon} ${info.name}</span><strong style="color:#fde68a;">${state.materials[k] || 0}</strong></div>`;
+        }
+
+        let consHtml = '';
+        for (const [k, info] of Object.entries(CONSUMABLES_INFO)) {
+          consHtml += `<div class="inv-cell"><span>${info.icon} ${info.name}</span><strong style="color:#4ade80;">${state.consumables[k] || 0}</strong></div>`;
+        }
+
+        const logsHtml = state.logs.length
+          ? state.logs.slice(0, 16).map((l) => `<div class="log-item ${l.category}">[${l.time}] ${l.text}</div>`).join('')
+          : '<div class="stat-line">尚無動態戰報</div>';
+
+        drawerBody.innerHTML = `
+          <div class="card">
+            <strong style="color:#fde68a;font-size:13px;">📦 採集素材倉庫</strong>
+            <div class="inv-grid">${matHtml}</div>
+          </div>
+          <div class="card">
+            <strong style="color:#4ade80;font-size:13px;">🧪 治療與酒館補給庫存</strong>
+            <div class="inv-grid">${consHtml}</div>
+          </div>
+          <div class="card">
+            <strong style="color:#38bdf8;font-size:13px;">📜 即時動態戰況日誌</strong>
+            ${logsHtml}
+          </div>
+        `;
+      }
+    }
+
+    // 抽屜開關與分頁切換
+    const sideDrawer = document.getElementById('side-drawer');
+    const toggleDrawerBtn = document.getElementById('btn-toggle-drawer');
+    toggleDrawerBtn.addEventListener('click', () => {
+      const collapsed = sideDrawer.classList.toggle('collapsed');
+      toggleDrawerBtn.textContent = collapsed ? '📋 展開村長中樞' : '◀ 收合村長中樞';
+      if (!collapsed) renderDrawer();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.dataset.tab;
+        renderDrawer();
+      });
+    });
+
+    // 難度切換（改變光影氛圍色調與怪物魔王強度）
+    document.getElementById('select-difficulty').addEventListener('change', (e) => {
+      state.difficulty = e.target.value;
+      const diff = DIFFICULTIES[state.difficulty];
+      scene.background.set(diff.fogColor);
+      scene.fog.color.set(diff.fogColor);
+      hemiLight.color.set(diff.ambientColor);
+      dirLight.color.set(diff.sunColor);
+
+      resetBossForDifficulty();
+      for (const m of state.monsters) {
+        m.hud?.el.remove();
+        scene.remove(m.mesh);
+      }
+      state.monsters = [];
+
+      addLog(`⚔️ 難度已切換為【${diff.name}】（怪物與魔王大幅強化，掉落倍率 ${diff.rewardMult}x）！`, 'system');
+      showToast(`已切換至【${diff.name}】難度`);
+    });
+
+    [1, 2, 3].forEach((spd) => {
+      document.getElementById(`btn-speed-${spd}`).addEventListener('click', () => {
+        state.gameSpeed = spd;
+        [1, 2, 3].forEach((s) => document.getElementById(`btn-speed-${s}`).classList.remove('active'));
+        document.getElementById(`btn-speed-${spd}`).classList.add('active');
+      });
+    });
+    document.getElementById('btn-summon-boss').addEventListener('click', summonBossNow);
+
+    document.getElementById('btn-rally-boss').addEventListener('click', () => {
+      if (!state.boss.alive) return showToast('深淵魔王目前尚未重生，可先點擊「召喚魔王」！');
+      state.rallyBoss = !state.rallyBoss;
+      if (state.rallyBoss) {
+        setCameraPreset('5');
+        showToast('🔥 討伐號角響起！全體獵人正前往東方深淵祭壇！');
+        addLog('🔥 村長吹響討伐號角，全體獵人集結進攻【深淵魔王・卡爾薩斯】！', 'boss');
+      } else {
+        showToast('已解除魔王討伐集結指令');
+      }
+      updateTopBar();
+    });
+
+    // =========================================================================
+    // 13. 800x800 六大區域鏡頭預設與 WASD / 數字鍵快捷控制
+    // =========================================================================
+    const CAM_PRESETS = {
+      '1': { pos: new THREE.Vector3(0, 112, 138),     target: new THREE.Vector3(0, 6, 0) },
+      '2': { pos: new THREE.Vector3(0, 104, -105),    target: new THREE.Vector3(0, 6, -215) },
+      '3': { pos: new THREE.Vector3(-215, 104, 110),  target: new THREE.Vector3(-215, 6, 0) },
+      '4': { pos: new THREE.Vector3(0, 104, 325),     target: new THREE.Vector3(0, 6, 215) },
+      '5': { pos: new THREE.Vector3(225, 88, 112),    target: new THREE.Vector3(225, 14, 0) },
+      '6': { pos: new THREE.Vector3(0, 320, 340),     target: new THREE.Vector3(0, 0, -15) }
+    };
+
+    let desiredCamPos = null;
+    let desiredTarget = null;
+
+    function setCameraPreset(key) {
+      const p = CAM_PRESETS[key];
+      if (!p) return;
+      desiredCamPos = p.pos.clone();
+      desiredTarget = p.target.clone();
+      document.querySelectorAll('.cam-btns button').forEach((b) => b.classList.remove('active'));
+      document.getElementById(`cam-${key}`)?.classList.add('active');
+    }
+
+    ['1', '2', '3', '4', '5', '6'].forEach((k) => {
+      document.getElementById(`cam-${k}`).addEventListener('click', () => setCameraPreset(k));
+    });
+
+    controls.addEventListener('start', () => {
+      desiredCamPos = null;
+      desiredTarget = null;
+    });
+
+    const keysDown = new Set();
+    window.addEventListener('keydown', (e) => {
+      keysDown.add(e.key.toLowerCase());
+      if (CAM_PRESETS[e.key]) setCameraPreset(e.key);
+    });
+    window.addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 14. 初始化與主遊戲迴圈
+    // =========================================================================
+    function initGame() {
+      buildExpandedWorld();
+      createBossMesh();
+      resetBossForDifficulty();
+
+      recruitHunter('berserker', 'forest');
+      recruitHunter('paladin', 'quarry');
+      recruitHunter('ranger', 'forest');
+      recruitHunter('archmage', 'swamp');
+
+      for (const zKey of ['forest', 'quarry', 'swamp']) {
+        for (let i = 0; i < 5; i++) spawnMonsterInZone(zKey);
+      }
+
+      updateTopBar();
+      renderDrawer();
+      addLog('🏰 800×800 獵魔村已全面啟動！獵人具備性格差異與伴隨靈寵，可招募/解僱、鍛造強化並討伐深淵魔王。', 'system');
+    }
+
+    const clock = new THREE.Clock();
+    let uiRefreshTimer = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, clock.getDelta());
+      const dt = rawDt * state.gameSpeed;
+      const elapsed = clock.getElapsedTime();
+
+      state.dayTimer += dt;
+      if (state.dayTimer >= 45) {
+        state.dayTimer = 0;
+        state.dayCount += 1;
+      }
+
+      updateBuildingProduction(dt);
+      for (const h of state.hunters) updateHunterAI(h, dt, elapsed);
+      updateMonstersAndBoss(dt, elapsed);
+      updateVisualEffects(dt, elapsed);
+
+      // 更新 800x800 尺度下的 3D 空間投影血條與頭頂氣泡
+      for (const h of state.hunters) {
+        updateUnitHudPosition(h.hud, h.pos, 12.2, h.hp, h.maxHp, true, h.bubbleText);
+      }
+      for (const m of state.monsters) {
+        updateUnitHudPosition(m.hud, m.pos, 13.5, m.hp, m.maxHp, true);
+      }
+      if (!state.boss.hud) {
+        state.boss.hud = createUnitHud(state.boss.name, 'boss', false);
+      }
+      updateUnitHudPosition(state.boss.hud, state.boss.pos, 29.0, state.boss.hp, state.boss.maxHp, state.boss.alive);
+
+      uiRefreshTimer += rawDt;
+      if (uiRefreshTimer >= 0.45) {
+        uiRefreshTimer = 0;
+        updateTopBar();
+        if (!sideDrawer.classList.contains('collapsed')) {
+          renderDrawer();
+        }
+      }
+
+      // 800x800 大地圖下的 WASD 鏡頭平移
+      const moveSpd = 120 * rawDt;
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+      const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+
+      let camMoved = false;
+      if (keysDown.has('w')) { camera.position.addScaledVector(forward, moveSpd); controls.target.addScaledVector(forward, moveSpd); camMoved = true; }
+      if (keysDown.has('s')) { camera.position.addScaledVector(forward, -moveSpd); controls.target.addScaledVector(forward, -moveSpd); camMoved = true; }
+      if (keysDown.has('d')) { camera.position.addScaledVector(right, moveSpd); controls.target.addScaledVector(right, moveSpd); camMoved = true; }
+      if (keysDown.has('a')) { camera.position.addScaledVector(right, -moveSpd); controls.target.addScaledVector(right, -moveSpd); camMoved = true; }
+      if (camMoved) {
+        desiredCamPos = null;
+        desiredTarget = null;
+      }
+
+      if (desiredCamPos && desiredTarget) {
+        camera.position.lerp(desiredCamPos, 0.08);
+        controls.target.lerp(desiredTarget, 0.08);
+        if (camera.position.distanceTo(desiredCamPos) < 0.06) {
+          desiredCamPos = null;
+          desiredTarget = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    initGame();
+    animate();
+  </script>
+</body>
+</html>
