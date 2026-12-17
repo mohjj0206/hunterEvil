@@ -3,6 +3,22 @@ import { ensureHunterProgression, getSkillModifiers, canHunterUseService, proces
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
+export const DIFFICULTY_MODES = {
+ normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
+ hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
+ expert:{name:"專家",unlockKills:350,hp:1.8,attack:1.35,reward:1.45,drops:1.18},
+ master:{name:"大師",unlockKills:800,hp:2.5,attack:1.65,reward:1.8,drops:1.32},
+ hell:{name:"地獄",unlockKills:1600,hp:3.4,attack:2,reward:2.3,drops:1.5}
+};
+export function setWorldDifficulty(state,id){
+ const mode=DIFFICULTY_MODES[id];
+ if(!mode)return {ok:false,reason:"找不到這個世界難度。"};
+ if((state.totalKills||0)<mode.unlockKills)return {ok:false,reason:`需要累計擊敗 ${mode.unlockKills} 隻魔物才能解鎖「${mode.name}」難度。`};
+ state.difficultyId=id;state.monsters=createZoneMonsters(state.zoneId,id);
+ for(const h of state.hunters){h.target=null;if(h.hp>0)h.action="idle";}
+ addLog(state,`世界難度已調整為「${mode.name}」，魔物強度與狩獵報酬同步變更。`);
+ return {ok:true,message:`已切換至「${mode.name}」難度。`};
+}
 export const SIMULATION_SPEEDS = [1, 2, 3, 4, 5];
 export function setSimulationSpeed(state, speed) {
   const value = Number(speed);
@@ -84,10 +100,11 @@ export function makeHunter(name, classId, personalityName, level = 1) {
   };
 }
 
-export function createZoneMonsters(zoneId = "corruptedForest") {
+export function createZoneMonsters(zoneId = "corruptedForest", difficultyId = "normal") {
   const zone = HUNTING_ZONES[zoneId] || HUNTING_ZONES.corruptedForest;
+  const mode = DIFFICULTY_MODES[difficultyId] || DIFFICULTY_MODES.normal;
   return Array.from({ length: 7 }, (_, i) => {
-    const hp = zone.hp + (i % 3) * Math.round(zone.hp * 0.28);
+    const hp = Math.round((zone.hp + (i % 3) * Math.round(zone.hp * 0.28)) * mode.hp);
     const elite = i === 6;
     const trait = zone.traits[i % zone.traits.length];
     const boss = i === 6;
@@ -95,8 +112,8 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
     return {
       id: `m-${zoneId}-${i}`, type: elite ? `精英・${zone.monsterNames[i % zone.monsterNames.length]}` : zone.monsterNames[i % zone.monsterNames.length],
       hp: Math.round(hp * scale), maxHp: Math.round(hp * scale), elite, boss, trait,
-      attack: Math.round((zone.attack || zone.hp * .12) * (elite ? 1.55 : 1 + (i % 3) * .08)),
-      armor: (zone.armor || 0) + (elite ? 4 : 0) + (trait === "armored" ? 5 : 0),
+      attack: Math.round((zone.attack || zone.hp * .12) * mode.attack * (elite ? 1.55 : 1 + (i % 3) * .08)),
+      armor: Math.round(((zone.armor || 0) + (elite ? 4 : 0) + (trait === "armored" ? 5 : 0)) * Math.sqrt(mode.hp)),
       attackCooldown: 0, x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0
     };
   });
@@ -105,9 +122,9 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
 export function createInitialState() {
   return {
     day: 1, tick: 0, simulationSpeed: 1, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
-    leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, ancientRelic: 0, demonSigil: 0, zoneId: "corruptedForest",
+    leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, ancientRelic: 0, demonSigil: 0, zoneId: "corruptedForest", difficultyId: "normal",
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, research:{}, hunters: structuredClone(initialHunters),
-    monsters: createZoneMonsters("corruptedForest"),
+    monsters: createZoneMonsters("corruptedForest", "normal"),
     expedition: null, expeditionHistory: [],
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", expeditionParty: [], supplyLedger:{foodBought:0,potionsBought:0,goldSpent:0}, logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
     ordersCompleted: 0, totalKills: 0, paused: false, lastSaved: Date.now(), offlineReport: null
@@ -136,7 +153,7 @@ export function selectHuntingZone(state, zoneId) {
   if (!zone) return { ok: false, reason: "找不到這個狩獵區域。" };
   if (state.totalKills < zone.unlockKills) return { ok: false, reason: `需要累計擊敗 ${zone.unlockKills} 隻魔物才能進入。` };
   state.zoneId = zoneId;
-  state.monsters = createZoneMonsters(zoneId);
+  state.monsters = createZoneMonsters(zoneId, state.difficultyId || "normal");
   for (const hunter of state.hunters) { hunter.target = null; if (hunter.hp > 0) hunter.action = "idle"; }
   addLog(state, `隊伍前往「${zone.name}」，遭遇的魔物變得更加強大。`);
   return { ok: true, message: `已前往「${zone.name}」。` };
@@ -312,6 +329,7 @@ export function loadState(storage = globalThis.localStorage) {
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
     parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
     parsed.simulationSpeed = SIMULATION_SPEEDS.includes(Number(parsed.simulationSpeed)) ? Number(parsed.simulationSpeed) : 1;
+    parsed.difficultyId = DIFFICULTY_MODES[parsed.difficultyId] ? parsed.difficultyId : "normal";
     ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
@@ -433,7 +451,8 @@ export function simulateTick(state) {
         if (combat.log) addLog(state, combat.log);
         if (target.hp <= 0) {
           target.alive = false; target.respawn = 24; hunter.kills++; state.totalKills++;
-          const gold = Math.round((12 + Math.floor(Math.random() * 8)) * (1 + (hunter.goldBonus || 0)));
+          const mode = DIFFICULTY_MODES[state.difficultyId] || DIFFICULTY_MODES.normal;
+          const gold = Math.round((12 + Math.floor(Math.random() * 8)) * mode.reward * (1 + (hunter.goldBonus || 0)));
           const zone = HUNTING_ZONES[state.zoneId] || HUNTING_ZONES.corruptedForest;
           const reward = zone.reward;
           state.gold += Math.round(gold * reward);
@@ -443,7 +462,7 @@ export function simulateTick(state) {
           else if (rarity === "uncommon") collectHunterLoot(hunter,"monsterCores",1);
           const dropChance = {wood:.72,stone:.55,leather:.65,essence:.52,herbs:.45,iron:.35,monsterCores:.18,rareEssence:.09,ancientRelic:.025,demonSigil:.035};
           for (const item of zone.drops) {
-            if (Math.random() < Math.min(.95, (dropChance[item] || .2) * lootBonus * (target.boss ? 2.4 : 1))) collectHunterLoot(hunter,item,1);
+            if (Math.random() < Math.min(.95, (dropChance[item] || .2) * lootBonus * mode.drops * (target.boss ? 2.4 : 1))) collectHunterLoot(hunter,item,1);
           }
           hunter.goldEarned += Math.round(gold * reward);
           const levels = gainExperience(hunter, 18);
