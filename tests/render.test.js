@@ -335,3 +335,18 @@ test("site declares a local SVG favicon rather than requesting a missing favicon
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
  assert.match(html,/rel="icon"[^>]+href="\.\/favicon\.svg"/);
 });
+
+test("all major shop, craft, civic and service buildings have distinct 3D landmark props",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const id of ["weaponShop","armorShop","accessoryShop","potionShop","alchemist","refinery","processing","courage","exchange","bank","bounty","warehouse","training","library","academy","restaurant","tavern","inn"])
+  assert.ok(source.includes('id==="'+id+'"'),"missing 3D landmark for "+id);
+ assert.match(source,/new THREE\.TorusGeometry\(\.82,\.13/);
+ assert.match(source,/new THREE\.OctahedronGeometry\(1\.05,1\)/);
+ assert.match(source,/new THREE\.BoxGeometry\(1\.7,1\.15,1\.35\)/);
+});
+test("building landmark props are attached to each building root and inherit upgrade tiers",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const addProp=\(geo,x,y,z,material,rotationY=0\)=>\{const mesh=shadow\(add\(root,geo,x,y,z\)\)/);
+ assert.match(source,/const tier=Math\.min\(5,lv\)/);
+ assert.match(source,/root\.userData=\{id,level:lv,tier/);
+});
