@@ -376,13 +376,13 @@ function makeHunter(h){
   if(weapon)weapon.visible=false;
   equippedWeapon=new THREE.Group();(s.weapon==="bow"?leftArm:rightArm).add(equippedWeapon);
   const rare=qualityFor("weapon"),legend=affixes.weapon?.quality==="legendary",epic=affixes.weapon?.quality==="epic";
-  const bladeColor=weaponId==="abyssEdge"?"#9b65dc":weaponId==="relicBlade"?"#d6d8dc":weaponId==="demonBlade"?"#9e4b50":rare;
+  const bladeColor=weaponId==="ironSword"?"#c7d5df":weaponId==="abyssEdge"?"#9b65dc":weaponId==="relicBlade"?"#d6d8dc":weaponId==="demonBlade"?"#9e4b50":rare;
   if(weaponId==="hunterBow"){
    const bow=shadow(add(equippedWeapon,new THREE.TorusGeometry(1.02,.105,8,24,Math.PI),0,-.42,.38));bow.material=mat("#98653e",.35,.38);
    const string=add(equippedWeapon,new THREE.CylinderGeometry(.025,.025,2,5),0,-.42,.42);string.material=mat("#f1e5c9");
    const grip=add(equippedWeapon,new THREE.CylinderGeometry(.12,.12,.45,8),0,-.42,.4);grip.material=mat(rare,.25,.45);
   }else{
-   const bladeLength=weaponId==="abyssEdge"?2.85:weaponId==="relicBlade"?2.65:weaponId==="demonBlade"?2.45:2.05;
+   const bladeLength=weaponId==="abyssEdge"?2.85:weaponId==="relicBlade"?2.65:weaponId==="demonBlade"?2.45:weaponId==="ironSword"?2.05:2.05;
    const blade=shadow(add(equippedWeapon,new THREE.BoxGeometry(weaponId==="abyssEdge"?.34:.23,bladeLength,.13),0,-.42,.38));blade.material=mat(bladeColor,.2,.82,legend||epic?rare:null);
    const guard=shadow(add(equippedWeapon,new THREE.BoxGeometry(weaponId==="abyssEdge"?1.15:.92,.16,.3),0,-.42-bladeLength*.48,.38));guard.material=mat(weaponId==="abyssEdge"?"#b58bff":"#d6b56f",.22,.8);
    const grip=shadow(add(equippedWeapon,new THREE.CylinderGeometry(.105,.12,.58,8),0,-.42-bladeLength*.48-.32,.38));grip.material=mat("#65402e");
