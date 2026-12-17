@@ -164,7 +164,7 @@ test("elite monsters telegraph special attacks with trait-colored 3D warning rin
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/function spawnMonsterTelegraph\(monster\)/);
  for(const trait of ["poison","frost","curse"])assert.ok(source.includes('monster.trait==="'+trait+'"'),"missing "+trait+" telegraph color");
- assert.match(source,/item\.elite&&attackCooldown===5/);
+ assert.match(source,/item\.elite&&attackCooldown>0&&u\.lastAttackCooldown===0/);
  assert.match(source,/combatEffects\.push\(\{kind:"telegraph"/);
 });
 test("skill and telegraph visual resources are disposed when their effects expire",()=>{
@@ -275,11 +275,11 @@ test("fallen hunters receive a distinct downed pose instead of the idle stance",
 });
 test("bosses enter a visible enraged second phase at 65 percent health",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
- assert.match(source,/ratio<=\.65\?2:1/);
- assert.match(source,/phaseAura\.visible=phase===2/);
+ assert.match(source,/ratio<=\.30\?3:ratio<=\.65\?2:1/);
+ assert.match(source,/phaseAura\.visible=phase>1/);
  assert.match(source,/spawnBossPhaseBurst\(item\)/);
  assert.match(source,/function spawnBossPhaseBurst\(monster\)/);
- assert.match(source,/phaseEffectPlayed=true/);
+ assert.match(source,/phaseEffectPlayed<phase/);
 });
 
 test("village includes animated residents and market stalls instead of an empty static plaza",()=>{
