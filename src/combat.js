@@ -26,7 +26,27 @@ export function resolveMonsterAttack(monster, hunter) {
   const guard = hunter.classId === "paladin" ? 0.7 : hunter.classId === "darkknight" ? 0.86 : 1;
   const shield = (hunter.shieldTicks || 0) > 0 ? 0.45 : 1;
   if (hunter.shieldTicks > 0) hunter.shieldTicks--;
-  return { damage: Math.max(1, Math.round(((monster.attack || 5) - hunter.defense * 0.16) * guard * shield * (special ? 1.7 : 1))), status: special ? "bleedTicks" : null, duration: special ? 3 : 0, log: special ? `${monster.type} 發動強力攻擊！` : "" };
+  const trait = monster.trait;
+  let status = special ? "bleedTicks" : null, duration = special ? 3 : 0;
+  let secondaryStatus = null, secondaryDuration = 0, multiplier = special ? 1.7 : 1;
+  if (special && trait === "poison") { secondaryStatus = "poisonTicks"; secondaryDuration = 4; }
+  if (special && trait === "curse") { secondaryStatus = "curseTicks"; secondaryDuration = 4; }
+  if (special && trait === "drain") { multiplier = 1.9; }
+  if (special && trait === "berserk") { multiplier = 2.15; }
+  if (trait === "frost" && special) { secondaryStatus = "slowTicks"; secondaryDuration = 3; }
+  const damage = Math.max(1, Math.round(((monster.attack || 5) - hunter.defense * 0.16) * guard * shield * multiplier));
+  return { damage, status, duration, secondaryStatus, secondaryDuration, log: special ? `${monster.type} 發動${trait==="poison"?"腐毒":trait==="curse"?"詛咒":trait==="drain"?"汲取":trait==="berserk"?"狂暴":trait==="frost"?"冰封":"強力"}攻擊！` : "" };
 }
-export function tickCombatStatuses(hunter) { if (hunter?.bleedTicks > 0) { hunter.bleedTicks--; hunter.hp = Math.max(1, hunter.hp - 1); } }
-export function rollLootRarity(monster, hunter) { const roll = Math.random() - ((hunter.luck || 0) + (hunter.goldBonus || 0) * 0.1); if (monster.elite && roll < 0.18) return "rare"; if (roll < 0.48) return "uncommon"; return "common"; }
+export function tickCombatStatuses(hunter) {
+  if (!hunter) return;
+  if (hunter.bleedTicks > 0) { hunter.bleedTicks--; hunter.hp = Math.max(1, hunter.hp - 1); }
+  if (hunter.poisonTicks > 0) { hunter.poisonTicks--; hunter.hp = Math.max(1, hunter.hp - 2); }
+  if (hunter.curseTicks > 0) { hunter.curseTicks--; hunter.energy = Math.max(0, hunter.energy - 1); hunter.mood = Math.max(0, hunter.mood - 1); }
+  if (hunter.slowTicks > 0) hunter.slowTicks--;
+}
+export function rollLootRarity(monster, hunter) {
+  const roll = Math.random() - ((hunter.luck || 0) + (hunter.goldBonus || 0) * 0.1);
+  if ((monster.elite || monster.boss) && roll < 0.18) return "rare";
+  if (roll < 0.48) return "uncommon";
+  return "common";
+}

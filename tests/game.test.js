@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding } from "../src/game.js";
+import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding, createZoneMonsters } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -341,3 +341,32 @@ test("building relocation moves a building while preventing overlap and out-of-b
 test("village production converts raw resources into refined goods and potions",()=>{const s=createInitialState();s.buildings.refinery.level=2;s.buildings.processing.level=1;s.buildings.alchemist.level=1;s.iron=6;s.wood=4;s.stone=2;s.herbs=2;s.essence=2;const made=processVillageProduction(s);assert.deepEqual(made,{refinedIron:2,processedGoods:1,potions:1});assert.equal(s.iron,2);assert.equal(s.refinedIron,2);assert.equal(s.processedGoods,1);assert.equal(s.potions,9);});
 test("shop production respects building level capacity and consumes recipe resources",()=>{const s=createInitialState();s.buildings.weaponShop.level=1;s.iron=4;s.wood=0;s.leather=0;const made=restockShopStock(s);assert.equal(s.shopStock.ironSword,2);assert.equal(s.shopStock.hunterBow,0);assert.equal(made.ironSword,2);assert.equal(s.iron,2);assert.equal(SHOP_CATALOG.ironSword.price,150);});
 test("simulation invokes the village production chain on its scheduled cycle",()=>{const s=createInitialState();s.buildings.refinery.level=1;s.iron=4;s.tick=59;simulateTick(s);assert.equal(s.refinedIron,1);assert.equal(s.iron,2);});
+
+import { getHunterCombatReadiness, getHunterBagWeight } from "../src/hunter-ai.js";
+test("eight hunting regions form a long-term kill progression with distinct drops and enemy traits",()=>{
+ const s=createInitialState();
+ assert.equal(Object.keys(HUNTING_ZONES).length,8);
+ for(const [id,z] of Object.entries(HUNTING_ZONES)){
+   const monsters=createZoneMonsters(id);
+   assert.equal(monsters.length,7);assert.ok(monsters.every(m=>m.hp>0&&m.attack>0&&m.trait));
+   assert.ok(monsters[6].boss&&monsters[6].elite);
+   assert.ok(z.drops.length>=2);
+ }
+ assert.equal(selectHuntingZone(s,"dragonGrave").ok,false);
+ s.totalKills=1100;assert.equal(selectHuntingZone(s,"dragonGrave").ok,true);
+});
+test("monster archetypes apply poison, curse and frost control effects",()=>{
+ const h={hp:100,energy:50,mood:50,defense:5,classId:"berserker"};
+ for(const trait of ["poison","curse","frost"]){
+   const m={elite:true,trait,attack:20,attackCooldown:1,type:trait};
+   const r=resolveMonsterAttack(m,h);assert.ok(r.secondaryStatus);
+   h[r.secondaryStatus]=r.secondaryDuration;
+ }
+ const hp=h.hp;tickCombatStatuses(h);assert.ok(h.hp<hp);assert.ok(h.energy<50);assert.ok(h.mood<50);
+});
+test("hunter combat readiness respects personality retreat and boss danger",()=>{
+ const h={hp:40,maxHp:100,energy:80,personality:"謹慎",bag:{wood:3,iron:2},bagCapacity:10};
+ assert.equal(getHunterCombatReadiness(h,{boss:true}),"retreat");
+ assert.equal(getHunterBagWeight(h),5);
+ h.hp=90;assert.equal(getHunterCombatReadiness(h,{boss:true}),"ready");
+});
