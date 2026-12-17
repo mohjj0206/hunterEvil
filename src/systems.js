@@ -118,11 +118,11 @@ export function canHunterUseService(state,hunter,need){
 export function processHunterService(state,hunter,need){
   const rule=SERVICE_RULES[need];if(!rule||!canHunterUseService(state,hunter,need))return {ok:false,reason:"服務設施或補給不足。"};
   for(const [key,value] of Object.entries(rule.cost))state[key]-=value;
-  if(rule.heal)hunter.hp=Math.min(hunter.maxHp,hunter.hp+rule.heal);
+  if(rule.heal)hunter.hp=Math.min(getEffectiveMaxHp(hunter),hunter.hp+rule.heal);
   if(rule.hunger)hunter.hunger=Math.min(100,hunter.hunger+rule.hunger);
   if(rule.energy)hunter.energy=Math.min(100,hunter.energy+rule.energy);
   if(rule.mood)hunter.mood=Math.min(100,hunter.mood+rule.mood);
-  if(rule.hp)hunter.hp=Math.min(hunter.maxHp,hunter.hp+rule.hp);
+  if(rule.hp)hunter.hp=Math.min(getEffectiveMaxHp(hunter),hunter.hp+rule.hp);
   hunter.serviceCooldown=rule.cooldown;
   hunter.action="idle";hunter.target=null;
   return {ok:true,message:`${hunter.name} 完成${need}服務。`};
