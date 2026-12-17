@@ -29,7 +29,7 @@ const MONSTER_STYLE = [
 let renderer=null,scene=null,camera=null,controls=null,mount=null,raf=0,lastState=null,lastZoneId=null;
 let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zoneGroups={};
 let hudLayer=null,hudNodes=new Map(),previousHp=new Map(),previousMonsterHealth=new Map();
-let previousExpeditionEventId=null;
+let previousExpeditionEventId=null,lastMonsterSkillEventId=null;
 const combatEffects=[];
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 let sunLight=null,hemiLight=null;
@@ -896,6 +896,17 @@ function syncUnitHud(state){
 }
 function syncState(state){
  lastState=state;
+ const latestSkill=(state.combatEvents||[]).at(-1);
+ if(latestSkill?.eventId&&latestSkill.eventId!==lastMonsterSkillEventId){
+  lastMonsterSkillEventId=latestSkill.eventId;
+  const monster=(state.monsters||[]).find(m=>m.id===latestSkill.monsterId);
+  const target=(state.hunters||[]).find(h=>h.id===latestSkill.anchorHunterId);
+  if(monster&&target){
+   const mi=state.monsters.findIndex(m=>m.id===monster.id);
+   const from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(target,state);
+   spawnCombatImpact(from,to,latestSkill.color||"#fb7185",latestSkill.kind==="area");
+  }
+ }
  const raid=state.expedition;
  if(raid?.eventId&&raid.eventId!==previousExpeditionEventId){
   previousExpeditionEventId=raid.eventId;
