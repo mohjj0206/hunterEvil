@@ -26,7 +26,7 @@ const MONSTER_STYLE = [
   {main:"#9c514c",dark:"#4c2934",glow:"#ff9b75",kind:"fiend"},
   {main:"#a34e40",dark:"#512c31",glow:"#ffce7a",kind:"dragon"}
 ];
-let renderer=null,scene=null,camera=null,controls=null,mount=null,raf=0,lastState=null;
+let renderer=null,scene=null,camera=null,controls=null,mount=null,raf=0,lastState=null,lastZoneId=null;
 let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zoneGroups={};
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 const mat=(color,roughness=.82,metalness=0,emissive=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,...(emissive?{emissive,emissiveIntensity:.42}:{})});
@@ -98,14 +98,19 @@ function makeHunter(h){
  g.userData={leftArm,rightArm,legs,aura,baseY:0};return g;
 }
 function makeMonster(m,index=0){
- const s=MONSTER_STYLE[index%MONSTER_STYLE.length],g=new THREE.Group(),bodyMat=mat(s.main,.52,.12),dark=mat(s.dark),glow=mat(s.glow,.25,.1,s.glow);
+ const type=String(m.type||"");
+ const styleIndex=/(龍|dragon)/i.test(type)?5:/(狼|wolf)/i.test(type)?1:/(幽|亡靈|巫妖|ghost)/i.test(type)?2:/(石像|魔像|守衛|golem)/i.test(type)?3:/(史萊姆|slime)/i.test(type)?0:4;
+ const s=MONSTER_STYLE[styleIndex],g=new THREE.Group(),bodyMat=mat(s.main,.52,.12),dark=mat(s.dark),glow=mat(s.glow,.25,.1,s.glow);
  const body=shadow(add(g,new THREE.DodecahedronGeometry(m.boss?2.6:m.elite?1.9:1.35,1),0,m.boss?2.4:1.45,0));body.material=bodyMat;body.scale.set(1.05,1.18,.9);
  const head=shadow(add(g,new THREE.SphereGeometry(m.boss?1.55:.72,12,10),0,m.boss?4.5:2.55,.35));head.material=bodyMat;
  for(const x of [-.36,.36]){const eye=add(g,new THREE.SphereGeometry(m.boss?.19:.105,8,8),x,m.boss?4.6:2.62,.95);eye.material=glow;}
  const horns=[];
- for(const x of [-1,1]){const horn=shadow(add(g,new THREE.ConeGeometry(m.boss?.55:.22,m.boss?2.5:1.05,7),x*(m.boss?1.1:.55),m.boss?6:3.2,0));horn.material=dark;horn.rotation.z=-x*.4;horns.push(horn);}
+ if(s.kind!=="slime"&&s.kind!=="wraith")for(const x of [-1,1]){const horn=shadow(add(g,new THREE.ConeGeometry(m.boss?.55:.22,m.boss?2.5:1.05,7),x*(m.boss?1.1:.55),m.boss?6:3.2,0));horn.material=dark;horn.rotation.z=-x*.4;horns.push(horn);}
  const limbs=[];
- for(const x of [-1,1]){const limb=shadow(add(g,new THREE.CapsuleGeometry(m.boss?.48:.2,m.boss?2.0:.75,4,7),x*(m.boss?2.0:.95),m.boss?2.4:1.2,0));limb.material=bodyMat;limbs.push(limb);}
+ if(s.kind!=="slime"&&s.kind!=="wraith")for(const x of [-1,1]){const limb=shadow(add(g,new THREE.CapsuleGeometry(m.boss?.48:.2,m.boss?2.0:.75,4,7),x*(m.boss?2.0:.95),m.boss?2.4:1.2,0));limb.material=bodyMat;limbs.push(limb);}
+ if(s.kind==="slime"){body.scale.set(1.35,.72,1.2);head.scale.set(.75,.6,.75);}
+ if(s.kind==="wraith"){const veil=shadow(add(g,new THREE.ConeGeometry(m.boss?2.7:1.45,m.boss?4.5:2.5,7),0,.5,-.25));veil.material=dark;veil.rotation.x=Math.PI;}
+ if(s.kind==="wolf"){for(const x of [-1,1]){const ear=shadow(add(g,new THREE.ConeGeometry(.32,.95,5),x*.55,3.3,.1));ear.material=dark;}}
  if(s.kind==="dragon"){for(const x of [-1,1]){const wing=shadow(add(g,new THREE.ConeGeometry(m.boss?3.3:1.7,m.boss?5:2.6,3),x*(m.boss?3.1:1.8),m.boss?4.1:2.6,-.7));wing.material=dark;wing.rotation.z=x*.65;}}
  if(s.kind==="wolf"){for(const x of [-1,1]){const ear=shadow(add(g,new THREE.ConeGeometry(.38,.95,5),x*.52,3.35,0));ear.material=dark;}}
  if(s.kind==="wraith"){const shroud=shadow(add(g,new THREE.ConeGeometry(1.35,2.6,7),0,.8,-.25));shroud.material=dark;}
@@ -114,7 +119,7 @@ function makeMonster(m,index=0){
  g.userData={bodyMat,limbs,aura,phase:index*.7,baseScale:m.boss?1.75:m.elite?1.28:1};g.scale.setScalar(g.userData.baseScale);return g;
 }
 function createZoneScene(zoneKey){
- const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(...z.center.map((v)=>v));zoneGroups[zoneKey]=g;
+ const z=ZONES[zoneKey]||ZONES.corruptedForest,g=new THREE.Group();g.position.set(z.center[0],0,z.center[1]);zoneGroups[zoneKey]=g;
  const ground=shadow(add(g,new THREE.CircleGeometry(76,64),0,.06,0));ground.rotation.x=-Math.PI/2;ground.material=mat(z.ground);
  const ring=add(g,new THREE.TorusGeometry(76,.8,5,96),0,.35,0);ring.rotation.x=Math.PI/2;ring.material=mat(z.accent,.48,.1,z.accent);
  const path=shadow(add(g,new THREE.RingGeometry(76,88,64),0,.025,0));path.rotation.x=-Math.PI/2;path.material=mat("#403a32");
@@ -139,7 +144,7 @@ function createWorld(){
  const spire=shadow(add(scene,new THREE.CylinderGeometry(.7,1.1,7,8),0,6.8,0));spire.material=mat("#c1b38f",.3,.4);
  const roads=Array.from({length:8},(_,i)=>i*Math.PI/4);
  for(const a of roads){const road=shadow(add(scene,new THREE.BoxGeometry(18,.22,118),Math.sin(a)*116,.16,-Math.cos(a)*116));road.rotation.y=-a;road.material=mat("#8a806d");}
- for(const [id,p] of Object.entries({hall:[0,-43],restaurant:[-38,-23],infirmary:[38,-23],inn:[-38,28],tavern:[38,28],forge:[0,47],training:[-67,0],library:[67,0],academy:[0,75],warehouse:[-68,43],exchange:[68,43],bounty:[0,-78],bank:[-78,-43],fountain:[0,0]})){
+ for(const [id,p] of Object.entries({hall:[0,-43],restaurant:[-38,-23],infirmary:[38,-23],inn:[-38,28],tavern:[38,28],forge:[0,47],training:[-67,0],library:[67,0],academy:[0,75],warehouse:[-68,43],exchange:[68,43],bounty:[0,-78],bank:[-78,-43]})){
   const fake={width:2.4,height:2.2};const b=makeBuilding(id,fake,1);b.position.set(p[0],0,p[1]);scene.add(b);buildingMeshes.set(id,b);
  }
  for(const [id] of Object.entries(ZONES))createZoneScene(id);
@@ -170,14 +175,20 @@ function syncGroup(map,items,make,key,place,kind){
  for(const [id,g] of map)if(!keep.has(id)){scene.remove(g);map.delete(id);}
 }
 function syncState(state){
- lastState=state;const placements=state.worldGrid?.placements||{};
+ lastState=state;
+ if(lastZoneId===null)lastZoneId=state.zoneId;
+ else if(lastZoneId!==state.zoneId&&controls){
+  const old=ZONES[lastZoneId]?.center||[0,0],next=ZONES[state.zoneId]?.center||[0,0];
+  const delta=new THREE.Vector3(next[0]-old[0],0,next[1]-old[1]);camera.position.add(delta);controls.target.add(delta);lastZoneId=state.zoneId;
+ }
+ const placements=state.worldGrid?.placements||{};
  for(const [id,b] of Object.entries(placements)){let g=buildingMeshes.get(id);if(!g){g=makeBuilding(id,b,state.buildings?.[id]?.level||1);buildingMeshes.set(id,g);scene.add(g);}const x=(b.x-12)*7.4,z=(b.y-7)*7.4;g.position.set(x,0,z);g.rotation.y=(b.x+b.y)%2?.08:0;g.scale.setScalar(1+Math.max(0,(state.buildings?.[id]?.level||1)-1)*.055);}
  for(const [id,g] of buildingMeshes)if(!placements[id]&&!["fountain"].includes(id)){scene.remove(g);buildingMeshes.delete(id);}
  syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,positionForHunter,"hunter");
  syncGroup(monsterMeshes,state.monsters||[],(m,i)=>makeMonster(m,i),m=>m.id,(m,i)=>positionForMonster(m,i,state),"monster");
 }
 function animate(){
- if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;u.legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(t*5+i*Math.PI)*.12);}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of zoneGroups.entries()){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
+ if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;u.legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(t*5+i*Math.PI)*.12);}for(const g of monsterMeshes.values()){g.rotation.y+=Math.sin(t*.6+g.userData.phase)*.0008;}for(const [id,g] of Object.entries(zoneGroups)){g.rotation.y=Math.sin(t*.08+Object.keys(ZONES).indexOf(id))*.004;}}controls?.update();renderer.render(scene,camera);};frame();
 }
 export function renderWorld(container,state){
  if(!container)return;
