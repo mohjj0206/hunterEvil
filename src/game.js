@@ -278,7 +278,8 @@ export function loadState(storage = globalThis.localStorage) {
     parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
     ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
-    parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};\n    ensureCombatState(parsed);
+    parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
+    ensureCombatState(parsed);
     ensureEconomyState(parsed);
     parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
@@ -318,7 +319,9 @@ function moveHunterToService(hunter, state, need) {
   return arrived && route.path.length <= 2;
 }
 
-const LOOT_RARITY_LABEL=id=>({common:"普通",uncommon:"精良",rare:"稀有",epic:"史詩"})[id]||"普通";\n\nexport function simulateTick(state) {
+const LOOT_RARITY_LABEL=id=>({common:"普通",uncommon:"精良",rare:"稀有",epic:"史詩"})[id]||"普通";
+
+export function simulateTick(state) {
   ensureHunterProgression(state);
   if (state.paused) return;
   state.tick++;
@@ -395,7 +398,8 @@ const LOOT_RARITY_LABEL=id=>({common:"普通",uncommon:"精良",rare:"稀有",ep
           hunter.goldEarned += Math.round(gold * reward);
           const levels = gainExperience(hunter, 18);
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
-          addLog(state, `${hunter.name} 擊敗${target.elite?"精英":""}${target.type}，造成 ${damage} 傷害，取得 ${LOOT_RARITY_LABEL(loot.rarity)} 戰利品。${loot.drops.map(d=>`${d.item} ×${d.amount}`).join("、")}${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);\n          if(combat.ability&&combat.ability!==getCombatProfile(hunter).ability)addLog(state,`${hunter.name} 觸發「${combat.ability}」！`);
+          addLog(state, `${hunter.name} 擊敗${target.elite?"精英":""}${target.type}，造成 ${damage} 傷害，取得 ${LOOT_RARITY_LABEL(loot.rarity)} 戰利品。${loot.drops.map(d=>`${d.item} ×${d.amount}`).join("、")}${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
+          if(combat.ability&&combat.ability!==getCombatProfile(hunter).ability)addLog(state,`${hunter.name} 觸發「${combat.ability}」！`);
         } else if (state.tick % 8 === 0) {
           const classGuard = hunter.classId === "paladin" ? 0.72 : hunter.classId === "darkknight" ? 0.86 : 1;
           const incoming = Math.max(1, (5 - hunter.defense * (1 + hunterSkills.defense) * 0.16) * classGuard);
@@ -817,7 +821,8 @@ export function simulateTick(state) {
           hunter.goldEarned += Math.round(gold * reward);
           const levels = gainExperience(hunter, 18);
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
-          addLog(state, `${hunter.name} 擊敗${target.elite?"精英":""}${target.type}，造成 ${damage} 傷害，取得 ${LOOT_RARITY_LABEL(loot.rarity)} 戰利品。${loot.drops.map(d=>`${d.item} ×${d.amount}`).join("、")}${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);\n          if(combat.ability&&combat.ability!==getCombatProfile(hunter).ability)addLog(state,`${hunter.name} 觸發「${combat.ability}」！`);
+          addLog(state, `${hunter.name} 擊敗${target.elite?"精英":""}${target.type}，造成 ${damage} 傷害，取得 ${LOOT_RARITY_LABEL(loot.rarity)} 戰利品。${loot.drops.map(d=>`${d.item} ×${d.amount}`).join("、")}${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
+          if(combat.ability&&combat.ability!==getCombatProfile(hunter).ability)addLog(state,`${hunter.name} 觸發「${combat.ability}」！`);
         } else if (state.tick % 8 === 0) {
           const classGuard = hunter.classId === "paladin" ? 0.72 : hunter.classId === "darkknight" ? 0.86 : 1;
           const incoming = Math.max(1, (5 - hunter.defense * (1 + hunterSkills.defense) * 0.16) * classGuard);
