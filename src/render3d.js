@@ -525,10 +525,15 @@ function resize(){
  if(w===lastSize.w&&h===lastSize.h)return;lastSize={w,h};renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 function positionForHunter(h,state=lastState){
+ // Service actions are simulated on the village grid (40 logical units per tile).
+ // Render them at the matching village coordinates instead of leaving the hunter
+ // stranded in the selected hunting biome while eating, healing, trading or resting.
+ const villageServices=["heal","eat","sleep","relax","trade","store"];
+ if(villageServices.includes(h.action)){
+  return {x:(Number(h.x??480)-480)*.185,z:(Number(h.y??280)-280)*.185};
+ }
  const zone=ZONES[state?.zoneId]||ZONES.corruptedForest;
- // Hunters and monsters use the SAME logical world coordinates from game.js.
- // Keeping them in one transform is essential: combat must happen beside the monster,
- // not split between the village origin and a distant biome origin.
+ // Hunters and monsters share the same logical transform while hunting.
  return {x:zone.center[0]+(Number(h.x??300)-700)*.16,z:zone.center[1]+(Number(h.y??220)-220)*.16};
 }
 function positionForMonster(m,index,state){
