@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick } from "../src/game.js";
+import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding } from "../src/game.js";
 import { projectIso } from "../src/render.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
@@ -295,7 +295,7 @@ test("bounty, gear enhancement, reincarnation and trait actions remain callable"
 });
 
 
-import {ensureEconomyState,processVillageProduction,restockShopStock,processHunterShopping} from "../src/systems.js";
+import {ensureEconomyState,processVillageProduction,restockShopStock,processHunterShopping,SHOP_CATALOG} from "../src/systems.js";
 test("production buildings consume the correct raw materials and record refined goods",()=>{
  const s=createInitialState();s.buildings.refinery.level=2;s.buildings.processing.level=1;s.buildings.alchemist.level=1;
  s.iron=4;s.wood=2;s.stone=1;s.herbs=1;s.essence=1;
@@ -337,3 +337,7 @@ test("five classes have unique combat passives and ranger critical cadence",()=>
 test("berserker rage, paladin shield and dark knight life steal activate",()=>{const s=createInitialState(),m={id:"m",hp:500,armor:0};const b=s.hunters.find(h=>h.classId==="berserker");b.hp=1;assert.ok(resolveHunterAttack(b,m,s).damage>b.attack);const p=s.hunters.find(h=>h.classId==="paladin");for(let i=0;i<5;i++)resolveHunterAttack(p,m,s);assert.ok(p.shieldTicks>0);const d=s.hunters[0];d.classId="darkknight";assert.ok(resolveHunterAttack(d,m,s).heal>0);});
 test("wizard arcane chain damages another living monster",()=>{const s=createInitialState(),w=s.hunters.find(h=>h.classId==="wizard"),m={id:"a",hp:500,armor:0},other={id:"b",hp:500,alive:true};s.monsters=[m,other];for(let i=0;i<5;i++)resolveHunterAttack(w,m,s);assert.ok(other.hp<500);});
 test("elite monster special attacks apply bleeding and rare loot can be rolled",()=>{const s=createInitialState(),h=s.hunters[0],m={elite:true,attack:20,attackCooldown:0,type:"精英"};const r=resolveMonsterAttack(m,h);assert.equal(r.status,"bleedTicks");h.bleedTicks=2;const hp=h.hp;tickCombatStatuses(h);assert.equal(h.hp,hp-1);const old=Math.random;Math.random=()=>0;try{assert.equal(rollLootRarity(m,h),"rare");}finally{Math.random=old;}});
+test("building relocation moves a building while preventing overlap and out-of-bounds placement",()=>{const s=createInitialState(),p={...s.worldGrid.placements.hall};const moved=moveBuilding(s,"hall",1,0);assert.equal(moved.ok,true);assert.equal(s.worldGrid.placements.hall.x,p.x+1);assert.equal(moveBuilding(s,"hall",1,0).ok,true);const collision=moveBuilding(s,"hall",1,0);assert.equal(collision.ok,false);s.worldGrid.placements.hall.x=24;const out=moveBuilding(s,"hall",1,0);assert.equal(out.ok,false);});
+test("village production converts raw resources into refined goods and potions",()=>{const s=createInitialState();s.buildings.refinery.level=2;s.buildings.processing.level=1;s.buildings.alchemist.level=1;s.iron=6;s.wood=4;s.stone=2;s.herbs=2;s.essence=2;const made=processVillageProduction(s);assert.deepEqual(made,{refinedIron:2,processedGoods:1,potions:1});assert.equal(s.iron,2);assert.equal(s.refinedIron,2);assert.equal(s.processedGoods,1);assert.equal(s.potions,9);});
+test("shop production respects building level capacity and consumes recipe resources",()=>{const s=createInitialState();s.buildings.weaponShop.level=1;s.iron=4;s.wood=0;s.leather=0;const made=restockShopStock(s);assert.equal(s.shopStock.ironSword,2);assert.equal(s.shopStock.hunterBow,0);assert.equal(made.ironSword,2);assert.equal(s.iron,2);assert.equal(SHOP_CATALOG.ironSword.price,150);});
+test("simulation invokes the village production chain on its scheduled cycle",()=>{const s=createInitialState();s.buildings.refinery.level=1;s.iron=4;s.tick=59;simulateTick(s);assert.equal(s.refinedIron,1);assert.equal(s.iron,2);});
