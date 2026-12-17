@@ -31,6 +31,7 @@ let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zone
 let hudLayer=null,hudNodes=new Map(),previousHp=new Map(),previousMonsterHealth=new Map();
 let previousExpeditionEventId=null;
 const combatEffects=[];
+const previousMonsterSkillEvents=new Map();
 let clock=new THREE.Clock(),lastSize={w:0,h:0};
 let sunLight=null,hemiLight=null;
 const biomeAtmospheres=[];
@@ -803,6 +804,17 @@ function spawnMonsterTelegraph(monster){
  }
  scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:boss?(phase===3?1.45:1.2):.72,max:boss?(phase===3?1.45:1.2):.72});
 }
+function spawnMonsterSkillEffect(monster,event,state){
+ const index=(state.monsters||[]).findIndex(m=>m.id===monster.id),origin=positionForMonster(monster,Math.max(0,index),state);
+ const color=event.color||"#fb765c",g=new THREE.Group(),radius=Math.max(1.8,(event.radius||48)*.12);
+ g.position.set((event.x-440)*.12,.18,(event.y-300)*.12);
+ const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
+ const outer=new THREE.Mesh(new THREE.RingGeometry(radius*.88,radius,56),material);outer.rotation.x=-Math.PI/2;g.add(outer);
+ const inner=new THREE.Mesh(new THREE.RingGeometry(radius*.48,radius*.53,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.68,side:THREE.DoubleSide,depthWrite:false}));inner.rotation.x=-Math.PI/2;inner.position.y=.04;g.add(inner);
+ for(let i=0;i<12;i++){const angle=i*Math.PI/6,spike=new THREE.Mesh(new THREE.ConeGeometry(.18,.8,5),material);spike.position.set(Math.cos(angle)*radius,.22,Math.sin(angle)*radius);spike.rotation.z=Math.PI/2;spike.rotation.y=-angle;g.add(spike);}
+ scene.add(g);combatEffects.push({kind:"monsterSkill",visual:g,life:event.stage==="telegraph"?.48:.72,max:event.stage==="telegraph"?.48:.72});
+ if(event.stage==="impact")for(const hit of event.targets||[]){const hunter=(state.hunters||[]).find(h=>h.id===hit.id);if(hunter)spawnCombatImpact(origin,positionForHunter(hunter,state),color,true);}
+}
 function spawnMonsterStrike(monster,hunter,state){
  const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter,state);
  const color=monster.trait==="poison"?"#8de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":monster.boss?"#f973b8":"#fb765c";
@@ -823,6 +835,12 @@ function spawnCombatImpact(start,end,color,heavy=false){
 }
 function updateCombatEffects(dt){
  for(let i=combatEffects.length-1;i>=0;i--){const e=combatEffects[i];e.life-=dt;const p=1-e.life/e.max;
+  if(e.kind==="monsterSkill"){
+   e.visual.scale.setScalar(.82+p*.32);e.visual.rotation.y+=dt*.9;
+   e.visual.traverse(o=>{if(o.material?.transparent)o.material.opacity=Math.max(0,.88*(1-p));});
+   if(e.life<=0){scene.remove(e.visual);e.visual.traverse(o=>{o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose();});combatEffects.splice(i,1);}
+   continue;
+  }
   if(e.kind==="monsterStrike"){
    e.beam.material.opacity=Math.max(0,1-p);e.impact.material.opacity=Math.max(0,1-p);e.impact.scale.setScalar(.5+p*2);
    if(e.life<=0){scene.remove(e.beam,e.impact);e.beam.geometry.dispose();e.beam.material.dispose();e.impact.geometry.dispose();e.impact.material.dispose();combatEffects.splice(i,1);}
@@ -926,6 +944,8 @@ function syncState(state){
  for(const [id,g] of buildingMeshes)if(!placements[id]&&!["fountain"].includes(id)){scene.remove(g);buildingMeshes.delete(id);}
  for(let i=0;i<(state.monsters||[]).length;i++){
   const monster=state.monsters[i],oldHp=previousMonsterHealth.get(monster.id);
+  const skill=monster.lastSkillEvent;
+  if(skill?.id&&previousMonsterSkillEvents.get(monster.id)!==skill.id){previousMonsterSkillEvents.set(monster.id,skill.id);spawnMonsterSkillEffect(monster,skill,state);}
   if(oldHp>0&&monster.hp<=0){spawnLootBurst(monster,i,state);spawnLootPickupFlow(monster,i,state);}
   previousMonsterHealth.set(monster.id,monster.hp);
  }
