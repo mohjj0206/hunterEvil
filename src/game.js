@@ -1,8 +1,15 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp, ensureVillageResearch, getVillageResearchModifiers, processTrainingGround } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, processHunterDeposit, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp, ensureVillageResearch, getVillageResearchModifiers, processTrainingGround } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade } from "./hunter-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
+export const SIMULATION_SPEEDS = [1, 2, 3, 4, 5];
+export function setSimulationSpeed(state, speed) {
+  const value = Number(speed);
+  state.simulationSpeed = SIMULATION_SPEEDS.includes(value) ? value : 1;
+  return state.simulationSpeed;
+}
+
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
   ranger: { name: "遊俠", color: "#78a85a", attack: 11, defense: 6, hp: 100, role: "遠程輸出" },
@@ -52,7 +59,8 @@ export const BUILDINGS = {
   bank: { name: "銀行", cost: { gold: 320, wood: 22, stone: 12 }, desc: "提供村莊資金管理與長期收益加成。" },
   courage: { name: "勇氣紀念碑", cost: { gold: 280, wood: 20, stone: 18 }, desc: "鼓舞獵人，提升戰鬥士氣。" },
   fountain: { name: "生命之泉", cost: { gold: 300, stone: 24 }, desc: "為村莊帶來生命祝福。" },
-  library: { name: "知識圖書館", cost: { gold: 320, wood: 24, stone: 20 }, desc: "保存知識，提供研究與能力增益。" }
+  library: { name: "知識圖書館", cost: { gold: 320, wood: 24, stone: 20 }, desc: "保存知識，提供研究與能力增益。" },
+  warehouse: { name: "村莊倉庫", cost: { gold: 220, wood: 30, stone: 12 }, desc: "集中存放獵人帶回的素材；每級增加 120 格容量。" }
 };
 
 const initialBuildings = Object.fromEntries(Object.keys(BUILDINGS).map(id => [id, { level: id === "hall" || id === "restaurant" || id === "infirmary" || id === "inn" ? 1 : 0 }]));
@@ -96,7 +104,7 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
 
 export function createInitialState() {
   return {
-    day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
+    day: 1, tick: 0, simulationSpeed: 1, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
     leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, ancientRelic: 0, demonSigil: 0, zoneId: "corruptedForest",
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, research:{}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
@@ -117,6 +125,8 @@ export function getHunterNeeds(hunter, state = null) {
     if (!needed) continue;
     if (!state || canHunterUseService(state,hunter,label)) return label;
   }
+  if(state&&hunter.command==="store"&&Object.values(hunter.bag||{}).some(n=>n>0)&&state.buildings?.warehouse?.level)return "存放戰利品";
+  if(state&&hunter.command==="store"&&!Object.values(hunter.bag||{}).some(n=>n>0))hunter.command="auto";
   if(state&&shouldReturnToTrade(hunter,state))return "出售戰利品";
   return "狩獵";
 }
@@ -301,6 +311,7 @@ export function loadState(storage = globalThis.localStorage) {
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
     parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
+    parsed.simulationSpeed = SIMULATION_SPEEDS.includes(Number(parsed.simulationSpeed)) ? Number(parsed.simulationSpeed) : 1;
     ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
@@ -335,7 +346,7 @@ function moveToward(entity, x, y, speed = 1.25) {
 }
 
 function moveHunterToService(hunter, state, need) {
-  const building = ({ "治療":"infirmary", "用餐":"restaurant", "休息":"inn", "放鬆":"tavern", "出售戰利品":"exchange" })[need];
+  const building = ({ "治療":"infirmary", "用餐":"restaurant", "休息":"inn", "放鬆":"tavern", "出售戰利品":"exchange", "存放戰利品":"warehouse" })[need];
   if (!state.worldGrid?.placements?.[building]) return false;
   const start = [Math.max(0, Math.min(24, Math.round(hunter.x / 40))), Math.max(0, Math.min(14, Math.round(hunter.y / 40)))];
   const route = findBuildingApproach(state.worldGrid, building, start);
@@ -391,10 +402,14 @@ export function simulateTick(state) {
     if(state.tick%30===0)processHunterShopping(state,hunter);
     const need = getHunterNeeds(hunter, state);
     if (need !== "狩獵") {
-      hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax", "出售戰利品":"trade" })[need];
+      hunter.action = ({ "治療": "heal", "用餐": "eat", "休息": "sleep", "放鬆": "relax", "出售戰利品":"trade", "存放戰利品":"store" })[need];
       if (hunter.serviceCooldown > 0) continue;
       const arrived = moveHunterToService(hunter, state, need);
-      if (arrived) { if(need==="出售戰利品"){const trade=processHunterTrade(state,hunter);if(trade.ok)addLog(state,trade.message);}else processHunterService(state,hunter,need); }
+      if (arrived) {
+        if(need==="出售戰利品"){const trade=processHunterTrade(state,hunter);if(trade.ok)addLog(state,trade.message);}
+        else if(need==="存放戰利品"){const deposit=processHunterDeposit(state,hunter);if(deposit.ok)addLog(state,deposit.message);else if(deposit.reason)addLog(state,deposit.reason);}
+        else processHunterService(state,hunter,need);
+      }
       continue;
     }
 
