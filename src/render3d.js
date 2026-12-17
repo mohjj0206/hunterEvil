@@ -367,6 +367,49 @@ function makeHunter(h){
  if(h.classId==="paladin"){shield=shadow(add(leftArm,new THREE.CylinderGeometry(.58,.68,.2,8),0,-.68,.22));shield.material=mat("#d8c58e",.25,.75);shield.rotation.x=Math.PI/2;const sigil=add(leftArm,new THREE.OctahedronGeometry(.3,1),0,-.68,.36);sigil.material=mat(s.glow,.18,.1,s.glow);}
  if(h.classId==="darkknight"){offhand=shadow(add(leftArm,new THREE.BoxGeometry(.16,2.05,.25),0,-.55,.28));offhand.material=metal;const pommel=add(leftArm,new THREE.OctahedronGeometry(.22,1),0,-1.65,.28);pommel.material=mat(s.glow,.2,.1,s.glow);}
  if(h.classId==="wizard"){const rune=add(rightArm,new THREE.TorusGeometry(.42,.045,5,20),0,.9,.28);rune.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.8});rune.rotation.x=Math.PI/2;}
+ // Equipment is rendered from the actual equipped item IDs, not only the hunter's class or enhancement level.
+ const equipped=h.equipment||{},affixes=h.equipmentAffixes||{},qualityColors={common:"#c5cbd1",uncommon:"#55c78b",rare:"#4e9ce8",epic:"#b47aff",legendary:"#ffca58"};
+ const qualityFor=slot=>qualityColors[affixes[slot]?.quality]||"#c5cbd1";
+ const weaponId=equipped.weapon||"",armorId=equipped.armor||"",accessoryId=equipped.accessory||"";
+ let equippedWeapon=null,equippedArmor=null,equippedAccessory=null;
+ if(weaponId){
+  if(weapon)weapon.visible=false;
+  equippedWeapon=new THREE.Group();(s.weapon==="bow"?leftArm:rightArm).add(equippedWeapon);
+  const rare=qualityFor("weapon"),legend=affixes.weapon?.quality==="legendary",epic=affixes.weapon?.quality==="epic";
+  const bladeColor=weaponId==="abyssEdge"?"#9b65dc":weaponId==="relicBlade"?"#d6d8dc":weaponId==="demonBlade"?"#9e4b50":rare;
+  if(weaponId==="hunterBow"){
+   const bow=shadow(add(equippedWeapon,new THREE.TorusGeometry(1.02,.105,8,24,Math.PI),0,-.42,.38));bow.material=mat("#98653e",.35,.38);
+   const string=add(equippedWeapon,new THREE.CylinderGeometry(.025,.025,2,5),0,-.42,.42);string.material=mat("#f1e5c9");
+   const grip=add(equippedWeapon,new THREE.CylinderGeometry(.12,.12,.45,8),0,-.42,.4);grip.material=mat(rare,.25,.45);
+  }else{
+   const bladeLength=weaponId==="abyssEdge"?2.85:weaponId==="relicBlade"?2.65:weaponId==="demonBlade"?2.45:2.05;
+   const blade=shadow(add(equippedWeapon,new THREE.BoxGeometry(weaponId==="abyssEdge"?.34:.23,bladeLength,.13),0,-.42,.38));blade.material=mat(bladeColor,.2,.82,legend||epic?rare:null);
+   const guard=shadow(add(equippedWeapon,new THREE.BoxGeometry(weaponId==="abyssEdge"?1.15:.92,.16,.3),0,-.42-bladeLength*.48,.38));guard.material=mat(weaponId==="abyssEdge"?"#b58bff":"#d6b56f",.22,.8);
+   const grip=shadow(add(equippedWeapon,new THREE.CylinderGeometry(.105,.12,.58,8),0,-.42-bladeLength*.48-.32,.38));grip.material=mat("#65402e");
+   const pommel=add(equippedWeapon,new THREE.OctahedronGeometry(.2,1),0,-.42-bladeLength*.48-.66,.38);pommel.material=mat(rare,.2,.35,legend?rare:null);
+   if(weaponId==="demonBlade"||weaponId==="relicBlade"||weaponId==="abyssEdge"){const rune=add(equippedWeapon,new THREE.BoxGeometry(.07,bladeLength*.58,.025),0,-.42,.46);rune.material=new THREE.MeshBasicMaterial({color:rare,transparent:true,opacity:.85});}
+  }
+  if(legend){const halo=add(equippedWeapon,new THREE.TorusGeometry(.34,.045,5,18),0,.9,.4);halo.material=new THREE.MeshBasicMaterial({color:"#ffcf5a",transparent:true,opacity:.9});}
+ }
+ if(armorId){
+  equippedArmor=new THREE.Group();g.add(equippedArmor);
+  const color=armorId==="abyssArmor"?"#563d78":armorId==="relicPlate"?"#a8b4c4":armorId==="demonMail"?"#773e49":"#aab3bf";
+  const quality=qualityFor("armor"),plate=mat(color,.28,.78,affixes.armor?.quality==="legendary"?quality:null);
+  const breast=shadow(add(equippedArmor,new THREE.BoxGeometry(1.62,1.12,.2),0,2.65,.78));breast.material=plate;
+  const crest=shadow(add(equippedArmor,new THREE.OctahedronGeometry(armorId==="abyssArmor"?.48:.34,1),0,2.7,.94));crest.material=mat(quality,.18,.55,affixes.armor?.quality==="epic"||affixes.armor?.quality==="legendary"?quality:null);
+  for(const side of [-1,1]){
+   const pauldron=shadow(add(equippedArmor,new THREE.DodecahedronGeometry(armorId==="abyssArmor"?.76:.62,1),side*1.02,3.08,.08));pauldron.material=plate;
+   const knee=shadow(add(equippedArmor,new THREE.BoxGeometry(.58,.52,.24),side*.36,.82,.3));knee.material=plate;
+  }
+  if(armorId==="relicPlate"||armorId==="abyssArmor"){for(let i=0;i<3;i++){const rune=add(equippedArmor,new THREE.OctahedronGeometry(.14,1),(i-1)*.42,2.34,.94);rune.material=new THREE.MeshBasicMaterial({color:quality,emissive:quality,emissiveIntensity:.8});}}
+ }
+ if(accessoryId){
+  equippedAccessory=new THREE.Group();g.add(equippedAccessory);
+  const gemColor=accessoryId==="abyssCore"?"#bb75ff":accessoryId==="relicRing"?"#f4d58b":accessoryId==="demonPendant"?"#d96b79":qualityFor("accessory");
+  const chain=add(equippedAccessory,new THREE.TorusGeometry(.34,.055,6,18),0,2.22,.91);chain.material=mat("#b8955b",.3,.7);
+  const gem=shadow(add(equippedAccessory,new THREE.OctahedronGeometry(accessoryId==="abyssCore"?.42:.29,1),0,2.2,1.02));gem.material=mat(gemColor,.16,.25,gemColor);
+  if(accessoryId==="lifeCharm"){const cross=add(equippedAccessory,new THREE.BoxGeometry(.12,.42,.08),0,2.2,1.2);cross.material=mat("#f4e7c2",.2,.5);}
+ }
  const aura=add(g,new THREE.TorusGeometry(1.25+gearTier*.08,.045+gearTier*.008,5,32),0,.08,0);aura.rotation.x=Math.PI/2;aura.material=new THREE.MeshBasicMaterial({color:s.glow,transparent:true,opacity:.45+gearTier*.07});
  let legendRing=null,pet=null;
  if(gearTier>=3||enhance>=5){legendRing=add(g,new THREE.TorusGeometry(1.55,.055,5,36),0,.12,0);legendRing.rotation.x=Math.PI/2;legendRing.material=new THREE.MeshBasicMaterial({color:gearTier>=4?"#fbbf24":s.glow,transparent:true,opacity:.72});}
@@ -382,7 +425,7 @@ function makeHunter(h){
  {const {group,material}=symbol("relax","#f0abfc");const note=add(group,new THREE.TorusGeometry(.25,.09,6,12),-.2,-.2,0);note.material=material;const stem=add(group,new THREE.BoxGeometry(.12,.95,.12),.08,.25,0);stem.material=material;const dot=add(group,new THREE.SphereGeometry(.16,8,7),.42,.55,0);dot.material=material;}
  {const {group,material}=symbol("trade","#fbbf24");for(let i=0;i<3;i++){const coin=add(group,new THREE.CylinderGeometry(.3,.3,.12,12),-.35+i*.35,-.2+(i%2)*.25,0);coin.material=material;}}
  {const {group,material}=symbol("store","#d6b98b");const chest=add(group,new THREE.BoxGeometry(1.05,.65,.72),0,-.12,0);chest.material=material;const lid=add(group,new THREE.BoxGeometry(1.12,.2,.78),0,.3,0);lid.material=mat("#8a633d",.5);}
- g.userData={leftArm,rightArm,hands,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape,headPivot,weapon,offhand,shield,activityBadge,activitySymbols,classHeadpiece,baseScale:1.28,lastHp:Number(h.hp)||0,hitAt:-10,phase:(String(h.id).charCodeAt(2)||0)*.13,lastAction:"idle",lastAttacks:Number(h.combatCounters?.attacks)||0,lastShieldTicks:Number(h.shieldTicks)||0};return g;
+ g.userData={leftArm,rightArm,hands,legs,aura,baseY:0,gearTier,legendRing,pet,shoulders,cape,headPivot,weapon,offhand,shield,activityBadge,activitySymbols,classHeadpiece,equippedWeapon,equippedArmor,equippedAccessory,equipmentSignature:JSON.stringify([equipped,affixes,h.gearLevel||h.gear||0]),baseScale:1.28,lastHp:Number(h.hp)||0,hitAt:-10,phase:(String(h.id).charCodeAt(2)||0)*.13,lastAction:"idle",lastAttacks:Number(h.combatCounters?.attacks)||0,lastShieldTicks:Number(h.shieldTicks)||0};return g;
 }
 function makeMonster(m,index=0){
  const type=String(m.type||"");
@@ -567,7 +610,12 @@ function positionForMonster(m,index,state){
 }
 function syncGroup(map,items,make,key,place,kind){
  const keep=new Set();
- for(let i=0;i<items.length;i++){const item=items[i];if(item.alive===false)continue;const id=key(item,i);keep.add(id);let g=map.get(id);if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){
+ for(let i=0;i<items.length;i++){const item=items[i];if(item.alive===false)continue;const id=key(item,i);keep.add(id);let g=map.get(id);
+ if(kind==="hunter"&&g){
+  const signature=JSON.stringify([item.equipment||{},item.equipmentAffixes||{},item.gearLevel||item.gear||0]);
+  if(signature!==g.userData.equipmentSignature){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});map.delete(id);g=null;}
+ }
+ if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){
  const u=g.userData,t=clock.getElapsedTime()+u.phase,attack=item.action==="attack",walk=item.action==="hunt",cycle=t*8.5,pulse=Math.sin(cycle);
  if(Number(item.hp)<(u.lastHp??Number(item.hp)))u.hitAt=t;u.lastHp=Number(item.hp)||0;
  const hitAge=t-(u.hitAt??-10),hitPulse=hitAge>=0&&hitAge<.24?Math.sin(hitAge/.24*Math.PI):0;
