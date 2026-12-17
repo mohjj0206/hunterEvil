@@ -197,6 +197,67 @@ function makeBuilding(id,b,level=1){
  const clothBanner=shadow(add(root,new THREE.ConeGeometry(.9,1.55,4),-w*.38,h+.65,d/2+.42));clothBanner.material=mat(s[2]);clothBanner.rotation.z=Math.PI;
  if(id==="forge"){const chimney=shadow(add(root,new THREE.BoxGeometry(1.5,5,1.5),w*.28,h+3,d*.18));chimney.material=dark;const fire=add(root,new THREE.SphereGeometry(.75,8,8),w*.28,h+5.5,d*.18);fire.material=mat("#ff8b3d",.3,0,"#ff4b1e");}
  if(id==="fountain"){const basin=shadow(add(root,new THREE.CylinderGeometry(4.2,4.8,1.1,16),0,1,d+3));basin.material=mat("#788d91",.35,.35);const water=add(root,new THREE.CylinderGeometry(3.8,3.8,.18,20),0,1.65,d+3);water.material=mat("#45b8c5",.2,.2,"#1c9cb8");}
+ // Every facility gets a readable trade silhouette and functional-looking props.
+ const front=d/2+.58,accent=trim,metalwork=mat("#59636a",.28,.78),woodwork=mat("#76513a"),glow=mat(s[2],.2,.12,s[2]);
+ const addProp=(geo,x,y,z,material,rotationY=0)=>{const mesh=shadow(add(root,geo,x,y,z));mesh.material=material;mesh.rotation.y=rotationY;return mesh;};
+ if(id==="weaponShop"){
+  addProp(new THREE.BoxGeometry(w*.72,.35,.9),0,1.65,front+.25,woodwork);
+  for(let i=0;i<3;i++){const blade=addProp(new THREE.BoxGeometry(.16,2.15,.12),-1.65+i*1.65,3.05,front+.32,metalwork);blade.rotation.z=(i-1)*-.16;addProp(new THREE.ConeGeometry(.16,.48,4),-1.65+i*1.65,4.35,front+.32,accent);}
+  addProp(new THREE.TorusGeometry(.72,.12,7,20),0,5.15,front+.3,accent);
+ }else if(id==="armorShop"){
+  addProp(new THREE.BoxGeometry(2.5,2.4,.35),0,3.05,front+.35,metalwork);
+  addProp(new THREE.ConeGeometry(1.15,1.2,5),0,4.65,front+.35,accent);
+  addProp(new THREE.TorusGeometry(.82,.13,7,24),0,3.05,front+.58,glow);
+ }else if(id==="accessoryShop"){
+  for(let i=0;i<3;i++){const ring=addProp(new THREE.TorusGeometry(.55+i*.18,.075,7,24),-1.55+i*1.55,3.35,front+.3,accent);ring.rotation.x=Math.PI/2;}
+  addProp(new THREE.OctahedronGeometry(.8,1),0,4.55,front+.4,glow);
+ }else if(id==="potionShop"||id==="alchemist"){
+  for(let i=0;i<4;i++){const x=-2.1+i*1.4,color=i%2?mat("#67c6a5",.22,.12,"#36d399"):mat("#b77bdf",.2,.1,"#a855f7");
+   addProp(new THREE.CylinderGeometry(.38,.48,1.25,10),x,2.25,front+.35,color);
+   addProp(new THREE.SphereGeometry(.42,10,8),x,2.95,front+.35,color);
+   addProp(new THREE.CylinderGeometry(.13,.13,.28,8),x,3.3,front+.35,metalwork);
+  }
+  if(id==="alchemist"){const orb=addProp(new THREE.IcosahedronGeometry(.82,2),0,5,front+.4,glow);orb.scale.set(1,1.25,1);}
+ }else if(id==="refinery"||id==="forge"){
+  for(const x of [-w*.28,w*.28]){addProp(new THREE.CylinderGeometry(.58,.78,4.8,9),x,h+2.6,-d*.12,dark);addProp(new THREE.ConeGeometry(.72,.8,9),x,h+5.2,-d*.12,metalwork);}
+  addProp(new THREE.BoxGeometry(2.6,2.1,.7),0,1.7,front+.28,dark);
+  addProp(new THREE.SphereGeometry(.72,10,8),0,2.4,front+.7,glow);
+ }else if(id==="processing"){
+  for(let i=0;i<3;i++){const gear=addProp(new THREE.TorusGeometry(.7+i*.12,.16,6,16),-1.8+i*1.8,3.1,front+.28,metalwork);gear.rotation.x=Math.PI/2;}
+  addProp(new THREE.BoxGeometry(w*.68,.55,.5),0,1.5,front+.35,woodwork);
+ }else if(id==="courage"){
+  addProp(new THREE.CylinderGeometry(.72,1.15,7.5,8),0,4.2,front+.2,stone);
+  addProp(new THREE.OctahedronGeometry(1.05,1),0,8.7,front+.2,glow);
+  addProp(new THREE.TorusGeometry(1.55,.1,6,24),0,8.7,front+.2,accent);
+ }else if(id==="exchange"||id==="bank"){
+  addProp(new THREE.BoxGeometry(w*.76,.45,.7),0,1.55,front+.28,woodwork);
+  if(id==="exchange"){
+   addProp(new THREE.CylinderGeometry(.12,.12,2.5,8),0,3.15,front+.3,metalwork);
+   addProp(new THREE.BoxGeometry(3.8,.16,.18),0,4.35,front+.3,accent);
+   for(const x of [-1.5,1.5]){addProp(new THREE.CylinderGeometry(.08,.08,1.15,8),x,3.75,front+.3,metalwork);addProp(new THREE.TorusGeometry(.58,.07,5,18),x,3.15,front+.3,glow);}
+  }else{
+   for(const x of [-2.3,0,2.3]){addProp(new THREE.CylinderGeometry(.34,.42,4.3,10),x,2.95,front+.25,accent);addProp(new THREE.CylinderGeometry(.48,.48,.25,10),x,5.15,front+.25,glow);}
+   addProp(new THREE.CylinderGeometry(.9,.9,.24,12),0,5.65,front+.25,glow);
+  }
+ }else if(id==="bounty"){
+  addProp(new THREE.BoxGeometry(w*.72,2.65,.32),0,3.1,front+.28,woodwork);
+  for(let i=0;i<4;i++){addProp(new THREE.BoxGeometry(.72,.85,.12),-2.1+(i%2)*2.8,2.75+Math.floor(i/2)*.8,front+.48,i%2?accent:glow);}
+  for(const x of [-2.7,2.7])addProp(new THREE.SphereGeometry(.12,7,6),x,4.5,front+.5,metalwork);
+ }else if(id==="warehouse"){
+  for(let i=0;i<5;i++){const x=-2.25+(i%3)*2.15,y=1.5+Math.floor(i/3)*1.2;addProp(new THREE.BoxGeometry(1.7,1.15,1.35),x,y,front+.45,woodwork);addProp(new THREE.BoxGeometry(1.8,.13,1.42),x,y,front+.45,accent);}
+ }else if(id==="training"){
+  for(const x of [-2.15,2.15]){addProp(new THREE.CylinderGeometry(.12,.16,3.8,7),x,2.8,front+.35,woodwork);addProp(new THREE.CylinderGeometry(.9,.9,.2,12),x,4.35,front+.35,accent);addProp(new THREE.SphereGeometry(.25,8,7),x,4.35,front+.48,glow);}
+ }else if(id==="library"||id==="academy"){
+  for(let i=0;i<4;i++){const book=addProp(new THREE.BoxGeometry(.58,1.15,.4),-1.8+i*1.2,2.1,front+.34,[mat("#8e5144"),mat("#456b58"),mat("#4f5d8c"),mat("#b18a4c")][i]);book.rotation.z=(i-1.5)*.05;}
+  addProp(new THREE.OctahedronGeometry(.68,1),0,5.1,front+.35,glow);
+ }else if(id==="restaurant"||id==="tavern"){
+  addProp(new THREE.BoxGeometry(w*.72,1.1,.55),0,1.35,front+.3,woodwork);
+  addProp(new THREE.CylinderGeometry(.48,.42,.85,10),0,2.6,front+.42,accent);
+  addProp(new THREE.TorusGeometry(.48,.09,6,18),0,3.08,front+.42,glow);
+ }else if(id==="inn"){
+  addProp(new THREE.BoxGeometry(2.8,1.25,.3),0,3.2,front+.35,woodwork);
+  addProp(new THREE.SphereGeometry(.45,10,8),0,3.25,front+.55,glow);
+ }
  // Architectural progression: each tier adds visible construction, not just a global scale.
  const tier=Math.min(5,lv);
  if(tier>=2){
