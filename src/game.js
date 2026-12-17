@@ -1,5 +1,5 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
-import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies } from "./systems.js";
+import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
@@ -83,7 +83,7 @@ export function createInitialState() {
   return {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
     leather: 0, essence: 0, herbs: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
-    buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, hunters: structuredClone(initialHunters),
+    buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
     selectedHunterId: initialHunters[0].id, selectedBuildingId: "hall", tab: "hunters", expeditionParty: [], supplyLedger:{foodBought:0,potionsBought:0,goldSpent:0}, logs: ["村長，倖存者已在廢墟中建立臨時營地。", "獵人正在等待你的指示。"],
@@ -278,6 +278,7 @@ export function loadState(storage = globalThis.localStorage) {
     ensureHunterProgression(parsed);
     parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
     parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
+    ensureEconomyState(parsed);
     parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";

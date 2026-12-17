@@ -41,3 +41,73 @@ export function restockVillageSupplies(state){
   }
   return state.supplyLedger;
 }
+
+
+export const SHOP_CATALOG = {
+  ironSword:{shop:"weaponShop",price:150,restock:{iron:1},name:"精鋼長劍"},
+  hunterBow:{shop:"weaponShop",price:175,restock:{wood:2,leather:1},name:"獵魔長弓"},
+  guardianArmor:{shop:"armorShop",price:165,restock:{iron:2},name:"守護者鎧甲"},
+  lifeCharm:{shop:"accessoryShop",price:190,restock:{essence:1},name:"生命護符"},
+  potion:{shop:"potionShop",price:35,restock:{herbs:1,essence:1},name:"治療藥水"}
+};
+const SHOP_LIMIT=level=>Math.max(0,level*2);
+export function ensureEconomyState(state){
+  state.shopStock ||= {ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0};
+  for(const id of Object.keys(SHOP_CATALOG))state.shopStock[id] ??= 0;
+  state.productionLedger ||= {refinedIron:0,processedGoods:0,potions:0,itemsMade:0};
+  state.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
+  return state;
+}
+export function processVillageProduction(state){
+  ensureEconomyState(state);
+  const made={refinedIron:0,processedGoods:0,potions:0};
+  const refinery=state.buildings.refinery?.level||0;
+  const processing=state.buildings.processing?.level||0;
+  const alchemist=state.buildings.alchemist?.level||0;
+  for(let i=0;i<refinery&&state.iron>=2;i++){state.iron-=2;state.refinedIron++;made.refinedIron++;}
+  for(let i=0;i<processing&&state.wood>=2&&state.stone>=1;i++){state.wood-=2;state.stone--;state.processedGoods++;made.processedGoods++;}
+  for(let i=0;i<alchemist&&state.herbs>=1&&state.essence>=1;i++){state.herbs--;state.essence--;state.potions++;made.potions++;}
+  for(const [key,value] of Object.entries(made))state.productionLedger[key]=(state.productionLedger[key]||0)+value;
+  return made;
+}
+export function restockShopStock(state){
+  ensureEconomyState(state);
+  const made={};
+  for(const [id,item] of Object.entries(SHOP_CATALOG)){
+    const level=state.buildings[item.shop]?.level||0,limit=SHOP_LIMIT(level);
+    while(level>0&&state.shopStock[id]<limit&&Object.entries(item.restock).every(([key,value])=>(state[key]||0)>=value)){
+      for(const [key,value] of Object.entries(item.restock))state[key]-=value;
+      state.shopStock[id]++;made[id]=(made[id]||0)+1;
+      state.productionLedger.itemsMade++;
+    }
+  }
+  // Potions made by the alchemist are transferred into the potion shop's shelf.
+  const potionLimit=SHOP_LIMIT(state.buildings.potionShop?.level||0);
+  const potionTransfer=Math.min(state.potions,Math.max(0,potionLimit-state.shopStock.potion));
+  if(potionTransfer>0){state.potions-=potionTransfer;state.shopStock.potion+=potionTransfer;made.potion=(made.potion||0)+potionTransfer;}
+  return made;
+}
+export function processHunterShopping(state,hunter){
+  ensureEconomyState(state);
+  if(!hunter||hunter.hp<=0||hunter.command==="rest")return {bought:[]};
+  const bought=[];
+  // Hunters carry a healing potion and use it before retreating to the infirmary.
+  if(hunter.hp<hunter.maxHp*.62&&state.shopStock.potion>0&&state.gold>=SHOP_CATALOG.potion.price){
+    state.gold-=SHOP_CATALOG.potion.price;state.shopStock.potion--;
+    hunter.hp=Math.min(hunter.maxHp,hunter.hp+48);bought.push("potion");
+  }
+  const desired={weapon:hunter.classId==="ranger"?"hunterBow":"ironSword",armor:"guardianArmor",accessory:"lifeCharm"};
+  for(const [slot,id] of Object.entries(desired)){
+    if(hunter.equipment?.[slot]||!state.buildings[SHOP_CATALOG[id].shop]?.level)continue;
+    const item=SHOP_CATALOG[id];
+    if(state.shopStock[id]<1||state.gold<item.price)continue;
+    state.gold-=item.price;state.shopStock[id]--;
+    state.inventory[id]=(state.inventory[id]||0)+1;
+    const result=equipGear(state,hunter.id,id);
+    if(result.ok)bought.push(id);
+    else {state.gold+=item.price;state.shopStock[id]++;}
+  }
+  if(bought.length)state.logs?.unshift(`${hunter.name} 自行採購：${bought.map(id=>SHOP_CATALOG[id].name).join("、")}。`);
+  if(state.logs)state.logs=state.logs.slice(0,7);
+  return {bought};
+}
