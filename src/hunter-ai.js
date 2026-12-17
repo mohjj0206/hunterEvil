@@ -1,22 +1,37 @@
 export const PERSONALITY_RETREAT = {勇敢:.18,謹慎:.55,急性子:.28,樂觀:.32,膽小:.68,勤勉:.38};
 export function getHunterRetreatThreshold(hunter){
   const value=hunter.personalityData?.retreat??PERSONALITY_RETREAT[hunter.personality]??.38;
-  return Math.max(.15,Math.min(.72,value));
+  const reincarnationBonus=Math.min(.08,(hunter.reincarnations||0)*.012);
+  return Math.max(.15,Math.min(.78,value-reincarnationBonus));
+}
+export function getHunterBagWeight(hunter){
+  return Object.values(hunter?.bag||{}).reduce((sum,n)=>sum+Math.max(0,Number(n)||0),0);
 }
 export function selectMonsterTarget(hunter,monsters=[]){
   const candidates=monsters.filter(m=>m.alive&&m.hp>0);
   if(!candidates.length)return null;
   const cautious=getHunterRetreatThreshold(hunter)>=.5;
+  const classPreference={berserker:["wolf","berserk"],ranger:["frost","dragon"],paladin:["armored","curse"],wizard:["armored","poison"],darkknight:["drain","berserk"]}[hunter.classId]||[];
   return candidates.map(m=>{
     const distance=Math.hypot((m.x||0)-(hunter.x||0),(m.y||0)-(hunter.y||0));
     const healthRatio=m.hp/Math.max(1,m.maxHp||m.hp);
     const eliteBonus=m.elite?(hunter.hp/hunter.maxHp>.72&&!cautious?-22:18):0;
+    const bossPenalty=m.boss&&hunter.hp/hunter.maxHp<.7?24:0;
+    const classBonus=classPreference.includes(m.trait)?-13:0;
+    const woundedBonus=healthRatio<.3?-7:0;
     const focusBonus=hunter.target===m.id?-9:0;
-    return {monster:m,score:distance*.045+healthRatio*9+eliteBonus+focusBonus};
+    return {monster:m,score:distance*.045+healthRatio*9+eliteBonus+bossPenalty+classBonus+woundedBonus+focusBonus};
   }).sort((a,b)=>a.score-b.score)[0].monster;
 }
 export function shouldReturnToTrade(hunter,state){
   if(!state?.buildings?.exchange?.level)return false;
-  const weight=Object.values(hunter.bag||{}).reduce((sum,n)=>sum+(Number(n)||0),0);
+  const weight=getHunterBagWeight(hunter);
   return weight>=Math.max(4,Math.floor((hunter.bagCapacity||18)*.72));
+}
+export function getHunterCombatReadiness(hunter,monster){
+  const ratio=hunter.hp/Math.max(1,hunter.maxHp);
+  if(ratio<getHunterRetreatThreshold(hunter))return "retreat";
+  if(monster?.boss&&ratio<.7)return "avoid-boss";
+  if((hunter.energy||0)<12)return "fatigued";
+  return "ready";
 }
