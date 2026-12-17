@@ -350,3 +350,24 @@ test("building landmark props are attached to each building root and inherit upg
  assert.match(source,/const tier=Math\.min\(5,lv\)/);
  assert.match(source,/root\.userData=\{id,level:lv,tier/);
 });
+
+test("all gameplay building IDs have named 3D styles and readable sign labels",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ for(const id of ["hall","exchange","bounty","restaurant","tavern","inn","infirmary","training","academy","forge","weaponShop","armorShop","accessoryShop","potionShop","refinery","processing","alchemist","bank","courage","fountain","library","warehouse"]){
+  assert.ok(source.includes(id+":[\""),"missing style for "+id);
+  assert.ok(source.includes(id+':"'),"missing sign label for "+id);
+ }
+ assert.match(source,/new THREE\.CanvasTexture\(signCanvas\)/);
+ assert.match(source,/new THREE\.PlaneGeometry\(2\.55,\.72\)/);
+});
+test("village residents follow schedules to real built facilities rather than wandering around a fixed home",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/guard:\["bounty","hall"\]/);
+ assert.match(source,/merchant:\["exchange","weaponShop","armorShop","accessoryShop","potionShop"\]/);
+ assert.match(source,/smith:\["forge","refinery","processing","alchemist"\]/);
+ assert.match(source,/villager:\["restaurant","tavern","inn","infirmary","training","library","academy","warehouse"\]/);
+ assert.match(source,/state\?\.buildings\?\.\[id\]\?\.level/);
+ assert.match(source,/buildingMeshes\.has\(id\)/);
+ assert.match(source,/function updateVillageActors\(t,state=lastState\)/);
+ assert.match(source,/updateVillageActors\(t,lastState\)/);
+});

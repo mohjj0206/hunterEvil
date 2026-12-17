@@ -156,7 +156,8 @@ function makeVillageActor(x,z,role="villager",index=0){
  for(const px of [-.28,.28]){const pivot=new THREE.Group();pivot.position.set(px,1.45,0);g.add(pivot);const leg=shadow(add(pivot,new THREE.CapsuleGeometry(.22,.95,4,7),0,-.48,0));leg.material=dark;legs.push(pivot);}
  if(role==="guard"||role==="merchant"){const hat=shadow(add(g,new THREE.ConeGeometry(.58,.62,6),0,4.05,0));hat.material=role==="guard"?metal:cloth;}
  const tool=role==="smith"?shadow(add(g,new THREE.BoxGeometry(.18,1.45,.22),.9,3.05,.1)):null;if(tool)tool.material=metal;
- g.userData={homeX:x,homeZ:z,phase:index*1.73,speed:.42+(index%3)*.11,role,arms,legs,tool};group.add(g);villageActors.push(g);return g;
+ const routes={guard:["bounty","hall"],merchant:["exchange","weaponShop","armorShop","accessoryShop","potionShop"],smith:["forge","refinery","processing","alchemist"],villager:["restaurant","tavern","inn","infirmary","training","library","academy","warehouse"]};
+ g.userData={homeX:x,homeZ:z,phase:index*1.73,speed:.42+(index%3)*.11,role,route:routes[role]||routes.villager,arms,legs,tool};group.add(g);villageActors.push(g);return g;
 }
 function makeBuilding(id,b,level=1){
  const root=new THREE.Group();const lv=Math.max(1,level);
@@ -166,7 +167,12 @@ function makeBuilding(id,b,level=1){
  tavern:["#a8794f","#4b6845","#e9c17b"],training:["#aa936c","#67513d","#d7c08c"],
  academy:["#b4a17b","#515b79","#e3d09b"],forge:["#85705b","#44464f","#e6a05c"],
  library:["#9f8b70","#43584b","#d8c38e"],warehouse:["#a1845e","#594535","#d3b17c"],
- bank:["#b29b71","#526070","#e4d09b"],fountain:["#8b9c91","#547d91","#b8e7e3"]
+ bank:["#b29b71","#526070","#e4d09b"],fountain:["#8b9c91","#547d91","#b8e7e3"],
+ exchange:["#b49a6c","#53616a","#e6ce91"],bounty:["#9c754f","#674332","#e6b86e"],
+ weaponShop:["#9a7957","#4c3d35","#d9c08a"],armorShop:["#89929a","#485765","#e1d4b4"],
+ accessoryShop:["#a18b68","#584a67","#e5c77f"],potionShop:["#8b9c83","#435c55","#a9e5c8"],
+ refinery:["#887564","#4b4a4c","#e99a5d"],processing:["#a68b65","#66503b","#d7b57d"],
+ alchemist:["#8d829f","#51416b","#c8a8f0"],courage:["#9e916f","#574b3b","#f1d18a"]
  };
  const s=styles[id]||["#b28b5b","#69483b","#d9bb83"],wall=textured("stone",.88),roof=textured("roof",.76),trim=mat(s[2],.5,.15),dark=mat("#3a2b26");wall.color.set(s[0]);roof.color.set(s[1]);
  const w=(b.width||2)*3.8,d=(b.height||2)*3.8,h=5.6+Math.min(2,lv*.45);
@@ -182,6 +188,14 @@ function makeBuilding(id,b,level=1){
  const lintel=add(root,new THREE.BoxGeometry(.5,.35,2.1),0,3.9,d/2+.15);lintel.material=trim;
  const sign=add(root,new THREE.BoxGeometry(2.8,.85,.22),0,5.1,d/2+.25);sign.material=mat("#35291e");
  const signText=add(root,new THREE.BoxGeometry(1.9,.12,.08),0,5.1,d/2+.39);signText.material=trim;
+ const buildingNames={hall:"冒險者會館",exchange:"交易所",bounty:"委託所",restaurant:"餐廳",tavern:"酒館",inn:"旅館",infirmary:"治療所",training:"修煉場",academy:"魔法學院",forge:"鍛造工坊",weaponShop:"武器商店",armorShop:"防具商店",accessoryShop:"飾品商店",potionShop:"藥水商店",refinery:"精煉廠",processing:"加工坊",alchemist:"煉金工房",bank:"銀行",courage:"勇氣紀念碑",fountain:"生命之泉",library:"知識圖書館",warehouse:"村莊倉庫"};
+ const signCanvas=document.createElement("canvas");signCanvas.width=512;signCanvas.height=144;
+ const signCtx=signCanvas.getContext("2d");signCtx.fillStyle="#30251d";signCtx.fillRect(0,0,512,144);
+ signCtx.strokeStyle="#d9bb83";signCtx.lineWidth=8;signCtx.strokeRect(7,7,498,130);
+ signCtx.fillStyle="#f5dfad";signCtx.font="bold 54px Microsoft JhengHei, sans-serif";signCtx.textAlign="center";signCtx.textBaseline="middle";signCtx.fillText(buildingNames[id]||id,256,72);
+ const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+ const signPlate=add(root,new THREE.PlaneGeometry(2.55,.72),0,5.1,d/2+.405);
+ signPlate.material=new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide});
  const timber=textured("wood",.88),stone=textured("stone",.94);
  for(const x of [-w/2+.32,w/2-.32])for(const z of [-d/2+.32,d/2-.32]){
   const post=shadow(add(root,new THREE.BoxGeometry(.42,h+.35,.42),x,.8+h/2,z));post.material=timber;
@@ -748,13 +762,22 @@ function syncState(state){
  syncUnitHud(state);
 }
 
-function updateVillageActors(t){
+function updateVillageActors(t,state=lastState){
  for(const actor of villageActors){const u=actor.userData,phase=t*u.speed+u.phase;
-  actor.position.x=u.homeX+Math.sin(phase)*2.1;actor.position.z=u.homeZ+Math.cos(phase*.8)*1.6;
-  actor.rotation.y=Math.sin(phase*.55)*.32;
-  const walking=Math.sin(phase*2.2);
-  u.legs.forEach((leg,i)=>leg.rotation.x=walking*(i===0?1:-1)*.24);
-  u.arms.forEach((arm,i)=>{const idle=Math.sin(phase*1.4+i)*.08;arm.rotation.x=u.role==="smith"&&i===0?-.9+Math.max(0,Math.sin(phase*4))*.85:walking*(i===0?-1:1)*.16+idle;});
+  // Residents only visit facilities that are actually built and placed in the live village.
+  const stops=(u.route||[]).filter(id=>(state?.buildings?.[id]?.level||0)>0&&buildingMeshes.has(id));
+  const pointFor=id=>{const building=buildingMeshes.get(id);return building?{x:building.position.x,z:building.position.z+8}:{x:u.homeX,z:u.homeZ};};
+  const route=stops.length?stops:[null],cycle=t/22+u.phase*.31,slot=Math.floor(cycle)%route.length,progress=cycle-Math.floor(cycle);
+  const from=pointFor(route[slot]),to=pointFor(route[(slot+1)%route.length]);
+  const moving=route.length>1;
+  const blend=moving?progress:0;
+  actor.position.x=from.x+(to.x-from.x)*blend+Math.sin(phase*.8)*.7;
+  actor.position.z=from.z+(to.z-from.z)*blend+Math.cos(phase*.65)*.7;
+  if(moving){const dx=to.x-from.x,dz=to.z-from.z;if(Math.hypot(dx,dz)>.1)actor.rotation.y=Math.atan2(dx,dz);}
+  else actor.rotation.y=Math.sin(phase*.55)*.32;
+  const walking=moving?Math.sin(progress*Math.PI*2+phase)*.85:Math.sin(phase*2.2)*.18;
+  u.legs.forEach((leg,i)=>leg.rotation.x=walking*(i===0?1:-1)*.34);
+  u.arms.forEach((arm,i)=>{const idle=Math.sin(phase*1.4+i)*.08;arm.rotation.x=u.role==="smith"&&i===0?-.9+Math.max(0,Math.sin(phase*4))*.85:walking*(i===0?-1:1)*.2+idle;});
   if(u.tool)u.tool.rotation.z=-.35+Math.max(0,Math.sin(phase*4))*.55;
  }
 }
@@ -763,7 +786,7 @@ function animate(){
  const daylight=(Math.sin(t*.035-Math.PI/2)+1)*.5;
  if(sunLight)sunLight.intensity=1.05+daylight*1.4;
  if(hemiLight)hemiLight.intensity=.68+daylight*.52;
- updateVillageActors(t);
+ updateVillageActors(t,lastState);
  renderer.toneMappingExposure=.92+daylight*.24;
  for(const field of biomeAtmospheres){const attr=field.particles.geometry.attributes.position,array=attr.array;for(let i=0;i<field.count;i++){const k=i*3;array[k]+=field.velocities[k];array[k+1]+=field.velocities[k+1];array[k+2]+=field.velocities[k+2];if(array[k+1]>37){array[k+1]=1;array[k]=Math.sin(i*12.989)*62;array[k+2]=Math.cos(i*9.173)*62;}if(array[k+1]<1){array[k+1]=36;array[k]=Math.sin(i*7.31)*62;array[k+2]=Math.cos(i*5.17)*62;}}attr.needsUpdate=true;}
  for(const g of hunterMeshes.values()){const u=g.userData;u.aura.rotation.z=t*.35;if(u.legendRing)u.legendRing.rotation.z=-t*.48;if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}if(u.activityBadge?.visible){u.activityBadge.position.y=6.25+Math.sin(t*2.8)*.16;u.activityBadge.rotation.y=t*.42;}}
