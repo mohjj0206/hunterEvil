@@ -53,3 +53,11 @@ button:active:not(:disabled){transform:translateY(1px);box-shadow:0 0 0 #33291e}
 #message{color:#f0d69c;font-weight:650}
 .speed-control select{border-radius:3px;border-color:#92794f;background:#21362a}
 @media(max-width:760px){#app{padding:9px}.topbar h1{font-size:24px}.resource-strip{grid-template-columns:repeat(3,minmax(0,1fr))}section{padding:12px}.world-frame canvas{min-height:0;object-fit:contain}}
+
+/* Full 3D WebGL world viewport */
+.world-frame{position:relative;background:#111a20;border:2px solid #9b8151;box-shadow:0 0 0 1px #d9c18b55,0 14px 36px #0009}
+.world-frame:after{content:none}
+.three-world{position:relative;width:100%;height:clamp(440px,66vw,720px);min-height:440px;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#425347,#17231f 68%,#0c1416)}
+.three-world canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.world-hint{position:absolute;right:12px;bottom:12px;padding:7px 11px;border:1px solid #c7a66b88;border-radius:4px;background:#101a1bd9;color:#f0d9aa;font-size:11px;pointer-events:none;box-shadow:0 3px 12px #0008}
+@media(max-width:760px){.three-world{height:58vh;min-height:360px}.world-hint{left:8px;right:8px;bottom:8px;text-align:center;font-size:10px}}
