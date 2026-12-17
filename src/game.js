@@ -114,7 +114,7 @@ export function createZoneMonsters(zoneId = "corruptedForest", difficultyId = "n
       hp: Math.round(hp * scale), maxHp: Math.round(hp * scale), elite, boss, trait,
       attack: Math.round((zone.attack || zone.hp * .12) * mode.attack * (elite ? 1.55 : 1 + (i % 3) * .08)),
       armor: Math.round(((zone.armor || 0) + (elite ? 4 : 0) + (trait === "armored" ? 5 : 0)) * Math.sqrt(mode.hp)),
-      attackCooldown: 0, x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0
+      attackCooldown: 0, phase: 1, lastLoot: [], lastKillerId: null, x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0
     };
   });
 }
@@ -173,6 +173,26 @@ export function gainExperience(hunter, amount) {
     levels++;
   }
   return levels;
+}
+
+export function recordMonsterLoot(monster, hunter, item, amount = 1) {
+  const result = collectHunterLoot(hunter, item, amount);
+  if (result.accepted > 0) {
+    monster.lastLoot ||= [];
+    const existing = monster.lastLoot.find(drop => drop.item === item);
+    if (existing) existing.amount += result.accepted;
+    else monster.lastLoot.push({ item, amount: result.accepted });
+  }
+  return result;
+}
+
+export function updateMonsterPhase(state, monster) {
+  if (!monster?.boss || !monster.maxHp || monster.hp <= 0) return false;
+  const phase = monster.hp / monster.maxHp <= 0.65 ? 2 : 1;
+  if ((monster.phase || 1) === phase) return false;
+  monster.phase = phase;
+  if (phase === 2) addLog(state, `⚠️ ${monster.type} 進入狂暴第二階段！攻擊威力提升，注意首領範圍攻擊。`);
+  return true;
 }
 
 export function canAfford(state, cost) {
@@ -400,7 +420,7 @@ export function simulateTick(state) {
   for (const monster of state.monsters) {
     if (!monster.alive && monster.respawn > 0) {
       monster.respawn--;
-      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; }
+      if (monster.respawn === 0) { monster.alive = true; monster.hp = monster.maxHp; monster.phase = 1; monster.lastLoot = []; monster.lastKillerId = null; }
     }
   }
 
@@ -446,10 +466,12 @@ export function simulateTick(state) {
         const combat = resolveHunterAttack(hunter, target, state, {attack:skillMods.attack+equipmentMods.attack,hp:skillMods.hp+equipmentMods.hp});
         const damage = Math.max(1, Math.round(combat.damage * (1 + skillMods.attack + equipmentMods.attack)));
         target.hp -= damage;
+        updateMonsterPhase(state, target);
         hunter.cooldown = combat.cooldown;
         if (combat.heal > 0) hunter.hp = Math.min(hunter.maxHp, hunter.hp + combat.heal);
         if (combat.log) addLog(state, combat.log);
         if (target.hp <= 0) {
+          target.lastKillerId = hunter.id; target.lastLoot = [];
           target.alive = false; target.respawn = 24; hunter.kills++; state.totalKills++;
           const mode = DIFFICULTY_MODES[state.difficultyId] || DIFFICULTY_MODES.normal;
           const gold = Math.round((12 + Math.floor(Math.random() * 8)) * mode.reward * (1 + (hunter.goldBonus || 0)));
@@ -458,11 +480,11 @@ export function simulateTick(state) {
           state.gold += Math.round(gold * reward);
           const lootBonus = 1 + skillMods.loot + equipmentMods.loot + getVillageResearchModifiers(state).loot;
           const rarity = rollLootRarity(target, hunter);
-          if (rarity === "rare") { collectHunterLoot(hunter,"monsterCores",1);collectHunterLoot(hunter,"rareEssence",1); }
-          else if (rarity === "uncommon") collectHunterLoot(hunter,"monsterCores",1);
+          if (rarity === "rare") { recordMonsterLoot(target,hunter,"monsterCores",1);recordMonsterLoot(target,hunter,"rareEssence",1); }
+          else if (rarity === "uncommon") recordMonsterLoot(target,hunter,"monsterCores",1);
           const dropChance = {wood:.72,stone:.55,leather:.65,essence:.52,herbs:.45,iron:.35,monsterCores:.18,rareEssence:.09,ancientRelic:.025,demonSigil:.035};
           for (const item of zone.drops) {
-            if (Math.random() < Math.min(.95, (dropChance[item] || .2) * lootBonus * mode.drops * (target.boss ? 2.4 : 1))) collectHunterLoot(hunter,item,1);
+            if (Math.random() < Math.min(.95, (dropChance[item] || .2) * lootBonus * mode.drops * (target.boss ? 2.4 : 1))) recordMonsterLoot(target,hunter,item,1);
           }
           hunter.goldEarned += Math.round(gold * reward);
           const levels = gainExperience(hunter, 18);

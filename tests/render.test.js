@@ -482,3 +482,22 @@ test("boss attack telegraphs have a larger arena-wide danger ring and longer war
  assert.match(telegraph,/life:boss\?1\.15:\.72/);
  assert.match(telegraph,/const spokes=new THREE\.Group\(\)/);
 });
+
+test("monster death renders item-specific loot orbs that fly to the hunter who collected them",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function spawnLootPickupFlow\(monster,index,state\)/);
+ assert.match(source,/monster\.lastLoot/);
+ assert.match(source,/monster\.lastKillerId/);
+ assert.match(source,/kind:"lootPickup"/);
+ assert.match(source,/e\.visual\.position\.lerpVectors\(e\.from,e\.to,eased\)/);
+ assert.match(source,/spawnLootPickupFlow\(monster,i,state\)/);
+ for(const item of ["wood","stone","leather","essence","herbs","iron","monsterCores","rareEssence","ancientRelic","demonSigil"])assert.ok(source.includes(item+":"),"missing loot visual palette for "+item);
+});
+test("boss second phase is supported by live simulation and has a distinct combat escalation cue",()=>{
+ const game=readFileSync(new URL("../src/game.js",import.meta.url),"utf8");
+ const combat=readFileSync(new URL("../src/combat.js",import.meta.url),"utf8");
+ assert.match(game,/updateMonsterPhase\(state,\s*target\)/);
+ assert.match(game,/狂暴第二階段/);
+ assert.match(combat,/phaseTwo\s*\?\s*1\.3\s*:\s*1/);
+ assert.match(combat,/phaseTwo\s*\?\s*4\s*:\s*3/);
+});

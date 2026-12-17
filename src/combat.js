@@ -27,15 +27,19 @@ export function resolveMonsterAttack(monster, hunter, modifiers = {}) {
   const shield = (hunter.shieldTicks || 0) > 0 ? 0.45 : 1;
   if (hunter.shieldTicks > 0) hunter.shieldTicks--;
   const trait = monster.trait;
-  let status = special ? "bleedTicks" : null, duration = special ? 3 : 0;
-  let secondaryStatus = null, secondaryDuration = 0, multiplier = special ? 1.7 : 1;
+  const phaseTwo = !!monster.boss && Number(monster.hp || 0) / Math.max(1, Number(monster.maxHp || 1)) <= 0.65;
+  let status = special ? "bleedTicks" : null, duration = special ? (phaseTwo ? 4 : 3) : 0;
+  let secondaryStatus = null, secondaryDuration = 0, multiplier = (special ? 1.7 : 1) * (phaseTwo ? 1.3 : 1);
   if (special && trait === "poison") { secondaryStatus = "poisonTicks"; secondaryDuration = 4; }
   if (special && trait === "curse") { secondaryStatus = "curseTicks"; secondaryDuration = 4; }
-  if (special && trait === "drain") { multiplier = 1.9; }
-  if (special && trait === "berserk") { multiplier = 2.15; }
-  if (trait === "frost" && special) { secondaryStatus = "slowTicks"; secondaryDuration = 3; }
+  if (special && trait === "drain") { multiplier *= 1.9 / 1.7; }
+  if (special && trait === "berserk") { multiplier *= 2.15 / 1.7; }
+  if (trait === "frost" && special) { secondaryStatus = "slowTicks"; secondaryDuration = phaseTwo ? 4 : 3; }
+  if (phaseTwo && secondaryStatus && secondaryDuration) secondaryDuration += 1;
   const damage = Math.max(1, Math.round(((monster.attack || 5) - (hunter.defense + (modifiers.defense || 0)) * 0.16) * guard * shield * multiplier));
-  return { damage, status, duration, secondaryStatus, secondaryDuration, log: special ? `${monster.type} 發動${trait==="poison"?"腐毒":trait==="curse"?"詛咒":trait==="drain"?"汲取":trait==="berserk"?"狂暴":trait==="frost"?"冰封":"強力"}攻擊！` : "" };
+  const attackName = trait==="poison"?"腐毒":trait==="curse"?"詛咒":trait==="drain"?"汲取":trait==="berserk"?"狂暴":trait==="frost"?"冰封":"強力";
+  const log = special ? `${monster.type} ${phaseTwo ? "狂暴第二階段・" : ""}發動${attackName}攻擊！` : phaseTwo ? `${monster.type} 的狂暴力量壓制了隊伍！` : "";
+  return { damage, status, duration, secondaryStatus, secondaryDuration, phase: phaseTwo ? 2 : 1, log };
 }
 export function tickCombatStatuses(hunter) {
   if (!hunter) return;
