@@ -433,3 +433,29 @@ test("supply-chain and alchemy research increase actual production output",()=>{
  const made=processVillageProduction(s);
  assert.equal(made.refinedIron,2);assert.equal(made.potions,3);
 });
+
+import { GEAR_SETS, getHunterGearSetProgress } from "../src/systems.js";
+test("three equipment sets unlock two-piece and full-set combat bonuses",()=>{
+ const h=createInitialState().hunters[0];
+ h.equipment={weapon:"demonBlade",armor:"demonMail",accessory:null};
+ const two=getEquipmentModifiers(h);assert.ok(two.attack>=.08);
+ h.equipment.accessory="demonPendant";
+ const full=getEquipmentModifiers(h);assert.ok(full.attack>=.13);assert.ok(full.loot>=.15);
+ assert.equal(getHunterGearSetProgress(h).find(x=>x.id==="demonHunter").count,3);
+ assert.equal(Object.keys(GEAR_SETS).length,3);
+});
+test("advanced gear crafting requires forge tiers and gear level requirements",()=>{
+ const s=createInitialState(),h=s.hunters[0];
+ s.buildings.forge.level=1;s.gold=10000;s.refinedIron=100;s.monsterCores=20;s.leather=50;s.essence=50;
+ assert.equal(craftGear(s,"demonBlade").ok,false);
+ s.buildings.forge.level=2;assert.equal(craftGear(s,"demonBlade").ok,true);
+ assert.equal(equipGear(s,h.id,"demonBlade").ok,false);
+ h.level=18;assert.equal(equipGear(s,h.id,"demonBlade").ok,true);
+ assert.equal(craftGear(s,"relicBlade").ok,false);
+});
+test("ancient and abyss equipment require their rare regional materials",()=>{
+ const s=createInitialState();s.buildings.forge.level=4;s.gold=50000;s.refinedIron=100;s.processedGoods=100;s.essence=100;s.ancientRelic=10;s.demonSigil=10;s.rareEssence=20;
+ assert.equal(craftGear(s,"relicBlade").ok,true);
+ assert.equal(craftGear(s,"abyssEdge").ok,true);
+ assert.equal(s.ancientRelic,8);assert.equal(s.demonSigil,7);
+});

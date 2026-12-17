@@ -97,7 +97,7 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
 export function createInitialState() {
   return {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
-    leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
+    leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, ancientRelic: 0, demonSigil: 0, zoneId: "corruptedForest",
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, research:{}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
@@ -307,7 +307,7 @@ export function loadState(storage = globalThis.localStorage) {
     ensureEconomyState(parsed);
     ensureVillageResearch(parsed);
     parsed.expeditionParty ||= [];
-    for (const key of ["leather","essence","herbs","monsterCores","rareEssence","refinedIron","processedGoods"]) parsed[key] ??= 0;
+    for (const key of ["leather","essence","herbs","monsterCores","rareEssence","refinedIron","processedGoods","ancientRelic","demonSigil"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
     const savedZone = HUNTING_ZONES[parsed.zoneId];
     parsed.monsters.forEach((monster,index)=>{ monster.trait ||= savedZone.traits[index % savedZone.traits.length]; monster.boss ??= !!monster.elite; monster.attack ||= savedZone.attack; monster.armor ??= savedZone.armor; });
