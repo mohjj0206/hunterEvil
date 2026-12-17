@@ -194,7 +194,7 @@ export function updateMonsterPhase(state, monster) {
   if (phase <= current) return false;
   monster.phase = phase;
   const nextSpecialDelay = phase === 3 ? 8 : 16;
-  if (Number.isFinite(state.tick)) monster.nextSpecialAtTick = Math.min(monster.nextSpecialAtTick ?? Infinity, state.tick + nextSpecialDelay);
+  if (Number.isFinite(state.tick)) monster.nextSpecialAtTick = state.tick + nextSpecialDelay;
   if (phase === 2) addLog(state, `⚠️ ${monster.type} 進入狂暴第二階段！攻擊威力提升，首領攻勢開始加快！`);
   if (phase === 3) addLog(state, `☠️ ${monster.type} 進入終焉第三階段！首領將連續施展致命攻擊！`);
   return true;
