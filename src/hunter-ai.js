@@ -35,3 +35,13 @@ export function getHunterCombatReadiness(hunter,monster){
   if((hunter.energy||0)<12)return "fatigued";
   return "ready";
 }
+
+/** Class combat spacing in world units: melee roles close in, ranged roles kite. */
+export function getHunterAttackRange(hunter){
+  return ({berserker:34,paladin:38,darkknight:44,ranger:92,wizard:82})[hunter?.classId]||40;
+}
+export function getHunterEngagementPoint(hunter,monster){
+  const range=getHunterAttackRange(hunter),dx=(hunter.x||0)-(monster.x||0),dy=(hunter.y||0)-(monster.y||0);
+  const length=Math.hypot(dx,dy)||1;
+  return {x:monster.x+dx/length*range*.72,y:monster.y+dy/length*range*.72};
+}

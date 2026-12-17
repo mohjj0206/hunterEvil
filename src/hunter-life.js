@@ -39,6 +39,7 @@ export function getHunterLifeStatus(hunter){
   if(hunter.hunger<20)return "飢餓";
   if(hunter.mood<20)return "士氣低落";
   if(factor<.95)return "狀態不佳";
+  if(hunter.waitingForService)return "等待補給";
   if(hunter.action==="sleep")return "休息中";
   if(hunter.action==="eat")return "用餐中";
   if(hunter.action==="relax")return "放鬆中";
