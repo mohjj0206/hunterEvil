@@ -69,7 +69,12 @@ function surfaceTexture(kind){
 const textured=(kind,roughness=.9)=>new THREE.MeshStandardMaterial({map:surfaceTexture(kind),roughness});
 const mat=(color,roughness=.82,metalness=0,emissive=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,...(emissive?{emissive,emissiveIntensity:.42}:{})});
 const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
-const add=(g,o,x=0,y=0,z=0)=>{o.position.set(x,y,z);g.add(o);return o;};
+// Accept either a ready Object3D or raw BufferGeometry. Scene builders use both.
+const add=(g,o,x=0,y=0,z=0)=>{
+ if(o?.isBufferGeometry)o=new THREE.Mesh(o,mat("#8a8a8a",.9));
+ if(!o?.isObject3D)throw new TypeError("add() expects a THREE.Object3D or BufferGeometry");
+ o.position.set(x,y,z);g.add(o);return o;
+};
 function shadow(mesh){mesh.castShadow=true;mesh.receiveShadow=true;return mesh;}
 function makeTree(group,x,z,scale=1,variant=0){
  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);
