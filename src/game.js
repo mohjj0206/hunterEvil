@@ -1,6 +1,7 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
 import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
+import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity } from "./combat.js";
 export const CLASSES = {
   berserker: { name: "狂戰士", color: "#c65a48", attack: 13, defense: 5, hp: 125, role: "近戰輸出" },
   ranger: { name: "遊俠", color: "#78a85a", attack: 11, defense: 6, hp: 100, role: "遠程輸出" },
@@ -74,7 +75,8 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
   const zone = HUNTING_ZONES[zoneId] || HUNTING_ZONES.corruptedForest;
   return Array.from({ length: 7 }, (_, i) => {
     const hp = zone.hp + (i % 3) * Math.round(zone.hp * 0.28);
-    return { id: `m-${zoneId}-${i}`, type: zone.monsterNames[i % zone.monsterNames.length], hp, maxHp: hp,
+    const elite = i === 6;
+    return { id: `m-${zoneId}-${i}`, type: elite ? `精英・${zone.monsterNames[i % zone.monsterNames.length]}` : zone.monsterNames[i % zone.monsterNames.length], hp: elite ? Math.round(hp * 2.2) : hp, maxHp: elite ? Math.round(hp * 2.2) : hp, elite, attack: Math.round(zone.hp * (elite ? 0.22 : 0.12)), armor: elite ? 3 : 0, attackCooldown: 0,
       x: 700 + (i % 4) * 62, y: 170 + Math.floor(i / 4) * 115, alive: true, respawn: 0 };
   });
 }
@@ -82,7 +84,7 @@ export function createZoneMonsters(zoneId = "corruptedForest") {
 export function createInitialState() {
   return {
     day: 1, tick: 0, gold: 900, food: 24, potions: 8, wood: 42, stone: 25, iron: 8,
-    leather: 0, essence: 0, herbs: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
+    leather: 0, essence: 0, herbs: 0, monsterCores: 0, rareEssence: 0, refinedIron: 0, processedGoods: 0, zoneId: "corruptedForest",
     buildings: structuredClone(initialBuildings), worldGrid: createWorldGrid(), inventory: {}, shopStock:{ironSword:0,hunterBow:0,guardianArmor:0,lifeCharm:0,potion:0}, productionLedger:{refinedIron:0,processedGoods:0,potions:0,itemsMade:0}, hunters: structuredClone(initialHunters),
     monsters: createZoneMonsters("corruptedForest"),
     expedition: null, expeditionHistory: [],
@@ -280,7 +282,7 @@ export function loadState(storage = globalThis.localStorage) {
     parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
     ensureEconomyState(parsed);
     parsed.expeditionParty ||= [];
-    for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
+    for (const key of ["leather","essence","herbs","monsterCores","rareEssence","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
     for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };
     parsed.logs ||= [];
@@ -343,6 +345,7 @@ export function simulateTick(state) {
   }
 
   for (const hunter of state.hunters) {
+    tickCombatStatuses(hunter);
     if (isHunterOnExpedition(state, hunter.id)) continue;
     hunter.serviceCooldown = Math.max(0, (hunter.serviceCooldown || 0) - 1);
     hunter.cooldown = Math.max(0, hunter.cooldown - 1);
@@ -373,11 +376,12 @@ export function simulateTick(state) {
     } else {
       hunter.action = "attack";
       if (hunter.cooldown === 0) {
-        const classMultiplier = ({ berserker: 1.18, ranger: 1.12, paladin: 0.92, wizard: 1.28, darkknight: 1.08 })[hunter.classId] || 1;
-        const skillMods = getSkillModifiers(hunter);
-        const damage = Math.max(2, Math.round(hunter.attack * (1 + skillMods.attack) * classMultiplier * (hunter.personalityData?.attack || 1)));
+        const combat = resolveHunterAttack(hunter, target, state);
+        const damage = combat.damage;
         target.hp -= damage;
-        hunter.cooldown = 4;
+        hunter.cooldown = combat.cooldown;
+        if (combat.heal > 0) hunter.hp = Math.min(hunter.maxHp, hunter.hp + combat.heal);
+        if (combat.log) addLog(state, combat.log);
         if (target.hp <= 0) {
           target.alive = false; target.respawn = 24; hunter.kills++; state.totalKills++;
           const gold = Math.round((12 + Math.floor(Math.random() * 8)) * (1 + (hunter.goldBonus || 0)));
@@ -385,6 +389,9 @@ export function simulateTick(state) {
           const reward = zone.reward;
           state.gold += Math.round(gold * reward);
           const lootBonus = 1 + skillMods.loot;
+          const rarity = rollLootRarity(target, hunter);
+          if (rarity === "rare") { state.monsterCores = (state.monsterCores || 0) + 1; state.rareEssence = (state.rareEssence || 0) + 1; }
+          else if (rarity === "uncommon") state.monsterCores = (state.monsterCores || 0) + 1;
           if (zone.drops.includes("wood")) state.wood += Math.random() < lootBonus ? 1 : 0;
           if (zone.drops.includes("stone") && Math.random() > 0.45 / lootBonus) state.stone += 1;
           if (zone.drops.includes("leather") && Math.random() > 0.35 / lootBonus) state.leather += 1;
@@ -396,10 +403,10 @@ export function simulateTick(state) {
           if (hunter.bounty) { state.gold += 18; state.ordersCompleted++; }
           addLog(state, `${hunter.name} 擊敗了${target.type}，帶回 ${gold} 金幣與狩獵材料。${levels ? ` ${hunter.name}升至 Lv.${hunter.level}！` : ""}`);
         } else if (state.tick % 8 === 0) {
-          const classGuard = hunter.classId === "paladin" ? 0.72 : hunter.classId === "darkknight" ? 0.86 : 1;
-          const incoming = Math.max(1, (5 - hunter.defense * (1 + hunterSkills.defense) * 0.16) * classGuard);
-          hunter.hp = Math.max(1, hunter.hp - incoming);
-          if (hunter.classId === "darkknight") hunter.hp = Math.min(hunter.maxHp, hunter.hp + 0.7);
+          const incoming = resolveMonsterAttack(target, hunter);
+          hunter.hp = Math.max(1, hunter.hp - incoming.damage);
+          if (incoming.status) hunter[incoming.status] = Math.max(hunter[incoming.status] || 0, incoming.duration);
+          if (incoming.log) addLog(state, incoming.log);
           hunter.mood = Math.max(0, hunter.mood - 0.4);
         }
       }
