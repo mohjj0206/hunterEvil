@@ -164,7 +164,7 @@ test("elite monsters telegraph special attacks with trait-colored 3D warning rin
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/function spawnMonsterTelegraph\(monster\)/);
  for(const trait of ["poison","frost","curse"])assert.ok(source.includes('monster.trait==="'+trait+'"'),"missing "+trait+" telegraph color");
- assert.match(source,/item\.elite&&attackCooldown===5/);
+ assert.match(source,/item\.elite&&attackCooldown>0&&u\.lastAttackCooldown===0/);
  assert.match(source,/combatEffects\.push\(\{kind:"telegraph"/);
 });
 test("skill and telegraph visual resources are disposed when their effects expire",()=>{
@@ -275,11 +275,11 @@ test("fallen hunters receive a distinct downed pose instead of the idle stance",
 });
 test("bosses enter a visible enraged second phase at 65 percent health",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
- assert.match(source,/ratio<=\.65\?2:1/);
- assert.match(source,/phaseAura\.visible=phase===2/);
- assert.match(source,/spawnBossPhaseBurst\(item\)/);
+ assert.match(source,/ratio<=\.30\?3:ratio<=\.65\?2:1/);
+ assert.match(source,/phaseAura\.visible=phase>1/);
+ assert.match(source,/spawnBossPhaseBurst\(\{\.\.\.item,phase\}\)/);
  assert.match(source,/function spawnBossPhaseBurst\(monster\)/);
- assert.match(source,/phaseEffectPlayed=true/);
+ assert.match(source,/phaseEffectPlayed<phase/);
 });
 
 test("village includes animated residents and market stalls instead of an empty static plaza",()=>{
@@ -477,9 +477,9 @@ test("boss attack telegraphs have a larger arena-wide danger ring and longer war
  const telegraph=source.slice(start,end);
  assert.ok(start>=0&&end>start,"monster telegraph factory must exist");
  assert.match(telegraph,/const boss=!!monster\.boss/);
- assert.match(telegraph,/const radius=boss\?5\.25:2\.1/);
- assert.match(telegraph,/const marks=boss\?16:8/);
- assert.match(telegraph,/life:boss\?1\.15:\.72/);
+ assert.match(telegraph,/const radius=boss\?\(phase===3\?6\.35:phase===2\?5\.75:5\.25\):2\.1/);
+ assert.match(telegraph,/const marks=boss\?\(phase===3\?24:phase===2\?20:16\):8/);
+ assert.match(telegraph,/life:boss\?\(phase===3\?1\.45:1\.2\):\.72/);
  assert.match(telegraph,/const spokes=new THREE\.Group\(\)/);
 });
 
@@ -498,6 +498,25 @@ test("boss second phase is supported by live simulation and has a distinct comba
  const combat=readFileSync(new URL("../src/combat.js",import.meta.url),"utf8");
  assert.match(game,/updateMonsterPhase\(state,\s*target\)/);
  assert.match(game,/狂暴第二階段/);
- assert.match(combat,/phaseTwo\s*\?\s*1\.3\s*:\s*1/);
- assert.match(combat,/phaseTwo\s*\?\s*4\s*:\s*3/);
+ assert.match(combat,/phaseMultiplier = phase === 3 \? 1\.65 : phase === 2 \? 1\.3 : 1/);
+ assert.match(combat,/phase === 3 \? 5 : phase === 2 \? 4 : 3/);
+});
+
+
+test("boss renderer exposes phase-three execution telegraphs, aura escalation, and live phase HUD",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ const telegraph=source.slice(source.indexOf("function spawnMonsterTelegraph("),source.indexOf("\nfunction spawnMonsterStrike(",source.indexOf("function spawnMonsterTelegraph(")));
+ assert.match(telegraph,/phase===3\?6\.35:phase===2\?5\.75:5\.25/);
+ assert.match(telegraph,/phase===3\?24:phase===2\?20:16/);
+ assert.match(telegraph,/phase===3\?8:phase===2\?6:4/);
+ assert.match(source,/phase===3\?"#ff9d3d":phase===2\?"#ff526d"/);
+ assert.match(source,/首領 · P/);
+ assert.match(source,/phaseEffectPlayed<phase/);
+});
+
+test("learned class skill trees add visible rank-scaled 3D combat embellishments",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const treeRank=Math\.min\(3,\(hunter\.treeSkills\|\|\[\]\)\.length\)/);
+ assert.match(source,/treeRank>=2/);
+ assert.match(source,/empowered=new THREE\.Mesh\(new THREE\.TorusGeometry/);
 });

@@ -518,3 +518,37 @@ test("boss phase two increases incoming damage and extends control effects",()=>
  assert.equal(normal.phase,1);assert.equal(enraged.phase,2);assert.ok(enraged.damage>normal.damage);
  assert.ok(enraged.secondaryDuration>normal.secondaryDuration);assert.ok(enraged.log.includes("狂暴第二階段"));
 });
+
+
+test("boss has three monotonic phases and accelerates its next special attack at each threshold",()=>{
+ const state=createInitialState(),boss=createZoneMonsters("corruptedForest")[6];
+ boss.hp=Math.floor(boss.maxHp*.64);state.tick=40;
+ assert.equal(updateMonsterPhase(state,boss),true);assert.equal(boss.phase,2);assert.equal(boss.nextSpecialAtTick,56);
+ assert.equal(updateMonsterPhase(state,boss),false);
+ boss.hp=Math.floor(boss.maxHp*.29);state.tick=80;
+ assert.equal(updateMonsterPhase(state,boss),true);assert.equal(boss.phase,3);assert.equal(boss.nextSpecialAtTick,88);
+ assert.equal(updateMonsterPhase(state,boss),false);
+ assert.ok(state.logs.some(line=>line.includes("終焉第三階段")));
+});
+
+test("boss special attack cadence is shared across the party and speeds up by phase",()=>{
+ const hunter=()=>({hp:120,maxHp:120,defense:4,classId:"berserker"});
+ const boss={boss:true,elite:true,hp:60,maxHp:100,attack:24,attackCooldown:0,trait:"frost",type:"冰龍"};
+ const first=resolveMonsterAttack(boss,hunter(),{tick:10});
+ const second=resolveMonsterAttack(boss,hunter(),{tick:10});
+ assert.equal(first.special,true);assert.equal(second.special,false);assert.equal(boss.nextSpecialAtTick,30);
+ assert.equal(resolveMonsterAttack(boss,hunter(),{tick:29}).special,false);
+ assert.equal(resolveMonsterAttack(boss,hunter(),{tick:30}).special,true);
+ boss.hp=20;boss.nextSpecialAtTick=60;
+ assert.equal(resolveMonsterAttack(boss,hunter(),{tick:60}).phase,3);assert.equal(boss.nextSpecialAtTick,76);
+});
+
+test("boss phase three deals more damage and applies longer status effects than phase two",()=>{
+ const makeBoss=hp=>({boss:true,elite:true,hp,maxHp:100,attack:24,attackCooldown:0,trait:"frost",type:"冰龍"});
+ const hunter={hp:120,maxHp:120,defense:4,classId:"berserker"};
+ const phaseTwo=resolveMonsterAttack(makeBoss(60),{...hunter});
+ const phaseThree=resolveMonsterAttack(makeBoss(20),{...hunter});
+ assert.equal(phaseTwo.phase,2);assert.equal(phaseThree.phase,3);
+ assert.ok(phaseThree.damage>phaseTwo.damage);assert.ok(phaseThree.secondaryDuration>phaseTwo.secondaryDuration);
+ assert.ok(phaseThree.log.includes("終焉第三階段"));
+});
