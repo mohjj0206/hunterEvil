@@ -368,7 +368,10 @@
     .tier-2 { background: #7e22ce; color: #f3e8ff; }
     .tier-3 { background: #b45309; color: #fef3c7; }
     .tier-4 { background: #991b1b; color: #fecaca; border: 1px solid #f87171; }
+    .tier-5 { background: #854d0e; color: #fef08a; border: 1px solid #facc15; }
+    .tier-6 { background: #701a75; color: #f5d0fe; border: 1px solid #e879f9; }
     .reinc-badge { background: #4c1d95; color: #f5d0fe; border: 1px solid #e879f9; margin-left: 4px; }
+    .ench-badge { background: #065f46; color: #a7f3d0; border: 1px solid #34d399; margin-left: 4px; }
 
     .mini-bars {
       display: grid;
@@ -562,6 +565,13 @@
       { name: '冷靜', desc: '移速 +12%、受傷減免 +12%',     retHp: 0.36, atkMult: 1.04, defMult: 1.12, spdMult: 1.12, lootMult: 1.05, aggroBonus: 0 }
     ];
 
+    const ENCHANT_POOL = [
+      { name: '嗜血', desc: '攻擊附帶 8% 生命汲取', lifesteal: 0.08, critDmg: 0,    goldBonus: 0 },
+      { name: '致命', desc: '暴擊傷害額外 +25%',     lifesteal: 0,    critDmg: 0.25, goldBonus: 0 },
+      { name: '聚財', desc: '戰利品金幣 +20%',       lifesteal: 0,    critDmg: 0,    goldBonus: 0.2 },
+      { name: '破魔', desc: '攻擊力額外 +12%',        lifesteal: 0,    critDmg: 0.1,  goldBonus: 0.05 }
+    ];
+
     const EQUIP_TIERS = [
       { name: '木鐵新手裝',   color: '#94a3b8', emissive: '#000000', cloakTrim: '#475569', mult: 1.0, scale: 1.0,  costGold: 0,    mats: {} },
       { name: '精鋼鍛造裝',   color: '#38bdf8', emissive: '#0284c7', cloakTrim: '#1d4ed8', mult: 1.5, scale: 1.12, costGold: 260,  mats: { copper: 4, hide: 3 } },
@@ -659,6 +669,15 @@
       buffs: {
         healDefTimer: 0,
         furyTimer: 0
+      },
+      reputation: 0,
+      bounty: {
+        targetKills: 15,
+        currentKills: 0,
+        rewardGold: 500,
+        rewardMat: 'mithril',
+        rewardQty: 2,
+        level: 1
       },
       stats: {
         totalKills: 0,
@@ -1212,48 +1231,125 @@
 
     function updateUnitHudPosition(hud, worldPos, yOffset, hp, maxHp, visible = true, bubbleText = '') {
       if (!hud) return;
-      if (!visible) { hud.el.style.display = 'none'; return; }
-      const pos = worldPos.clone(); pos.y += yOffset; pos.project(camera);
-      if (pos.z > 1) { hud.el.style.display = 'none'; return; }
+      if (!visible) {
+        hud.el.style.display = 'none';
+        return;
+      }
+      const pos = worldPos.clone();
+      pos.y += yOffset;
+      pos.project(camera);
+      if (pos.z > 1) {
+        hud.el.style.display = 'none';
+        return;
+      }
       hud.el.style.display = 'flex';
       hud.el.style.left = `${(pos.x * 0.5 + 0.5) * window.innerWidth}px`;
       hud.el.style.top = `${(-pos.y * 0.5 + 0.5) * window.innerHeight}px`;
-      hud.fillEl.style.width = `${Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100))}%`;
+      const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
+      hud.fillEl.style.width = `${pct}%`;
+
       if (hud.bubbleEl) {
-        if (bubbleText) { hud.bubbleEl.style.display = 'block'; hud.bubbleEl.textContent = bubbleText; }
-        else hud.bubbleEl.style.display = 'none';
+        if (bubbleText) {
+          hud.bubbleEl.style.display = 'block';
+          hud.bubbleEl.textContent = bubbleText;
+        } else {
+          hud.bubbleEl.style.display = 'none';
+        }
       }
     }
 
     function spawnSlashEffect(pos, color = '#fde047') {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 6.4, 18, 1, 0, Math.PI * 1.15), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
-      ring.position.copy(pos); ring.position.y += 5.5; ring.rotation.x = -Math.PI / 2; ring.rotation.z = Math.random() * Math.PI * 2;
-      scene.add(ring); state.slashEffects.push({ mesh: ring, life: 0.25 });
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(3.0, 6.4, 18, 1, 0, Math.PI * 1.15),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      ring.position.copy(pos);
+      ring.position.y += 5.5;
+      ring.rotation.x = -Math.PI / 2;
+      ring.rotation.z = Math.random() * Math.PI * 2;
+      scene.add(ring);
+      state.slashEffects.push({ mesh: ring, life: 0.25 });
     }
 
     function spawnProjectile(startPos, targetEntity, damage, isCrit, color = '#38bdf8') {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 8), new THREE.MeshBasicMaterial({ color }));
-      mesh.position.copy(startPos); mesh.position.y += 6.2; scene.add(mesh);
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.1, 8, 8),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      mesh.position.copy(startPos);
+      mesh.position.y += 6.2;
+      scene.add(mesh);
       state.projectiles.push({ mesh, target: targetEntity, damage, isCrit, speed: 115 });
     }
 
     function spawnShockwave(pos, maxRadius = 48, color = '#d946ef') {
-      const wave = new THREE.Mesh(new THREE.RingGeometry(2.5, 5.8, 32), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
-      wave.position.copy(pos); wave.position.y = 1.2; wave.rotation.x = -Math.PI / 2;
-      scene.add(wave); state.shockwaves.push({ mesh: wave, life: 0.55, maxLife: 0.55, maxRadius });
+      const wave = new THREE.Mesh(
+        new THREE.RingGeometry(2.5, 5.8, 32),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      wave.position.copy(pos);
+      wave.position.y = 1.2;
+      wave.rotation.x = -Math.PI / 2;
+      scene.add(wave);
+      state.shockwaves.push({ mesh: wave, life: 0.55, maxLife: 0.55, maxRadius });
     }
 
     function spawnLootOrb(pos, goldVal, matKey, matQty) {
       const orbColor = matKey === 'scale' || matKey === 'mithril' ? '#c084fc' : matKey === 'iron' || matKey === 'copper' ? '#38bdf8' : '#4ade80';
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), new THREE.MeshStandardMaterial({ color: orbColor, emissive: orbColor, emissiveIntensity: 0.85 }));
-      orb.position.copy(pos); orb.position.x += (Math.random() - 0.5) * 8.0; orb.position.z += (Math.random() - 0.5) * 8.0; orb.position.y = 2.1;
-      scene.add(orb); state.lootOrbs.push({ mesh: orb, gold: goldVal, matKey, matQty, life: 36 });
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.45, 0),
+        new THREE.MeshStandardMaterial({ color: orbColor, emissive: orbColor, emissiveIntensity: 0.85 })
+      );
+      orb.position.copy(pos);
+      orb.position.x += (Math.random() - 0.5) * 8.0;
+      orb.position.z += (Math.random() - 0.5) * 8.0;
+      orb.position.y = 2.1;
+      scene.add(orb);
+      state.lootOrbs.push({ mesh: orb, gold: goldVal, matKey, matQty, life: 36 });
     }
 
-    // =========================================================================
-    // 8. 獵人屬性、裝備鍛造、強化與【轉生系統】
-    // =========================================================================
     let nextHunterId = 1;
+
+    function getPrestigeBonus() {
+      const rank = Math.floor(state.reputation / 250);
+      return {
+        rank,
+        title: ['見習村長', '开拓領主', '邊境男爵', '聖域子爵', '秘銀伯爵', '深淵公爵', '創世君王'][Math.min(6, rank)],
+        mult: 1 + rank * 0.08
+      };
+    }
+
+    function advanceBountyIfCompleted() {
+      if (state.bounty.currentKills >= state.bounty.targetKills) {
+        const b = state.bounty;
+        state.gold += b.rewardGold;
+        state.materials[b.rewardMat] = (state.materials[b.rewardMat] || 0) + b.rewardQty;
+        state.reputation += 60;
+        addLog(`🏅 完成懸賞委託【第 ${b.level} 階段】！獲得 💰${b.rewardGold}、${MATERIALS_INFO[b.rewardMat].name}x${b.rewardQty} 與 +60 聲望！`, 'economy');
+        showToast(`🏅 懸賞完成！獲得 💰${b.rewardGold}`);
+        b.level += 1;
+        b.currentKills = 0;
+        b.targetKills = 15 + (b.level - 1) * 8;
+        b.rewardGold = Math.round(500 * Math.pow(1.35, b.level - 1));
+        b.rewardQty = 2 + Math.floor(b.level / 2);
+      }
+    }
+
+    function enchantHunterEquip(h) {
+      const crystalCost = 2;
+      const goldCost = 220;
+      if (state.gold < goldCost || (state.materials.crystal || 0) < crystalCost) {
+        return showToast(`附魔需要 💰${goldCost} 與 🔮魔晶石x${crystalCost}！`);
+      }
+      state.gold -= goldCost;
+      state.materials.crystal -= crystalCost;
+      const picked = ENCHANT_POOL[Math.floor(Math.random() * ENCHANT_POOL.length)];
+      h.enchant = { ...picked };
+      calcHunterStats(h);
+      spawnFloatingText(h.pos.clone().add(new THREE.Vector3(0, 12, 0)), `🔮 附魔【${picked.name}】!`, '#34d399', true);
+      addLog(`🔮 獵人【${h.name}】的裝備獲得【${picked.name}】詞綴（${picked.desc}）。`, 'craft');
+      return true;
+    }
 
     function calcHunterStats(h) {
       const cls = CLASSES[h.classKey];
@@ -1262,12 +1358,14 @@
       const enhanceMult = 1 + h.enhanceLv * 0.14;
       const levelMult = 1 + (h.level - 1) * 0.14;
       const reincMult = 1 + (h.reincarnation || 0) * 0.55;
+      const prestigeMult = getPrestigeBonus().mult;
       const furyMult = state.buffs.furyTimer > 0 ? 1.4 : 1.0;
       const defBuffMult = state.buffs.healDefTimer > 0 ? 1.35 : 1.0;
+      const enchAtkMult = h.enchant?.lifesteal && h.enchant?.name === '破魔' ? 1.12 : 1.0;
 
-      h.maxHp = Math.round(cls.baseHp * levelMult * reincMult * (0.88 + tier.mult * 0.25) * (1 + h.enhanceLv * 0.08));
-      h.atk = Math.round(cls.baseAtk * levelMult * reincMult * tier.mult * enhanceMult * pers.atkMult * furyMult);
-      h.def = Math.round(cls.baseDef * levelMult * reincMult * (0.85 + tier.mult * 0.3) * (1 + h.enhanceLv * 0.08) * pers.defMult * defBuffMult);
+      h.maxHp = Math.round(cls.baseHp * levelMult * reincMult * prestigeMult * (0.88 + tier.mult * 0.25) * (1 + h.enhanceLv * 0.08));
+      h.atk = Math.round(cls.baseAtk * levelMult * reincMult * prestigeMult * tier.mult * enhanceMult * pers.atkMult * furyMult * enchAtkMult);
+      h.def = Math.round(cls.baseDef * levelMult * reincMult * prestigeMult * (0.85 + tier.mult * 0.3) * (1 + h.enhanceLv * 0.08) * pers.defMult * defBuffMult);
       h.critRate = Math.min(0.75, 0.14 + h.equipTier * 0.05 + h.enhanceLv * 0.015 + (h.reincarnation || 0) * 0.04);
       h.speed = cls.speed * pers.spdMult;
       h.atkCd = (cls.atkCd / (pers.spdMult > 1 ? 1.12 : 1.0)) / (state.buffs.furyTimer > 0 ? 1.35 : 1.0);
@@ -1295,8 +1393,8 @@
       const hunter = {
         id: nextHunterId++, name, classKey,
         personalityIdx: Math.floor(Math.random() * PERSONALITIES.length),
-        preferredZone, level: 1, exp: 0, nextExp: 100,
-        reincarnation: 0, equipTier: 0, enhanceLv: 0,
+        equipTier: 0, enhanceLv: 0,
+        enchant: null,
         hp: 260, maxHp: 260, stamina: 100, bagGold: 0, bagMats: {},
         atk: 32, def: 10, critRate: 0.15, speed: 6.5, atkCd: 1.0, atkTimer: 0, swingTimer: 0,
         aiState: 'HUNT', aiLabel: '前往林地狩獵', bubbleText: '',
@@ -1534,8 +1632,16 @@
 
       if (mob.hp <= 0) {
         state.stats.totalKills += 1;
+        state.bounty.currentKills += 1;
+        state.reputation += 4;
+        advanceBountyIfCompleted();
         const pers = PERSONALITIES[attacker.personalityIdx];
-        const goldGain = Math.round(mob.gold * pers.lootMult);
+        const enchGoldMult = 1 + (attacker.enchant?.goldBonus || 0);
+        const goldGain = Math.round(mob.gold * pers.lootMult * enchGoldMult);
+        if (attacker.enchant?.lifesteal > 0) {
+          const leech = Math.max(1, Math.round(actual * attacker.enchant.lifesteal));
+          attacker.hp = Math.min(attacker.maxHp, attacker.hp + leech);
+        }
         const dropKey = mob.drops[Math.floor(Math.random() * mob.drops.length)];
         const diffBonus = DIFF_ORDER.indexOf(state.difficulty) >= 2 ? 2 : 1;
         const dropQty = Math.max(1, Math.round(diffBonus * (Math.random() < 0.35 ? 2 : 1)));
@@ -1584,6 +1690,7 @@
         state.boss.hp = 0; state.boss.alive = false; state.boss.respawnTimer = 20;
         state.boss.mesh.visible = false; state.rallyBoss = false;
         state.stats.bossKills += 1;
+        state.reputation += 85;
         const diff = DIFFICULTIES[state.difficulty];
         const rewardGold = Math.round(900 * diff.rewardMult);
         state.gold += rewardGold;
@@ -2017,10 +2124,11 @@
                   <strong style="color:#fff;font-size:13px;">${h.name}</strong>
                   <span class="badge tier-${h.equipTier}">${cls.name}・${tier.name}${h.enhanceLv > 0 ? ` +${h.enhanceLv}` : ''}</span>
                   ${h.reincarnation > 0 ? `<span class="badge reinc-badge">★${h.reincarnation}轉</span>` : ''}
+                  ${h.enchant ? `<span class="badge ench-badge">🔮${h.enchant.name}</span>` : ''}
                 </div>
                 <span style="font-size:11px;color:#38bdf8;font-weight:700;">${h.aiLabel}</span>
               </div>
-              <div class="stat-line">Lv.${h.level}｜性格：<span style="color:#facc15;">${pers.name}（${pers.desc}）</span></div>
+              <div class="stat-line">Lv.${h.level}｜性格：<span style="color:#facc15;">${pers.name}（${pers.desc}）</span>${h.enchant ? `｜詞綴：<span style="color:#34d399;">${h.enchant.desc}</span>` : ''}</div>
               <div class="mini-bars">
                 <div>❤️ ${Math.round(h.hp)}/${h.maxHp}</div>
                 <div>🍖 飽食 ${Math.round(h.stamina)}%</div>
@@ -2029,6 +2137,7 @@
               <div class="card-row" style="margin-top:3px;">
                 ${nextTier ? `<button data-act="tierup" data-id="${h.id}" ${canTierUp ? 'class="primary"' : ''}>升階 (💰${nextTier.costGold} ${formatMatReq(nextTier.mats)})</button>` : `<span style="font-size:11px;color:#f43f5e;font-weight:700;">✨ 傳說神兵</span>`}
                 ${h.enhanceLv < 10 ? `<button data-act="enhance" data-id="${h.id}">強化 +${h.enhanceLv + 1} (💰${enhGold} ${MATERIALS_INFO[enhOre].icon}${enhOreQty})</button>` : `<span style="font-size:11px;color:#fbbf24;">+10 滿級</span>`}
+                <button data-act="enchant" data-id="${h.id}">🔮 附魔 (💰220 🔮2)</button>
                 ${h.level >= 10 ? `<button data-act="reinc" data-id="${h.id}" class="buff">🌟 轉生 (💰${reincCost})</button>` : ''}
                 <button data-act="dismiss" data-id="${h.id}" class="danger">解僱</button>
               </div>
@@ -2054,6 +2163,7 @@
             if (!h) return;
             if (btn.dataset.act === 'tierup') upgradeHunterEquipTier(h);
             if (btn.dataset.act === 'enhance') enhanceHunterWeapon(h);
+            if (btn.dataset.act === 'enchant') enchantHunterEquip(h);
             if (btn.dataset.act === 'reinc') reincarnateHunter(h);
             if (btn.dataset.act === 'dismiss') dismissHunter(hId);
             updateTopBar(); renderDrawer();
@@ -2129,8 +2239,14 @@
         const matHtml = Object.entries(MATERIALS_INFO).map(([k, info]) => `<div class="inv-cell"><span>${info.icon} ${info.name}</span><strong style="color:#fde68a;">${state.materials[k] || 0}</strong></div>`).join('');
         const consHtml = Object.entries(CONSUMABLES_INFO).map(([k, info]) => `<div class="inv-cell"><span>${info.icon} ${info.name}</span><strong style="color:#4ade80;">${state.consumables[k] || 0}</strong></div>`).join('');
         const logsHtml = state.logs.slice(0, 16).map((l) => `<div class="log-item ${l.category}">[${l.time}] ${l.text}</div>`).join('') || '<div class="stat-line">尚無動態戰報</div>';
+        const prestige = getPrestigeBonus();
 
         drawerBody.innerHTML = `
+          <div class="card">
+            <strong style="color:#fde08a;font-size:13px;">👑 領主爵位與懸賞委託</strong>
+            <div class="stat-line">爵位：<strong>${prestige.title}</strong>（聲望 ${state.reputation}，全屬性 +${Math.round((prestige.mult - 1) * 100)}%）</div>
+            <div class="stat-line">懸賞第 ${state.bounty.level} 階段：擊殺魔物 <strong>${state.bounty.currentKills}/${state.bounty.targetKills}</strong> → 獎勵 💰${state.bounty.rewardGold} + ${MATERIALS_INFO[state.bounty.rewardMat].icon}${state.bounty.rewardQty}</div>
+          </div>
           <div class="card">
             <strong style="color:#f0abfc;font-size:13px;">🏆 村莊榮譽統計</strong>
             <div class="inv-grid">
