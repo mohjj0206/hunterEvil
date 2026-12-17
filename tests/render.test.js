@@ -187,3 +187,34 @@ test("loot, class skills and telegraphs share deterministic visual cleanup",()=>
  assert.match(source,/combatEffects\.splice\(i,1\)/);
  assert.match(source,/previousMonsterHealth=new Map\(\)/);
 });
+
+test("3D buildings gain distinct architectural modules at higher upgrade tiers",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const tier=Math\.min\(5,lv\)/);
+ for(const tier of [2,3,4,5])assert.match(source,new RegExp(`tier>=${tier}`));
+ assert.match(source,/if\(id==="hall"&&tier>=3\)/);
+ assert.match(source,/if\(id==="academy"&&tier>=2\)/);
+ assert.match(source,/if\(id==="forge"&&tier>=2\)/);
+});
+test("building meshes rebuild on actual level changes instead of only scaling",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/g\.userData\.level!==level/);
+ assert.match(source,/g=makeBuilding\(id,b,level\)/);
+ assert.doesNotMatch(source,/g\.scale\.setScalar\(1\+Math\.max\(0,\(state\.buildings/);
+});
+test("hunter 3D models include articulated wrists, gloves and individual fingers",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/const hands=\[\]/);
+ assert.match(source,/const wrist=new THREE\.Group\(\)/);
+ assert.match(source,/for\(let f=0;f<4;f\+\+\)/);
+ assert.match(source,/hands,legs,aura/);
+ assert.match(source,/u\.hands\?\.forEach/);
+});
+test("monster attacks produce a strike trail and lunge tied to real hunter HP loss",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function spawnMonsterStrike\(monster,hunter,state\)/);
+ assert.match(source,/if\(monster\)spawnMonsterStrike\(monster,item,state\)/);
+ assert.match(source,/visual\.userData\.attackAt=clock\.getElapsedTime\(\)/);
+ assert.match(source,/const elapsed=now-\(u\.attackAt\?\?-10\)/);
+ assert.match(source,/e\.kind==="monsterStrike"/);
+});
