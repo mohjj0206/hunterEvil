@@ -645,3 +645,10 @@ test("boss attack cadence accelerates across its second and third phases",()=>{
  m.hp=20;m.nextAttackAtTick=s.tick+1;simulateTick(s);
  assert.equal(m.nextAttackAtTick,s.tick+4);
 });
+
+test("wilderness monsters cannot attack hunters outside their engagement radius",()=>{
+ const s=createInitialState(),h=s.hunters[0],m={id:"distant-mob",type:"遠方魔狼",hp:100,maxHp:100,attack:30,armor:0,trait:"wolf",alive:true,boss:false,elite:false,x:h.x+500,y:h.y,attackCooldown:0};
+ s.hunters=[h];s.monsters=[m];h.cooldown=999;h.target=m.id;h.action="hunt";s.tick=7;
+ const before=h.hp;simulateTick(s);
+ assert.equal(h.hp,before);assert.equal(m.lastAttackTick,undefined);
+});
