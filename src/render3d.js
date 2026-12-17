@@ -199,6 +199,7 @@ function syncGroup(map,items,make,key,place,kind){
  if(u.kind==="golem")g.rotation.z=Math.sin(t*.7)*.025;
  const sc=u.baseScale*(item.elite?1.18:1);g.scale.setScalar(sc);
 }
+ }
  for(const [id,g] of map)if(!keep.has(id)){scene.remove(g);map.delete(id);}
 }
 function spawnCombatImpact(start,end,color,heavy=false){
