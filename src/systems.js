@@ -258,7 +258,7 @@ export function processHunterDeposit(state,hunter){
     if(amount>accepted)remaining[item]=amount-accepted;
   }
   hunter.bag=remaining;
-  if(Object.values(remaining).every(n=>n<=0))hunter.command="auto";
+  hunter.command="auto";
   hunter.target=null;hunter.action="store";
   if(stored>0){const msg=hunter.name+" 將 "+stored+" 件狩獵素材存入村莊倉庫。";state.logs?.unshift(msg);if(state.logs)state.logs=state.logs.slice(0,7);return {ok:true,stored,items,remaining:getHunterBagWeight(hunter),message:msg};}
   return {ok:false,stored:0,reason:space<=0?"倉庫容量已滿，請升級倉庫。":"背包沒有可存放的素材。"};
