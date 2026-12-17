@@ -731,6 +731,21 @@ function spawnLootBurst(monster,index,state){
  const halo=new THREE.Mesh(new THREE.TorusGeometry(rare?1.45:.9,.055,5,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85}));halo.rotation.x=Math.PI/2;g.add(halo);
  scene.add(g);combatEffects.push({kind:"loot",visual:g,life:rare?3.2:2.2,max:rare?3.2:2.2,rare});
 }
+function spawnLootPickupFlow(monster,index,state){
+ const drops=Array.isArray(monster.lastLoot)?monster.lastLoot:[];
+ const hunter=(state.hunters||[]).find(h=>h.id===monster.lastKillerId);
+ if(!hunter||!drops.length)return;
+ const from=positionForMonster(monster,index,state),destination=positionForHunter(hunter,state);
+ const palette={wood:"#b98a54",stone:"#a8b0b8",leather:"#b8794d",essence:"#8b7cff",herbs:"#79c66d",iron:"#9aa7b5",monsterCores:"#e879f9",rareEssence:"#f0abfc",ancientRelic:"#fbbf24",demonSigil:"#fb7185"};
+ for(let i=0;i<Math.min(8,drops.length);i++){
+  const drop=drops[i],color=palette[drop.item]||"#8fe3c2",g=new THREE.Group();
+  const crystal=new THREE.Mesh(drop.item==="demonSigil"?new THREE.TorusKnotGeometry(.22,.07,24,6):drop.item==="ancientRelic"?new THREE.DodecahedronGeometry(.32,1):new THREE.OctahedronGeometry(.24,1),new THREE.MeshStandardMaterial({color,metalness:.42,roughness:.22,emissive:color,emissiveIntensity:.72,transparent:true,opacity:.96}));
+  g.add(crystal);
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.035,5,20),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));halo.rotation.x=Math.PI/2;g.add(halo);
+  g.position.set(from.x,1.3+(i%3)*.18,from.z);scene.add(g);
+  combatEffects.push({kind:"lootPickup",visual:g,from:new THREE.Vector3(from.x,1.3+(i%3)*.18,from.z),to:new THREE.Vector3(destination.x,3.6,destination.z),life:.92+i*.045,max:.92+i*.045,index:i});
+ }
+}
 function spawnBossPhaseBurst(monster){
  const index=(lastState?.monsters||[]).findIndex(m=>m.id===monster.id),p=positionForMonster(monster,Math.max(0,index),lastState),g=new THREE.Group();g.position.set(p.x,.28,p.z);
  const color="#ff526d",material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
@@ -781,11 +796,12 @@ function updateCombatEffects(dt){
    if(e.life<=0){scene.remove(e.beam,e.impact);e.beam.geometry.dispose();e.beam.material.dispose();e.impact.geometry.dispose();e.impact.material.dispose();combatEffects.splice(i,1);}
    continue;
   }
-  if(e.kind==="skill"||e.kind==="telegraph"||e.kind==="loot"){
+  if(e.kind==="skill"||e.kind==="telegraph"||e.kind==="loot"||e.kind==="lootPickup"){
    if(e.kind==="skill"){e.visual.position.lerpVectors(e.from,e.to,Math.min(1,p*1.35));e.visual.scale.setScalar(.55+p*1.45);e.visual.rotation.y+=dt*(e.classId==="wizard"?3.2:1.8);}
    else if(e.kind==="telegraph"){e.visual.scale.setScalar(.82+p*.42);e.visual.rotation.y+=dt*.5;}
+   else if(e.kind==="lootPickup"){const eased=p*p*(3-2*p);e.visual.position.lerpVectors(e.from,e.to,eased);e.visual.position.y+=Math.sin(p*Math.PI)*2.1;e.visual.rotation.y+=dt*2.8;e.visual.scale.setScalar(1-p*.55);}
    else{e.visual.position.y=.7+Math.sin(p*Math.PI)*1.45;e.visual.rotation.y+=dt*(e.rare?1.8:.9);e.visual.scale.setScalar(e.rare?1+.12*Math.sin(p*Math.PI*5):1);}
-   e.visual.traverse(o=>{if(o.material?.transparent)o.material.opacity=Math.max(0,(e.kind==="telegraph"?.82:e.kind==="loot"?.96:.88)*(1-p));});
+   e.visual.traverse(o=>{if(o.material?.transparent)o.material.opacity=Math.max(0,(e.kind==="telegraph"?.82:e.kind==="loot"||e.kind==="lootPickup"?.96:.88)*(1-p));});
    if(e.life<=0){scene.remove(e.visual);e.visual.traverse(o=>{o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose();});combatEffects.splice(i,1);}
    continue;
   }
@@ -867,7 +883,7 @@ function syncState(state){
  for(const [id,g] of buildingMeshes)if(!placements[id]&&!["fountain"].includes(id)){scene.remove(g);buildingMeshes.delete(id);}
  for(let i=0;i<(state.monsters||[]).length;i++){
   const monster=state.monsters[i],oldHp=previousMonsterHealth.get(monster.id);
-  if(oldHp>0&&monster.hp<=0)spawnLootBurst(monster,i,state);
+  if(oldHp>0&&monster.hp<=0){spawnLootBurst(monster,i,state);spawnLootPickupFlow(monster,i,state);}
   previousMonsterHealth.set(monster.id,monster.hp);
  }
  syncGroup(hunterMeshes,state.hunters||[],makeHunter,h=>h.id,h=>positionForHunter(h,state),"hunter");

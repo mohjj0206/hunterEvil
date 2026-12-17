@@ -495,3 +495,26 @@ test("difficulty is selectable in the village panel and connected to the game ac
  assert.match(ui,/actions\.difficulty\?\.\(e\.target\.value\)/);
  assert.match(main,/setWorldDifficulty/);
 });
+
+import { recordMonsterLoot, updateMonsterPhase } from "../src/game.js";
+test("monster loot records only items accepted by the hunter bag and preserves exact drop quantities",()=>{
+ const hunter=createInitialState().hunters[0];hunter.bagCapacity=2;const monster={lastLoot:[]};
+ assert.equal(recordMonsterLoot(monster,hunter,"wood",2).accepted,2);
+ assert.equal(recordMonsterLoot(monster,hunter,"stone",1).accepted,0);
+ assert.deepEqual(monster.lastLoot,[{item:"wood",amount:2}]);
+});
+test("boss enters phase two once below 65 percent health and records the transition",()=>{
+ const state=createInitialState(),boss=createZoneMonsters("corruptedForest")[6];
+ boss.hp=Math.floor(boss.maxHp*.64);
+ assert.equal(updateMonsterPhase(state,boss),true);assert.equal(boss.phase,2);
+ assert.equal(updateMonsterPhase(state,boss),false);
+ assert.ok(state.logs[0].includes("狂暴第二階段"));
+});
+
+test("boss phase two increases incoming damage and extends control effects",()=>{
+ const hunter={hp:120,maxHp:120,defense:4,classId:"berserker"};
+ const normal=resolveMonsterAttack({boss:true,elite:true,hp:90,maxHp:100,attack:24,attackCooldown:0,trait:"frost",type:"冰龍"},{...hunter});
+ const enraged=resolveMonsterAttack({boss:true,elite:true,hp:60,maxHp:100,attack:24,attackCooldown:0,trait:"frost",type:"冰龍"},{...hunter});
+ assert.equal(normal.phase,1);assert.equal(enraged.phase,2);assert.ok(enraged.damage>normal.damage);
+ assert.ok(enraged.secondaryDuration>normal.secondaryDuration);assert.ok(enraged.log.includes("狂暴第二階段"));
+});
