@@ -145,9 +145,9 @@ test("hunting zones unlock by kill progression and replace the monster roster", 
   assert.ok(state.monsters.some(m => m.type === "灰燼魔狼" || m.type === "荒原巨蟲"));
 });
 
-test("hunters do not get sent to service buildings that have not been built", () => {
+test("hunters wait safely when a needed service building has not been built", () => {
   const state = createInitialState(), hunter = state.hunters[0];
-  hunter.mood = 0; assert.equal(getHunterNeeds(hunter, state), "狩獵");
+  hunter.mood = 0; assert.equal(getHunterNeeds(hunter, state), "等待補給");
   state.buildings.tavern.level = 1; assert.equal(getHunterNeeds(hunter, state), "放鬆");
 });
 
