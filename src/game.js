@@ -276,7 +276,9 @@ export function loadState(storage = globalThis.localStorage) {
     if (!parsed || !Array.isArray(parsed.hunters) || !parsed.buildings || !Array.isArray(parsed.monsters)) return null;
     parsed.buildings = { ...structuredClone(initialBuildings), ...parsed.buildings };
     ensureHunterProgression(parsed);
-    parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();\n    parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};\n    parsed.expeditionParty ||= [];
+    parsed.worldGrid = parsed.worldGrid?.placements ? parsed.worldGrid : createWorldGrid();
+    parsed.supplyLedger ||= {foodBought:0,potionsBought:0,goldSpent:0};
+    parsed.expeditionParty ||= [];
     for (const key of ["leather","essence","herbs","refinedIron","processedGoods"]) parsed[key] ??= 0;
     parsed.zoneId = HUNTING_ZONES[parsed.zoneId] ? parsed.zoneId : "corruptedForest";
     for (const id of Object.keys(BUILDINGS)) parsed.buildings[id] ||= { level: 0 };
