@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { projectIso, getTerrainType, getHunterPalette, getHunterSpriteProfile, getBuildingStyle, getMonsterArchetype, ISO_TILE_WIDTH, ISO_TILE_HEIGHT } from "../src/render.js";
@@ -49,4 +50,23 @@ test("major village buildings have unique architectural styles and material pale
  const styles=ids.map(getBuildingStyle);
  assert.ok(styles.every(s=>s.wall&&s.roof&&s.trim&&s.shape));
  assert.ok(new Set(styles.map(s=>s.roof)).size>=7);
+});
+
+test("active game viewport is a real Three.js perspective 3D world, not the legacy 2D canvas",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ const entry=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ const ui=readFileSync(new URL("../src/ui.js",import.meta.url),"utf8");
+ const main=readFileSync(new URL("../src/main.js",import.meta.url),"utf8");
+ assert.match(source,/new THREE\.WebGLRenderer/);
+ assert.match(source,/new THREE\.PerspectiveCamera/);
+ assert.match(source,/new OrbitControls/);
+ assert.match(source,/THREE\.DirectionalLight/);
+ assert.match(source,/shadowMap\.enabled=true/);
+ assert.match(source,/function makeHunter/);
+ assert.match(source,/function makeMonster/);
+ assert.match(source,/function createZoneScene/);
+ assert.equal((source.match(/name:"/g)||[]).length>=8,true);
+ assert.match(entry,/three@0\.169\.0/);
+ assert.match(ui,/<div id="world" class="three-world"/);
+ assert.match(main,/from "\.\/render3d\.js"/);
 });
