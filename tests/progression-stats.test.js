@@ -48,7 +48,7 @@ test("energy affixes reduce real-time hunter energy drain", () => {
   base.energy = geared.energy = 60;
   baseState.hunters.forEach(h => { h.command = "rest"; });
   gearedState.hunters.forEach(h => { h.command = "rest"; });
-  geared.equipmentAffixes.weapon = { quality: "legendary", energy: 0.2 };
+  geared.equipmentAffixes = { weapon: { quality: "legendary", energy: 0.2 }, armor: null, accessory: null };
   // Resting energy regeneration masks the drain, so use normal autonomous behavior.
   base.command = geared.command = "auto";
   simulateTick(baseState);
