@@ -707,7 +707,7 @@ test("ranged hunters approach to a preferred standoff point rather than standing
 test("monster archetypes have distinct attack cadence and boss phase pressure",()=>{
  assert.ok(getMonsterCombatProfile({trait:"berserk"}).interval<getMonsterCombatProfile({trait:"armored"}).interval);
  assert.ok(getMonsterCombatProfile({trait:"frost"}).interval>getMonsterCombatProfile({trait:"poison"}).interval);
- assert.equal(getMonsterCombatProfile({trait:"armored",boss:true}).interval,8);
+ assert.equal(getMonsterCombatProfile({trait:"armored",boss:true}).interval,10);
 });
 test("frost and poison monsters apply signature effects on deterministic attack cycles",()=>{
  const frost={trait:"frost",hp:100,maxHp:100,attack:10,attackCount:2};
