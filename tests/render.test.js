@@ -285,7 +285,7 @@ test("bosses enter a visible enraged second phase at 65 percent health",()=>{
 test("village includes animated residents and market stalls instead of an empty static plaza",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/function makeVillageActor\(/);
- assert.match(source,/function updateVillageActors\(t\)/);
+ assert.match(source,/function updateVillageActors\(t(?:,state=lastState)?\)/);
  assert.match(source,/makeMarketStall\(scene/);
  assert.match(source,/updateVillageActors\(t\)/);
  assert.match(source,/role==="smith"/);
