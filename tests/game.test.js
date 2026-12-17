@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState, loadState, saveState, getHunterNeeds, gainExperience, canAfford, spendResources, upgradeBuilding, recruitHunter, assignBounty, enhanceHunterGear, reincarnateHunter, learnHunterTrait, HUNTING_ZONES, selectHuntingZone, simulateTick, moveBuilding } from "../src/game.js";
 import { projectIso } from "../src/render.js";
-import {processVillageProduction,restockShopStock,SHOP_CATALOG} from "../src/systems.js";
 
 test("new settlement starts with four hunters and core facilities", () => {
   const state = createInitialState();
@@ -296,7 +295,7 @@ test("bounty, gear enhancement, reincarnation and trait actions remain callable"
 });
 
 
-import {ensureEconomyState,processVillageProduction,restockShopStock,processHunterShopping} from "../src/systems.js";
+import {ensureEconomyState,processVillageProduction,restockShopStock,processHunterShopping,SHOP_CATALOG} from "../src/systems.js";
 test("production buildings consume the correct raw materials and record refined goods",()=>{
  const s=createInitialState();s.buildings.refinery.level=2;s.buildings.processing.level=1;s.buildings.alchemist.level=1;
  s.iron=4;s.wood=2;s.stone=1;s.herbs=1;s.essence=1;
