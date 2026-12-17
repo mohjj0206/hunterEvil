@@ -41,7 +41,7 @@ function resolvePartyAttack(run,h,state){
  run.attackCooldowns[h.id]=h.classId==="ranger"?1:h.classId==="wizard"?2:2;run.damageByHunter[h.id]=(run.damageByHunter[h.id]||0)+damage;recordMonsterThreat(run.boss,h,damage);return damage;
 }
 function finish(state,run,won,reason){
- const def=EXPEDITIONS[run.id],party=run.partyIds.map(id=>state.hunters.find(h=>h.id===id)).filter(Boolean),rewards=won?{...def.rewards,...def.drops}:{};
+ const def=EXPEDITIONS[run.id],party=run.partyIds.map(id=>state.hunters.find(h=>h.id===id)).filter(Boolean),rewards=won?Object.entries(def.rewards).concat(Object.entries(def.drops)).reduce((all,[key,value])=>{all[key]=(all[key]||0)+value;return all;},{}):{};
  if(won){for(const [key,value] of Object.entries(rewards))state[key]=(state[key]||0)+value;
   for(const h of party){h.exp=(h.exp||0)+def.exp;h.hp=Math.min(getEffectiveMaxHp(h),h.hp+Math.round(getEffectiveMaxHp(h)*.12));h.mood=clamp((h.mood||0)+8,0,100);h.action=h.hp>0?"idle":"down";}
   if(run.phase===3){state.rareEssence=(state.rareEssence||0)+1;rewards.rareEssence=(rewards.rareEssence||0)+1;}emit(run,"victory","遠征勝利！"+def.boss+" 已被擊敗，隊伍取得首領素材與戰利品。");

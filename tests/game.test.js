@@ -598,10 +598,10 @@ test("expedition visual event stream is connected to the Three.js renderer",()=>
 
 test("expedition tactics research and equipment affixes scale party damage",()=>{
  const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);s.totalKills=180;
- const h=s.hunters[0];h.attack=100;h.equipmentAffixes.weapon={quality:"rare",attack:.5};
+ const h=s.hunters[0];h.attack=100;h.equipmentAffixes={weapon:{quality:"rare",attack:.5},armor:null,accessory:null};
  startExpedition(s,"shadowMine",ids);s.expedition.bossAttackCooldown=999;updateExpeditionTick(s);const base=s.expedition.damageByHunter[h.id]||0;
  const t=createInitialState(),ids2=t.hunters.slice(0,3).map(x=>x.id);t.totalKills=180;t.research.expeditionTactics=true;
- const h2=t.hunters[0];h2.attack=100;h2.equipmentAffixes.weapon={quality:"rare",attack:.5};
+ const h2=t.hunters[0];h2.attack=100;h2.equipmentAffixes={weapon:{quality:"rare",attack:.5},armor:null,accessory:null};
  startExpedition(t,"shadowMine",ids2);t.expedition.bossAttackCooldown=999;updateExpeditionTick(t);
  assert.ok((t.expedition?.damageByHunter[h2.id]||t.expeditionHistory[0]?.damageByHunter[h2.id])>base);
 });
@@ -615,7 +615,7 @@ test("expedition victory pays boss-specific guaranteed drops and records complet
 });
 test("expedition damage taken uses hunter defensive modifiers and effective health threshold",()=>{
  const s=createInitialState(),ids=s.hunters.slice(0,3).map(h=>h.id);s.totalKills=180;
- const h=s.hunters[0];h.maxHp=200;h.hp=65;h.equipmentAffixes.armor={quality:"rare",hp:.3,defense:10};
+ const h=s.hunters[0];h.maxHp=200;h.hp=65;h.equipmentAffixes={weapon:null,armor:{quality:"rare",hp:.3,defense:10},accessory:null};
  assert.equal(startExpedition(s,"shadowMine",ids).ok,false);h.hp=100;assert.equal(startExpedition(s,"shadowMine",ids).ok,true);
  const run=s.expedition;run.bossAttackCooldown=0;run.elapsedTicks=1;run.bossHp=run.bossMaxHp*.9;updateExpeditionTick(s);assert.ok(run.damageTaken>=0);
 });
