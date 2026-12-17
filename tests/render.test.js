@@ -317,3 +317,21 @@ test("hunter damage causes a short state-driven recoil animation",()=>{
  assert.match(source,/g\.position\.y=hitPulse\*\.18/);
  assert.match(source,/g\.rotation\.z=.*hitPulse\*\.12/);
 });
+
+test("3D add helper wraps raw geometries before assigning transforms",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/if\(o\?\.isBufferGeometry\)o=new THREE\.Mesh\(o,mat\("#8a8a8a",\.9\)\)/);
+ assert.match(source,/if\(!o\?\.isObject3D\)throw new TypeError\("add\(\) expects a THREE\.Object3D or BufferGeometry"\)/);
+ assert.match(source,/const ground=shadow\(add\(scene,new THREE\.PlaneGeometry/);
+ assert.match(source,/const plaza=shadow\(add\(scene,new THREE\.CylinderGeometry/);
+});
+test("all createWorld raw geometry placements are supported by the shared add helper",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ const world=source.slice(source.indexOf("function createWorld"),source.indexOf("function setup"));
+ for(const type of ["PlaneGeometry","CylinderGeometry","DodecahedronGeometry","BoxGeometry"])assert.ok(world.includes("new THREE."+type));
+ assert.match(source,/isBufferGeometry/);
+});
+test("site declares a local SVG favicon rather than requesting a missing favicon.ico",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.match(html,/rel="icon"[^>]+href="\.\/favicon\.svg"/);
+});
