@@ -303,6 +303,8 @@ function syncGroup(map,items,make,key,place,kind){
  u.lastShieldTicks=shieldTicks;u.lastAction=item.action;
 }else{
  const u=g.userData,t=clock.getElapsedTime()*.9+u.phase;
+ const elapsed=t/0.9-(u.attackAt??-10),lunge=elapsed>=0&&elapsed<.28?Math.sin((elapsed/.28)*Math.PI):0;
+ if(u.attackDir&&lunge>0){g.position.x=p.x+u.attackDir.x*lunge*2.8;g.position.z=p.z+u.attackDir.z*lunge*2.8;g.rotation.x=-lunge*.12;}else{g.position.x=p.x;g.position.z=p.z;g.rotation.x=0;}
  const attackCooldown=item.attackCooldown||0;
  if(item.elite&&attackCooldown===5&&u.lastAttackCooldown!==5)spawnMonsterTelegraph(item);
  u.lastAttackCooldown=attackCooldown;
@@ -363,6 +365,17 @@ function spawnMonsterTelegraph(monster){
  for(let i=0;i<8;i++){const mark=new THREE.Mesh(new THREE.ConeGeometry(.16,.8,4),material);const angle=i*Math.PI/4;mark.position.set(Math.cos(angle)*2.65,.12,Math.sin(angle)*2.65);mark.rotation.z=Math.PI/2;mark.rotation.y=-angle;g.add(mark);}
  scene.add(g);combatEffects.push({kind:"telegraph",visual:g,life:.72,max:.72});
 }
+function spawnMonsterStrike(monster,hunter,state){
+ const mi=(state.monsters||[]).findIndex(m=>m.id===monster.id),from=positionForMonster(monster,Math.max(0,mi),state),to=positionForHunter(hunter);
+ const color=monster.trait==="poison"?"#8de35b":monster.trait==="frost"?"#7dd3fc":monster.trait==="curse"?"#c084fc":monster.boss?"#f973b8":"#fb765c";
+ const a=new THREE.Vector3(from.x,3.1,from.z),b=new THREE.Vector3(to.x,2.6,to.z),curve=new THREE.QuadraticBezierCurve3(a,new THREE.Vector3((a.x+b.x)/2,5.5,(a.z+b.z)/2),b);
+ const beam=new THREE.Mesh(new THREE.TubeGeometry(curve,16,.13,6,false),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
+ const impact=new THREE.Mesh(new THREE.SphereGeometry(.48,9,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
+ impact.position.copy(b);scene.add(beam,impact);
+ combatEffects.push({kind:"monsterStrike",beam,impact,life:.32,max:.32});
+ const visual=monsterMeshes.get(monster.id);
+ if(visual){visual.userData.attackAt=clock.getElapsedTime();const dx=to.x-from.x,dz=to.z-from.z,len=Math.hypot(dx,dz)||1;visual.userData.attackDir={x:dx/len,z:dz/len};}
+}
 function spawnCombatImpact(start,end,color,heavy=false){
  const from=new THREE.Vector3(start.x,5.2,start.z),to=new THREE.Vector3(end.x,heavy?5.8:3.8,end.z);
  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([from,to]),new THREE.LineBasicMaterial({color,transparent:true,opacity:.95}));scene.add(line);
@@ -372,6 +385,11 @@ function spawnCombatImpact(start,end,color,heavy=false){
 }
 function updateCombatEffects(dt){
  for(let i=combatEffects.length-1;i>=0;i--){const e=combatEffects[i];e.life-=dt;const p=1-e.life/e.max;
+  if(e.kind==="monsterStrike"){
+   e.beam.material.opacity=Math.max(0,1-p);e.impact.material.opacity=Math.max(0,1-p);e.impact.scale.setScalar(.5+p*2);
+   if(e.life<=0){scene.remove(e.beam,e.impact);e.beam.geometry.dispose();e.beam.material.dispose();e.impact.geometry.dispose();e.impact.material.dispose();combatEffects.splice(i,1);}
+   continue;
+  }
   if(e.kind==="skill"||e.kind==="telegraph"||e.kind==="loot"){
    if(e.kind==="skill"){e.visual.position.lerpVectors(e.from,e.to,Math.min(1,p*1.35));e.visual.scale.setScalar(.55+p*1.45);e.visual.rotation.y+=dt*(e.classId==="wizard"?3.2:1.8);}
    else if(e.kind==="telegraph"){e.visual.scale.setScalar(.82+p*.42);e.visual.rotation.y+=dt*.5;}
@@ -425,7 +443,11 @@ function syncUnitHud(state){
   if(old!==undefined&&item.hp<old){
    spawnDamageText(hpKey,{x:position.x,y:kind==="hunter"?6:kind==="boss"?10:6,z:position.z},old-item.hp,kind);
    if(kind!=="hunter"){const attacker=(state.hunters||[]).find(h=>h.target===item.id&&h.action==="attack");const from=attacker?positionForHunter(attacker):{x:position.x-4,z:position.z+3};const color=CLASS_STYLE[attacker?.classId]?.glow||"#fde047";spawnCombatImpact(from,position,color,!!item.boss||!!item.elite);}
-   else spawnCombatImpact({x:position.x-3,z:position.z+2},position,"#fb7185",false);
+   else{
+    const monster=(state.monsters||[]).find(m=>m.id===item.target&&m.alive!==false);
+    if(monster)spawnMonsterStrike(monster,item,state);
+    spawnCombatImpact({x:position.x-3,z:position.z+2},position,"#fb7185",false);
+   }
   }
   previousHp.set(hpKey,item.hp);
  }
