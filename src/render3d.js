@@ -157,7 +157,7 @@ function makeVillageActor(x,z,role="villager",index=0){
  if(role==="guard"||role==="merchant"){const hat=shadow(add(g,new THREE.ConeGeometry(.58,.62,6),0,4.05,0));hat.material=role==="guard"?metal:cloth;}
  const tool=role==="smith"?shadow(add(g,new THREE.BoxGeometry(.18,1.45,.22),.9,3.05,.1)):null;if(tool)tool.material=metal;
  const routes={guard:["bounty","hall"],merchant:["exchange","weaponShop","armorShop","accessoryShop","potionShop"],smith:["forge","refinery","processing","alchemist"],villager:["restaurant","tavern","inn","infirmary","training","library","academy","warehouse"]};
- g.userData={homeX:x,homeZ:z,phase:index*1.73,speed:.42+(index%3)*.11,role,route:routes[role]||routes.villager,arms,legs,tool};group.add(g);villageActors.push(g);return g;
+ g.userData={homeX:x,homeZ:z,phase:index*1.73,speed:.42+(index%3)*.11,role,route:routes[role]||routes.villager,arms,legs,tool};scene.add(g);villageActors.push(g);return g;
 }
 function makeBuilding(id,b,level=1){
  const root=new THREE.Group();const lv=Math.max(1,level);
@@ -763,22 +763,38 @@ function syncState(state){
 }
 
 function updateVillageActors(t,state=lastState){
- for(const actor of villageActors){const u=actor.userData,phase=t*u.speed+u.phase;
-  // Residents only visit facilities that are actually built and placed in the live village.
+ for(const actor of villageActors){
+  const u=actor.userData,phase=t*u.speed+u.phase;
+  // Only visit facilities that exist in the current saved game. Residents return home
+  // when their role has no active destination, and each stop has a visible work/rest beat.
   const stops=(u.route||[]).filter(id=>(state?.buildings?.[id]?.level||0)>0&&buildingMeshes.has(id));
-  const pointFor=id=>{const building=buildingMeshes.get(id);return building?{x:building.position.x,z:building.position.z+8}:{x:u.homeX,z:u.homeZ};};
-  const route=stops.length?stops:[null],cycle=t/22+u.phase*.31,slot=Math.floor(cycle)%route.length,progress=cycle-Math.floor(cycle);
+  const route=[null,...stops,null];
+  const pointFor=id=>{
+   const building=buildingMeshes.get(id);
+   if(!building)return {x:u.homeX,z:u.homeZ};
+   const depth=building.userData.footprintD||2;
+   return {x:building.position.x,z:building.position.z+depth*3.8/2+3.6};
+  };
+  const cycle=t/34+u.phase*.19,slot=Math.floor(cycle)%route.length,progress=cycle-Math.floor(cycle);
   const from=pointFor(route[slot]),to=pointFor(route[(slot+1)%route.length]);
-  const moving=route.length>1;
-  const blend=moving?progress:0;
-  actor.position.x=from.x+(to.x-from.x)*blend+Math.sin(phase*.8)*.7;
-  actor.position.z=from.z+(to.z-from.z)*blend+Math.cos(phase*.65)*.7;
-  if(moving){const dx=to.x-from.x,dz=to.z-from.z;if(Math.hypot(dx,dz)>.1)actor.rotation.y=Math.atan2(dx,dz);}
-  else actor.rotation.y=Math.sin(phase*.55)*.32;
-  const walking=moving?Math.sin(progress*Math.PI*2+phase)*.85:Math.sin(phase*2.2)*.18;
+  const travel=progress<.58,walkProgress=Math.min(1,progress/.58);
+  const blend=travel?walkProgress*walkProgress*(3-2*walkProgress):1;
+  actor.position.x=from.x+(to.x-from.x)*blend+Math.sin(phase*.8)*.22;
+  actor.position.z=from.z+(to.z-from.z)*blend+Math.cos(phase*.65)*.22;
+  const dx=to.x-from.x,dz=to.z-from.z;
+  if(travel&&Math.hypot(dx,dz)>.1)actor.rotation.y=Math.atan2(dx,dz);
+  else if(!travel&&route[slot])actor.rotation.y=Math.PI;
+  else actor.rotation.y=Math.sin(phase*.55)*.18;
+  const working=!travel&&!!route[slot],walking=travel?Math.sin(walkProgress*Math.PI*5+phase)*.72:Math.sin(phase*2.2)*.08;
   u.legs.forEach((leg,i)=>leg.rotation.x=walking*(i===0?1:-1)*.34);
-  u.arms.forEach((arm,i)=>{const idle=Math.sin(phase*1.4+i)*.08;arm.rotation.x=u.role==="smith"&&i===0?-.9+Math.max(0,Math.sin(phase*4))*.85:walking*(i===0?-1:1)*.2+idle;});
+  u.arms.forEach((arm,i)=>{
+   const idle=Math.sin(phase*1.4+i)*.08;
+   const work=working?(u.role==="smith"&&i===0?-.9+Math.max(0,Math.sin(phase*4))*.85:u.role==="merchant"?-.42+Math.sin(phase*2.8+i)*.2:u.role==="guard"?.12+Math.sin(phase*1.2)*.06:-.28+Math.sin(phase*2.1+i)*.16):idle;
+   arm.rotation.x=travel?walking*(i===0?-1:1)*.2:work;
+   arm.rotation.z=working&&u.role==="merchant"?(i===0?-.18:.18):0;
+  });
   if(u.tool)u.tool.rotation.z=-.35+Math.max(0,Math.sin(phase*4))*.55;
+  actor.position.y=working&&u.role==="villager"?Math.abs(Math.sin(phase*2.4))*.035:0;
  }
 }
 function animate(){

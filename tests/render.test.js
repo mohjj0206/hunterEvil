@@ -371,3 +371,13 @@ test("village residents follow schedules to real built facilities rather than wa
  assert.match(source,/function updateVillageActors\(t,state=lastState\)/);
  assert.match(source,/updateVillageActors\(t,lastState\)/);
 });
+
+
+test("village residents attach to the active scene and animate between built facilities",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function makeVillageActor\([\s\S]*?scene\.add\(g\);villageActors\.push\(g\);return g;/);
+ assert.doesNotMatch(source,/tool\};group\.add\(g\);villageActors/);
+ assert.match(source,/const route=\[null,\.\.\.stops,null\]/);
+ assert.match(source,/const working=!travel&&!!route\[slot\]/);
+ assert.match(source,/building\.userData\.footprintD/);
+});
