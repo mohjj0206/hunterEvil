@@ -218,3 +218,28 @@ test("monster attacks produce a strike trail and lunge tied to real hunter HP lo
  assert.match(source,/const elapsed=now-\(u\.attackAt\?\?-10\)/);
  assert.match(source,/e\.kind==="monsterStrike"/);
 });
+
+test("3D renderer uses procedural terrain materials and closer Gemini-style framing",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function surfaceTexture\(kind\)/);
+ assert.match(source,/new THREE\.CanvasTexture\(canvas\)/);
+ assert.match(source,/textured\("grass",1\)/);
+ assert.match(source,/textured\("cobble",\.94\)/);
+ assert.match(source,/camera\.position\.set\(0,112,138\)/);
+ assert.match(source,/controls\.minDistance=24/);
+});
+test("hunters and monsters share the same world coordinate transform during live hunting",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/function positionForHunter\(h,state=lastState\)/);
+ assert.match(source,/zone\.center\[0\]\+\(Number\(h\.x\?\?300\)-700\)\*\.16/);
+ assert.match(source,/positionForHunter\(h,state\)/);
+ assert.match(source,/positionForMonster\(m,i,state\)/);
+ assert.match(source,/currently selected hunting biome/);
+ assert.match(source,/camera\.position\.add\(offset\);controls\.target\.add\(offset\)/);
+});
+test("placed building meshes rebuild when actual footprint differs from preview geometry",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/g\.userData\.footprintW!==\(b\.width\|\|2\)/);
+ assert.match(source,/g\.userData\.footprintD!==\(b\.height\|\|2\)/);
+ assert.match(source,/footprintW:b\.width\|\|2,footprintD:b\.height\|\|2/);
+});
