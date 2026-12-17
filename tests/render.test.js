@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectIso, getTerrainType, getHunterPalette, getMonsterArchetype, ISO_TILE_WIDTH, ISO_TILE_HEIGHT } from "../src/render.js";
+import { projectIso, getTerrainType, getHunterPalette, getHunterSpriteProfile, getBuildingStyle, getMonsterArchetype, ISO_TILE_WIDTH, ISO_TILE_HEIGHT } from "../src/render.js";
 
 test("isometric projection uses the intended 2:1 pixel-art tile geometry", () => {
   const a = projectIso(0, 0);
@@ -35,4 +35,18 @@ test("monster visual archetypes distinguish dragons, wolves, wraiths, golems and
   assert.equal(getMonsterArchetype({ type: "岩石魔像" }), "golem");
   assert.equal(getMonsterArchetype({ type: "毒液史萊姆" }), "slime");
   assert.equal(getMonsterArchetype({ type: "腐化魔物" }), "fiend");
+});
+
+
+test("hunter classes now expose distinct detailed sprite profiles rather than flat palette swatches",()=>{
+ const ids=["berserker","ranger","paladin","wizard","darkknight"];
+ const profiles=ids.map(getHunterSpriteProfile);
+ assert.equal(new Set(profiles.map(p=>p.cloth)).size,5);
+ assert.ok(profiles.every(p=>p.dark&&p.skin&&p.metal&&p.accent&&p.hair));
+});
+test("major village buildings have unique architectural styles and material palettes",()=>{
+ const ids=["hall","restaurant","infirmary","inn","tavern","forge","academy","library","warehouse"];
+ const styles=ids.map(getBuildingStyle);
+ assert.ok(styles.every(s=>s.wall&&s.roof&&s.trim&&s.shape));
+ assert.ok(new Set(styles.map(s=>s.roof)).size>=7);
 });
