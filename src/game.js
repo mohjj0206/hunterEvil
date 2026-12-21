@@ -1,7 +1,8 @@
 import { createWorldGrid, findBuildingApproach, findFreeBuildingTile, placeBuilding } from "./world-grid.js";
 import { ensureHunterProgression, getSkillModifiers, canHunterUseService, processHunterService, restockVillageSupplies, ensureEconomyState, processVillageProduction, restockShopStock, processHunterShopping, collectHunterLoot, processHunterTrade, processHunterDeposit, SHOP_CATALOG, getEquipmentModifiers, getHunterStatModifiers, getEffectiveMaxHp, ensureVillageResearch, getVillageResearchModifiers, processTrainingGround } from "./systems.js";
 import { isHunterOnExpedition, updateExpeditionTick } from "./expedition.js";
-import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade, getHunterAttackRange, getHunterEngagementPoint } from "./hunter-ai.js";
+import { selectMonsterTarget, getHunterRetreatThreshold, shouldReturnToTrade, getHunterAttackRange } from "./hunter-ai.js";
+import { getPartyFormationPoint } from "./party-formation.js";
 import { recordMonsterThreat, selectMonsterAggroTarget, tickPaladinSupport } from "./party-ai.js";
 import { resolveHunterAttack, resolveMonsterAttack, tickCombatStatuses, rollLootRarity, getMonsterCombatProfile } from "./combat.js";
 import { advanceHunterNeeds, getHunterPerformanceMultiplier } from "./hunter-life.js";
@@ -516,7 +517,7 @@ export function simulateTick(state) {
     const attackRange = getHunterAttackRange(hunter);
     if (Math.hypot(target.x - hunter.x, target.y - hunter.y) > attackRange) {
       hunter.action = "hunt";
-      const approach = getHunterEngagementPoint(hunter,target,state.hunters);
+      const approach = getPartyFormationPoint(hunter,target,state.hunters);
       moveToward(hunter, approach.x, approach.y, hunter.slowTicks > 0 ? 0.8 : 1.45);
     } else {
       hunter.action = "attack";
