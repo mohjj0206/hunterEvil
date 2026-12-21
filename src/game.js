@@ -10,6 +10,7 @@ import { advanceMonsterSkill } from "./monster-skills.js";
 import { advanceMonsterPackTactics, getPackCombatMultiplier } from "./monster-pack.js";
 import { advanceBossSummons } from "./boss-mechanics.js";
 import { advanceBossAbilities } from "./boss-abilities.js";
+import { getHunterBossEvadeOrder } from "./boss-tactics.js";
 export const DIFFICULTY_MODES = {
  normal:{name:"普通",unlockKills:0,hp:1,attack:1,reward:1,drops:1},
  hard:{name:"困難",unlockKills:100,hp:1.35,attack:1.15,reward:1.2,drops:1.08},
@@ -469,6 +470,19 @@ export function simulateTick(state) {
     if (hunter.hp <= 0) { hunter.action = "down"; continue; }
     const support = tickPaladinSupport(hunter, state.hunters);
     if (support) addLog(state, `${hunter.name} 施展聖光守護，治療 ${support.target.name} ${support.heal} 點生命並賦予護盾！`);
+    // Resolve boss warnings as movement decisions before a hunter's normal attack.
+    const canDodge = ["auto","hunt"].includes(hunter.command) && ["hunt","attack","idle","evade"].includes(hunter.action);
+    const evadeOrder = canDodge ? getHunterBossEvadeOrder(hunter,state.monsters,state.tick) : null;
+    if (evadeOrder) {
+      hunter.action = "evade";
+      hunter.bossEvadeUntilTick = evadeOrder.resolveAtTick;
+      moveToward(hunter,evadeOrder.point.x,evadeOrder.point.y,4.2);
+      continue;
+    }
+    if (hunter.action === "evade") {
+      hunter.action = "hunt";
+      hunter.bossEvadeUntilTick = 0;
+    }
 
     if (hunter.command === "rest") { hunter.action = "sleep"; hunter.energy = Math.min(100, hunter.energy + 0.55); hunter.mood = Math.min(100, hunter.mood + 0.035); hunter.hp = Math.min(getEffectiveMaxHp(hunter), hunter.hp + 0.08); continue; }
     if (hunter.command === "donate") { const donation = Math.min(hunter.goldEarned, Math.max(1, Math.floor(hunter.goldEarned * 0.1))); hunter.goldEarned -= donation; state.gold += donation; hunter.command = "auto"; addLog(state, `${hunter.name} 將 ${donation} 金幣捐獻給村莊。`); }
