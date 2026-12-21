@@ -31,7 +31,7 @@ let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zone
 let hudLayer=null,hudNodes=new Map(),previousHp=new Map(),previousMonsterHealth=new Map();
 let previousExpeditionEventId=null,lastMonsterSkillEventId=null;
 const combatEffects=[];
-let clock=new THREE.Clock(),lastSize={w:0,h:0};
+let clock=new THREE.Clock(),lastSize={w:0,h:0},renderDelta=1/60;
 let sunLight=null,hemiLight=null;
 const biomeAtmospheres=[];
 const villageActors=[];
@@ -640,7 +640,7 @@ function syncGroup(map,items,make,key,place,kind){
  const u=g.userData,t=clock.elapsedTime+u.phase;
  if(u.visualX===undefined){u.visualX=p.x;u.visualZ=p.z;u.lastTargetX=p.x;u.lastTargetZ=p.z;u.movingUntil=0;}
  if(Math.hypot(p.x-u.lastTargetX,p.z-u.lastTargetZ)>.015){u.movingUntil=t+.72;u.lastTargetX=p.x;u.lastTargetZ=p.z;}
- const blend=1-Math.exp(-13*.016);
+ const blend=1-Math.exp(-13*renderDelta);
  u.visualX+=(p.x-u.visualX)*blend;u.visualZ+=(p.z-u.visualZ)*blend;
  g.position.x=u.visualX;g.position.z=u.visualZ;
  if(kind==="hunter"){
@@ -1022,7 +1022,7 @@ function updateVillageActors(t,state=lastState){
  }
 }
 function animate(){
- if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();updateCombatEffects(.016);
+ if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();renderDelta=Math.min(clock.getDelta()||1/60,.05);if(lastState){syncState(lastState);const t=clock.elapsedTime;updateCombatEffects(renderDelta);
  const daylight=(Math.sin(t*.035-Math.PI/2)+1)*.5;
  if(sunLight)sunLight.intensity=1.05+daylight*1.4;
  if(hemiLight)hemiLight.intensity=.68+daylight*.52;
