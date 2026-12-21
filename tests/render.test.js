@@ -137,12 +137,24 @@ test("3D lighting has a continuous day-night intensity cycle",()=>{
  assert.match(source,/sunLight\.intensity=1\.05\+daylight\*1\.4/);
 });
 
+test("main loop publishes every simulation tick while throttling resource text separately",()=>{
+ const source=readFileSync(new URL("../src/main.js",import.meta.url),"utf8");
+ assert.match(source,/lastRenderedTick=-1/);
+ assert.match(source,/if\(state\.tick!==lastRenderedTick\)/);
+ assert.match(source,/if\(state\.tick%2===0\)\{const strip/);
+});
 test("3D hunters use pivoted head and leg joints for continuous skeletal posing",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
  assert.match(source,/const headPivot=new THREE\.Group\(\)/);
  assert.match(source,/const pivot=new THREE\.Group\(\);pivot\.position\.set\(x,1\.25,0\)/);
  assert.match(source,/headPivot,weapon,offhand,shield/);
- assert.match(source,/t=clock\.getElapsedTime\(\)\+u\.phase/);
+ assert.match(source,/t=clock\.elapsedTime\+u\.phase/);
+});
+test("3D character interpolation uses real frame delta instead of a fixed 16ms assumption",()=>{
+ const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");
+ assert.match(source,/renderDelta=Math\.min\(clock\.getDelta\(\)\|\|1\/60,\.05\)/);
+ assert.match(source,/Math\.exp\(-13\*renderDelta\)/);
+ assert.match(source,/updateCombatEffects\(renderDelta\)/);
 });
 test("3D hunter combat animation has class-specific attacks, guard and spell poses",()=>{
  const source=readFileSync(new URL("../src/render3d.js",import.meta.url),"utf8");

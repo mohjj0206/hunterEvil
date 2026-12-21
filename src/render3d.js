@@ -31,7 +31,7 @@ let hunterMeshes=new Map(),monsterMeshes=new Map(),buildingMeshes=new Map(),zone
 let hudLayer=null,hudNodes=new Map(),previousHp=new Map(),previousMonsterHealth=new Map();
 let previousExpeditionEventId=null,lastMonsterSkillEventId=null;
 const combatEffects=[];
-let clock=new THREE.Clock(),lastSize={w:0,h:0};
+let clock=new THREE.Clock(),lastSize={w:0,h:0},renderDelta=1/60;
 let sunLight=null,hemiLight=null;
 const biomeAtmospheres=[];
 const villageActors=[];
@@ -634,29 +634,38 @@ function syncGroup(map,items,make,key,place,kind){
   const signature=JSON.stringify([item.equipment||{},item.equipmentAffixes||{},item.gearLevel||item.gear||0]);
   if(signature!==g.userData.equipmentSignature){scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});map.delete(id);g=null;}
  }
- if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);g.position.set(p.x,kind==="hunter"?0:0,p.z);if(kind==="hunter"){
- const u=g.userData,t=clock.getElapsedTime()+u.phase,attack=item.action==="attack",evade=item.action==="evade",walk=item.action==="hunt"||evade,cycle=t*(evade?13:8.5),pulse=Math.sin(cycle);
+ if(!g){g=make(item,i);map.set(id,g);scene.add(g);}const p=place(item,i);
+ // Simulation positions update in 500 ms steps. Ease rendered models toward their
+ // latest target every frame so travel reads as continuous locomotion.
+ const u=g.userData,t=clock.elapsedTime+u.phase;
+ if(u.visualX===undefined){u.visualX=p.x;u.visualZ=p.z;u.lastTargetX=p.x;u.lastTargetZ=p.z;u.movingUntil=0;}
+ if(Math.hypot(p.x-u.lastTargetX,p.z-u.lastTargetZ)>.015){u.movingUntil=t+.72;u.lastTargetX=p.x;u.lastTargetZ=p.z;}
+ const blend=1-Math.exp(-13*renderDelta);
+ u.visualX+=(p.x-u.visualX)*blend;u.visualZ+=(p.z-u.visualZ)*blend;
+ g.position.x=u.visualX;g.position.z=u.visualZ;
+ if(kind==="hunter"){
+ const attack=item.action==="attack",evade=item.action==="evade",walk=item.action==="hunt"||evade||t<u.movingUntil,cycle=t*(evade?14:walk?10.5:2.2),pulse=Math.sin(cycle);
  if(Number(item.hp)<(u.lastHp??Number(item.hp)))u.hitAt=t;u.lastHp=Number(item.hp)||0;
  const hitAge=t-(u.hitAt??-10),hitPulse=hitAge>=0&&hitAge<.24?Math.sin(hitAge/.24*Math.PI):0;
- g.scale.setScalar((u.baseScale||1.28)*(1-hitPulse*.07));g.position.y=hitPulse*.18;
+ g.scale.setScalar((u.baseScale||1.28)*(1-hitPulse*.07));g.position.y=hitPulse*.18+(walk?Math.abs(Math.sin(cycle*2))*.13:Math.sin(t*2.1+u.phase)*.055);
  const classId=item.classId||"berserker";
  const target=(lastState?.monsters||[]).find(m=>m.id===item.target&&m.alive!==false),targetIndex=target?(lastState?.monsters||[]).findIndex(m=>m.id===target.id):-1,targetPosition=target?positionForMonster(target,Math.max(0,targetIndex),lastState):null;
  const facing=targetPosition?Math.atan2(targetPosition.x-p.x,targetPosition.z-p.z):null;
  g.rotation.y=facing!==null?facing+(attack?Math.sin(cycle*.5)*.055:0):walk?Math.sin(t*3+u.phase)*.08:Math.sin(t*.45+u.phase)*.012;
- g.rotation.z=(attack?-.035-Math.max(0,pulse)*.045:evade?-.14+Math.sin(cycle)*.035:walk?Math.sin(cycle)*.018:0)+hitPulse*.12;
- u.leftArm.rotation.x=attack?(classId==="wizard"?-.65+Math.sin(cycle)*.35:classId==="ranger"?-.35+Math.sin(cycle)*.18:classId==="paladin"?-.25+Math.max(0,pulse)*.18:Math.sin(cycle)*.72):walk?Math.sin(cycle)*(evade?.52:.34):Math.sin(t*1.3+u.phase)*.025;
- u.rightArm.rotation.x=attack?(classId==="wizard"?-1.05+Math.sin(cycle)*.48:classId==="ranger"?-.95+Math.max(0,pulse)*.35:-1.25+Math.sin(cycle)*.95):walk?Math.sin(cycle+Math.PI)*(evade?.52:.34):Math.sin(t*1.2+u.phase)*.025;
+ g.rotation.z=(attack?-.055-Math.max(0,pulse)*.075:evade?-.18+Math.sin(cycle)*.05:walk?Math.sin(cycle)*.028:Math.sin(t*1.1+u.phase)*.008)+hitPulse*.12;
+ u.leftArm.rotation.x=attack?(classId==="wizard"?-.65+Math.sin(cycle)*.42:classId==="ranger"?-.35+Math.sin(cycle)*.24:classId==="paladin"?-.25+Math.max(0,pulse)*.22:Math.sin(cycle)*.82):walk?Math.sin(cycle)*(evade?.68:.52):Math.sin(t*1.3+u.phase)*.055;
+ u.rightArm.rotation.x=attack?(classId==="wizard"?-1.05+Math.sin(cycle)*.58:classId==="ranger"?-.95+Math.max(0,pulse)*.42:-1.25+Math.sin(cycle)*1.08):walk?Math.sin(cycle+Math.PI)*(evade?.68:.52):Math.sin(t*1.2+u.phase)*.055;
  u.rightArm.rotation.z=attack?(classId==="berserker"?-.65+Math.sin(cycle)*.3:classId==="darkknight"?-.52+Math.sin(cycle)*.4:classId==="wizard"?-.22:0):0;
  u.hands?.forEach((hand,j)=>{hand.rotation.x=attack?(j===0?-.12:.18)+Math.max(0,pulse)*.16:walk?Math.sin(cycle+j*Math.PI)*.12:Math.sin(t*1.2+j)*.018;hand.rotation.z=attack?(j===0?.08:-.08):0;});
  u.leftArm.rotation.z=attack&&classId==="darkknight"?.45+Math.sin(cycle)*.35:0;
- u.legs.forEach((leg,j)=>leg.rotation.x=walk?Math.sin(cycle+j*Math.PI)*(evade?.82:.62):attack?Math.sin(cycle*1.15+j*Math.PI)*.2:Math.sin(t*.9+j*Math.PI)*.012);
+ u.legs.forEach((leg,j)=>leg.rotation.x=walk?Math.sin(cycle+j*Math.PI)*(evade?.92:.78):attack?Math.sin(cycle*1.15+j*Math.PI)*.28:Math.sin(t*1.35+j*Math.PI)*.035);
  u.headPivot.rotation.x=attack?-.12+Math.sin(cycle)*.08:walk?Math.sin(cycle)*.045:Math.sin(t*.8+u.phase)*.018+hitPulse*.16;
  u.headPivot.rotation.y=attack?Math.sin(cycle*.5)*.12:Math.sin(t*.5+u.phase)*.035;
  if(u.shield)u.shield.rotation.z=attack?-Math.max(0,pulse)*.25:Math.sin(t*1.4)*.025;
  if(u.weapon&&classId==="ranger")u.weapon.rotation.z=attack?Math.sin(cycle)*.12:0;
  u.aura.rotation.z=t*.55;if(u.legendRing)u.legendRing.rotation.z=-t*.48;
  if(u.pet){u.pet.position.y=2.15+Math.sin(t*2.4)*.28;u.pet.rotation.y=t*1.4;}
- u.cape.rotation.x=-.25+Math.sin(t*3.1+u.phase)*.12+(walk?.12:attack?.2:0);
+ u.cape.rotation.x=-.25+Math.sin(t*(walk?5.2:2.2)+u.phase)*.17+(walk?.18:attack?.24:0);
  u.shoulders?.forEach((pad,j)=>pad.rotation.z=Math.sin(t*1.1+j)*.035);
  u.aura.material.opacity=.45+u.gearTier*.07;
  const service=["heal","eat","sleep","relax","trade","store"].includes(item.action),badge=u.activityBadge;
@@ -990,30 +999,30 @@ function updateVillageActors(t,state=lastState){
    const depth=building.userData.footprintD||2;
    return {x:building.position.x,z:building.position.z+depth*3.8/2+3.6};
   };
-  const cycle=t/34+u.phase*.19,slot=Math.floor(cycle)%route.length,progress=cycle-Math.floor(cycle);
+  const cycle=t/22+u.phase*.19,slot=Math.floor(cycle)%route.length,progress=cycle-Math.floor(cycle);
   const from=pointFor(route[slot]),to=pointFor(route[(slot+1)%route.length]);
-  const travel=progress<.58,walkProgress=Math.min(1,progress/.58);
-  const blend=travel?walkProgress*walkProgress*(3-2*walkProgress):1;
-  actor.position.x=from.x+(to.x-from.x)*blend+Math.sin(phase*.8)*.22;
-  actor.position.z=from.z+(to.z-from.z)*blend+Math.cos(phase*.65)*.22;
+  const travel=progress<.68,walkProgress=Math.min(1,progress/.68);
+  const routeBlend=travel?walkProgress*walkProgress*(3-2*walkProgress):1;
+  actor.position.x=from.x+(to.x-from.x)*routeBlend+Math.sin(phase*.8)*.22;
+  actor.position.z=from.z+(to.z-from.z)*routeBlend+Math.cos(phase*.65)*.22;
   const dx=to.x-from.x,dz=to.z-from.z;
   if(travel&&Math.hypot(dx,dz)>.1)actor.rotation.y=Math.atan2(dx,dz);
   else if(!travel&&route[slot])actor.rotation.y=Math.PI;
   else actor.rotation.y=Math.sin(phase*.55)*.18;
-  const working=!travel&&!!route[slot],walking=travel?Math.sin(walkProgress*Math.PI*5+phase)*.72:Math.sin(phase*2.2)*.08;
+  const working=!travel&&!!route[slot],walking=travel?Math.sin(walkProgress*Math.PI*6+phase)*.92:Math.sin(phase*2.2)*.1;
   u.legs.forEach((leg,i)=>leg.rotation.x=walking*(i===0?1:-1)*.34);
   u.arms.forEach((arm,i)=>{
    const idle=Math.sin(phase*1.4+i)*.08;
    const work=working?(u.role==="smith"&&i===0?-.9+Math.max(0,Math.sin(phase*4))*.85:u.role==="merchant"?-.42+Math.sin(phase*2.8+i)*.2:u.role==="guard"?.12+Math.sin(phase*1.2)*.06:-.28+Math.sin(phase*2.1+i)*.16):idle;
-   arm.rotation.x=travel?walking*(i===0?-1:1)*.2:work;
+   arm.rotation.x=travel?walking*(i===0?-1:1)*.48:work;
    arm.rotation.z=working&&u.role==="merchant"?(i===0?-.18:.18):0;
   });
   if(u.tool)u.tool.rotation.z=-.35+Math.max(0,Math.sin(phase*4))*.55;
-  actor.position.y=working&&u.role==="villager"?Math.abs(Math.sin(phase*2.4))*.035:0;
+  actor.position.y=travel?Math.abs(Math.sin(walkProgress*Math.PI*6+phase))*.11:working&&u.role==="villager"?Math.abs(Math.sin(phase*2.4))*.055:Math.sin(phase*1.6)*.018;
  }
 }
 function animate(){
- if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();if(lastState){syncState(lastState);const t=clock.getElapsedTime();updateCombatEffects(.016);
+ if(raf)return;const frame=()=>{raf=requestAnimationFrame(frame);if(!renderer)return;resize();renderDelta=Math.min(clock.getDelta()||1/60,.05);if(lastState){syncState(lastState);const t=clock.elapsedTime;updateCombatEffects(renderDelta);
  const daylight=(Math.sin(t*.035-Math.PI/2)+1)*.5;
  if(sunLight)sunLight.intensity=1.05+daylight*1.4;
  if(hemiLight)hemiLight.intensity=.68+daylight*.52;
