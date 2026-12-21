@@ -9,7 +9,7 @@ test("hunters inside a circular boss warning receive a reachable escape point",(
  assert.ok(Math.hypot(point.x-h.x,point.y-h.y)<=42.001);
 });
 test("cone telegraphs offer a lateral or rear escape instead of stepping deeper into the breath",()=>{
- const h={id:"h2",x:65,y:100},point=getBossEvadePoint(h,cone,42);assert.ok(point);assert.ok(!isHunterInsideBossWarning(point,cone));
+ const h={id:"h2",x:135,y:100},point=getBossEvadePoint(h,cone,42);assert.ok(point);assert.ok(!isHunterInsideBossWarning(point,cone));
 });
 test("safe hunters are not moved by a boss telegraph",()=>assert.equal(getBossEvadePoint({id:"safe",x:170,y:100},circle),null));
 test("only a live boss with an unresolved warning can issue an evade order",()=>{
